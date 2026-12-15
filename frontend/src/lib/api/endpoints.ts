@@ -1,8 +1,7 @@
 import { download, request } from './client'
 import type {
-  ArchivePolicy,
   AuditAnchor,
-  AuditArchiveBatch,
+  AuditArchive,
   AuditItem,
   AuditSummary,
   AuditVerifyResult,
@@ -15,8 +14,8 @@ import type {
   CryptoDevice,
   CryptoDeviceProtocol,
   CryptoKey,
-  CryptoKeyLayer,
   CryptoKeyPurpose,
+  CryptoStatus,
   DBInput,
   DBTestResult,
   DataFieldLevel,
@@ -193,6 +192,7 @@ export const api = {
     }) => request<LicenseView>('/api/v1/license', { method: 'POST', body: input }),
   },
   crypto: {
+    status: () => request<CryptoStatus>('/api/v1/crypto/status'),
     devices: {
       list: () => request<CryptoDevice[]>('/api/v1/crypto/devices'),
       get: (id: number) => request<CryptoDevice>(`/api/v1/crypto/devices/${id}`),
@@ -237,42 +237,41 @@ export const api = {
         ),
     },
     certificates: {
-      list: () => request<CryptoCertificate[]>('/api/v1/crypto/certificates'),
+      list: () =>
+        request<{ items: CryptoCertificate[] }>('/api/v1/crypto/certificates'),
+      expiring: () =>
+        request<{ items: CryptoCertificate[]; warningDays: number }>(
+          '/api/v1/crypto/certificates/expiring',
+        ),
       import: (input: {
         name: string
         usage: CryptoCertificateUsage
-        subjectCN: string
-        issuerCN?: string
-        keyAlias: string
-        validFrom: string
-        validTo: string
+        certPem: string
+        chainPem?: string
+        privateKeyPem?: string
       }) => request<CryptoCertificate>('/api/v1/crypto/certificates', { method: 'POST', body: input }),
-      renew: (id: number, validTo: string) =>
-        request<CryptoCertificate>(`/api/v1/crypto/certificates/${id}/renew`, {
-          method: 'POST',
-          body: { validTo },
-        }),
       revoke: (id: number, reason: string) =>
-        request<CryptoCertificate>(`/api/v1/crypto/certificates/${id}/revoke`, {
+        request<{ revoked: boolean }>(`/api/v1/crypto/certificates/${id}/revoke`, {
           method: 'POST',
           body: { reason },
         }),
     },
     keys: {
-      list: () => request<CryptoKey[]>('/api/v1/crypto/keys'),
-      generate: (input: {
-        alias: string
-        layer: CryptoKeyLayer
-        purpose: CryptoKeyPurpose
-        algorithm: CryptoKey['algorithm']
-        deviceId: number
-      }) => request<CryptoKey>('/api/v1/crypto/keys', { method: 'POST', body: input }),
-      rotate: (id: number, reviewer: string) =>
-        request<CryptoKey>(`/api/v1/crypto/keys/${id}/rotate`, { method: 'POST', body: { reviewer } }),
-      archive: (id: number) =>
-        request<CryptoKey>(`/api/v1/crypto/keys/${id}/archive`, { method: 'POST' }),
-      destroy: (id: number) =>
-        request<CryptoKey>(`/api/v1/crypto/keys/${id}/destroy`, { method: 'POST' }),
+      list: () => request<{ items: CryptoKey[] }>('/api/v1/crypto/keys'),
+      rotate: (purpose: CryptoKeyPurpose) =>
+        request<CryptoKey>(`/api/v1/crypto/keys/${encodeURIComponent(purpose)}/rotate`, {
+          method: 'POST',
+        }),
+      archive: (purpose: CryptoKeyPurpose, version: number) =>
+        request<CryptoKey>(
+          `/api/v1/crypto/keys/${encodeURIComponent(purpose)}/${version}/archive`,
+          { method: 'POST' },
+        ),
+      destroy: (purpose: CryptoKeyPurpose, version: number) =>
+        request<{ destroyed: boolean }>(
+          `/api/v1/crypto/keys/${encodeURIComponent(purpose)}/${version}/destroy`,
+          { method: 'POST' },
+        ),
     },
     alerts: {
       list: () => request<CryptoAlert[]>('/api/v1/crypto/alerts'),
@@ -399,26 +398,12 @@ export const api = {
     anchors: () => request<AuditAnchor[]>('/api/v1/audit/anchors'),
     summary: () => request<AuditSummary>('/api/v1/audit/summary'),
     exportSample: (from?: string, to?: string) => download('/api/v1/audit/export', { from, to }),
-    archivePolicy: {
-      get: () => request<ArchivePolicy>('/api/v1/audit/archive/policy'),
-      update: (input: {
-        retentionDays: number
-        destination: ArchivePolicy['destination']
-        schedule: string
-        enabled: boolean
-        encrypted: boolean
-      }) => request<ArchivePolicy>('/api/v1/audit/archive/policy', { method: 'PUT', body: input }),
-    },
     archives: {
-      list: () => request<AuditArchiveBatch[]>('/api/v1/audit/archives'),
-      run: () => request<AuditArchiveBatch>('/api/v1/audit/archives', { method: 'POST' }),
-      verify: (id: number) =>
-        request<{ valid: boolean; checked: number; verifiedAt: string }>(
-          `/api/v1/audit/archives/${id}/verify`,
-          { method: 'POST' },
-        ),
-      restore: (id: number) =>
-        request<AuditArchiveBatch>(`/api/v1/audit/archives/${id}/restore`, { method: 'POST' }),
+      list: () => request<{ items: AuditArchive[] }>('/api/v1/audit/archives'),
+      events: (
+        id: number,
+        query: { actor?: string; action?: string; from?: string; to?: string; page?: number; pageSize?: number },
+      ) => request<PageResult<AuditItem>>(`/api/v1/audit/archives/${id}/events`, { query }),
     },
   },
 }

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { BadgeCheck, FileBadge2, RefreshCw, RefreshCcw, ShieldAlert, Upload, XCircle } from 'lucide-react'
+import { BadgeCheck, FileBadge2, RefreshCw, ShieldAlert, Upload, XCircle } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 
@@ -27,8 +27,9 @@ import { usePermission } from '@/stores/auth'
 import { usePersistentFilters } from '@/stores/filters'
 
 type BadgeVariant = 'success' | 'warning' | 'destructive' | 'secondary' | 'outline'
+type DisplayStatus = 'valid' | 'expiring' | 'expired' | 'revoked'
 
-const STATUS_META: Record<CryptoCertificate['status'], { label: string; variant: BadgeVariant }> = {
+const STATUS_META: Record<DisplayStatus, { label: string; variant: BadgeVariant }> = {
   valid: { label: '有效', variant: 'success' },
   expiring: { label: '即将到期', variant: 'warning' },
   expired: { label: '已过期', variant: 'destructive' },
@@ -38,12 +39,6 @@ const STATUS_META: Record<CryptoCertificate['status'], { label: string; variant:
 const USAGE_LABEL: Record<CryptoCertificateUsage, string> = {
   sign: '签名',
   encrypt: '加密',
-}
-
-const CHAIN_LABEL: Record<CryptoCertificate['chain'][number]['type'], string> = {
-  root: '根 CA',
-  intermediate: '中间 CA',
-  leaf: '终端证书',
 }
 
 const FILTERS: FilterDef[] = [
@@ -63,40 +58,40 @@ const FILTERS: FilterDef[] = [
     id: 'status',
     label: '状态',
     allLabel: '全部状态',
-    options: [
-      { value: 'valid', label: '有效' },
-      { value: 'expiring', label: '即将到期' },
-      { value: 'expired', label: '已过期' },
-      { value: 'revoked', label: '已吊销' },
-    ],
+    options: (Object.keys(STATUS_META) as DisplayStatus[]).map((status) => ({
+      value: status,
+      label: STATUS_META[status].label,
+    })),
   },
 ]
 
 type ImportForm = {
   name: string
   usage: CryptoCertificateUsage
-  subjectCN: string
-  issuerCN: string
-  keyAlias: string
-  validFrom: string
-  validTo: string
+  certPem: string
+  chainPem: string
+  privateKeyPem: string
 }
 
 const EMPTY_IMPORT: ImportForm = {
   name: '',
   usage: 'sign',
-  subjectCN: '',
-  issuerCN: '',
-  keyAlias: '',
-  validFrom: new Date().toISOString().slice(0, 10),
-  validTo: '',
+  certPem: '',
+  chainPem: '',
+  privateKeyPem: '',
 }
 
-/** 模块级日期基准，避免渲染期调用非纯函数。 */
-const TODAY = new Date().toISOString().slice(0, 10)
+function displayStatus(certificate: CryptoCertificate): DisplayStatus {
+  if (certificate.status === 'revoked') return 'revoked'
+  if (certificate.daysLeft < 0) return 'expired'
+  if (certificate.expiring || certificate.daysLeft <= 30) return 'expiring'
+  return 'valid'
+}
 
-function toIsoDate(value: string) {
-  return value ? new Date(`${value}T00:00:00`).toISOString() : ''
+function daysText(daysLeft: number) {
+  if (daysLeft < 0) return `已过期 ${Math.abs(daysLeft)} 天`
+  if (daysLeft === 0) return '今日到期'
+  return `剩余 ${daysLeft} 天`
 }
 
 function describeError(error: unknown) {
@@ -104,12 +99,6 @@ function describeError(error: unknown) {
   const fields = Object.entries(error.fieldErrors)
   if (fields.length > 0) return fields.map(([key, value]) => `${key}：${value}`).join('；')
   return error.reason ?? error.message
-}
-
-function daysText(daysLeft: number) {
-  if (daysLeft < 0) return `已过期 ${Math.abs(daysLeft)} 天`
-  if (daysLeft === 0) return '今日到期'
-  return `剩余 ${daysLeft} 天`
 }
 
 export function CryptoCertificatesPage() {
@@ -122,13 +111,11 @@ export function CryptoCertificatesPage() {
   })
   const [importOpen, setImportOpen] = useState(false)
   const [importForm, setImportForm] = useState<ImportForm>(EMPTY_IMPORT)
-  const [renewing, setRenewing] = useState<CryptoCertificate | null>(null)
-  const [renewTo, setRenewTo] = useState('')
   const [revoking, setRevoking] = useState<CryptoCertificate | null>(null)
   const [revokeReason, setRevokeReason] = useState('')
   const [chainOf, setChainOf] = useState<CryptoCertificate | null>(null)
 
-  const allowed = can('crypto:certificate:view')
+  const allowed = can('crypto:cert:list')
   const certificates = useQuery({
     queryKey: ['crypto', 'certificates'],
     queryFn: api.crypto.certificates.list,
@@ -137,6 +124,7 @@ export function CryptoCertificatesPage() {
 
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ['crypto', 'certificates'] })
+    void queryClient.invalidateQueries({ queryKey: ['crypto', 'status'] })
     void queryClient.invalidateQueries({ queryKey: ['crypto', 'alerts'] })
   }
 
@@ -145,11 +133,9 @@ export function CryptoCertificatesPage() {
       api.crypto.certificates.import({
         name: importForm.name.trim(),
         usage: importForm.usage,
-        subjectCN: importForm.subjectCN.trim(),
-        issuerCN: importForm.issuerCN.trim() || undefined,
-        keyAlias: importForm.keyAlias.trim(),
-        validFrom: toIsoDate(importForm.validFrom),
-        validTo: toIsoDate(importForm.validTo),
+        certPem: importForm.certPem.trim(),
+        chainPem: importForm.chainPem.trim() || undefined,
+        privateKeyPem: importForm.privateKeyPem.trim() || undefined,
       }),
     onSuccess: (certificate) => {
       toast.success('证书已导入', { description: certificate.name })
@@ -158,17 +144,6 @@ export function CryptoCertificatesPage() {
       refresh()
     },
     onError: (error: Error) => toast.error(error instanceof ApiError ? error.message : '导入失败'),
-  })
-
-  const renew = useMutation({
-    mutationFn: () => api.crypto.certificates.renew(renewing!.id, toIsoDate(renewTo)),
-    onSuccess: (certificate) => {
-      toast.success('证书已更新', { description: `有效期至 ${formatDate(certificate.validTo)}` })
-      setRenewing(null)
-      setRenewTo('')
-      refresh()
-    },
-    onError: (error: Error) => toast.error(error instanceof ApiError ? error.message : '更新失败'),
   })
 
   const revoke = useMutation({
@@ -182,29 +157,25 @@ export function CryptoCertificatesPage() {
     onError: (error: Error) => toast.error(error instanceof ApiError ? error.message : '吊销失败'),
   })
 
-  if (!allowed) return <ForbiddenState permission="crypto:certificate:view" />
+  if (!allowed) return <ForbiddenState permission="crypto:cert:list" />
 
+  const items = certificates.data?.items ?? []
   const keyword = filters.keyword.trim().toLowerCase()
-  const rows = (certificates.data ?? []).filter((certificate) => {
+  const rows = items.filter((certificate) => {
     if (filters.usage && certificate.usage !== filters.usage) return false
-    if (filters.status && certificate.status !== filters.status) return false
+    if (filters.status && displayStatus(certificate) !== filters.status) return false
     if (keyword) {
       const haystack =
-        `${certificate.name} ${certificate.subjectCN} ${certificate.serial} ${certificate.keyAlias}`.toLowerCase()
+        `${certificate.name} ${certificate.subject} ${certificate.serialNumber}`.toLowerCase()
       if (!haystack.includes(keyword)) return false
     }
     return true
   })
 
-  const expiring = (certificates.data ?? []).filter((item) => item.status === 'expiring').length
-  const expired = (certificates.data ?? []).filter((item) => item.status === 'expired').length
+  const expiring = items.filter((item) => displayStatus(item) === 'expiring').length
+  const expired = items.filter((item) => displayStatus(item) === 'expired').length
 
-  const importInvalid =
-    !importForm.name.trim() ||
-    !importForm.subjectCN.trim() ||
-    !importForm.keyAlias.trim() ||
-    !importForm.validTo ||
-    importForm.validTo <= TODAY
+  const importInvalid = !importForm.name.trim() || !importForm.certPem.trim()
   const importError = importCert.error ? describeError(importCert.error) : null
 
   const columns: ColumnDef<CryptoCertificate>[] = [
@@ -223,7 +194,7 @@ export function CryptoCertificatesPage() {
               {USAGE_LABEL[row.usage]}
             </Badge>
             <span className="font-mono text-[10px] text-muted-foreground">{row.algorithm}</span>
-            <span className="truncate font-mono text-[10px] text-muted-foreground">{row.keyAlias}</span>
+            {row.hasPrivateKey && <span className="text-[10px] text-muted-foreground">私钥已包裹</span>}
           </div>
         </div>
       ),
@@ -234,40 +205,43 @@ export function CryptoCertificatesPage() {
       className: 'max-w-[230px]',
       cell: (row) => (
         <div className="min-w-0 space-y-0.5">
-          <div className="truncate font-mono text-[11px]">{row.subjectCN}</div>
-          <div className="truncate text-[10px] text-muted-foreground">签发：{row.issuerCN}</div>
+          <div className="truncate font-mono text-[11px]">{row.subject}</div>
+          <div className="truncate text-[10px] text-muted-foreground">签发：{row.issuer}</div>
         </div>
       ),
     },
     {
       id: 'status',
       header: '状态',
-      sortValue: (row) => ['valid', 'expiring', 'expired', 'revoked'].indexOf(row.status),
-      cell: (row) => (
-        <div className="space-y-1">
-          <Badge variant={STATUS_META[row.status].variant} className="font-normal">
-            {STATUS_META[row.status].label}
-          </Badge>
-          <div
-            className={cn(
-              'text-[10px] tabular',
-              row.status === 'expired' || row.status === 'revoked' ? 'text-destructive' : 'text-muted-foreground',
-            )}
-          >
-            {daysText(row.daysLeft)}
+      sortValue: (row) => ['valid', 'expiring', 'expired', 'revoked'].indexOf(displayStatus(row)),
+      cell: (row) => {
+        const state = displayStatus(row)
+        return (
+          <div className="space-y-1">
+            <Badge variant={STATUS_META[state].variant} className="font-normal">
+              {STATUS_META[state].label}
+            </Badge>
+            <div
+              className={cn(
+                'text-[10px] tabular',
+                state === 'expired' || state === 'revoked' ? 'text-destructive' : 'text-muted-foreground',
+              )}
+            >
+              {state === 'revoked' ? '证书已吊销' : daysText(row.daysLeft)}
+            </div>
           </div>
-        </div>
-      ),
+        )
+      },
     },
     {
       id: 'validity',
       header: '有效期',
-      sortValue: (row) => row.validTo,
+      sortValue: (row) => row.notAfter,
       className: 'whitespace-nowrap',
       cell: (row) => (
         <div className="text-[11px] tabular">
-          <div>{formatDate(row.validFrom)}</div>
-          <div className="text-muted-foreground">至 {formatDate(row.validTo)}</div>
+          <div>{formatDate(row.notBefore)}</div>
+          <div className="text-muted-foreground">至 {formatDate(row.notAfter)}</div>
         </div>
       ),
     },
@@ -277,7 +251,7 @@ export function CryptoCertificatesPage() {
       className: 'max-w-[150px]',
       cell: (row) => (
         <div className="min-w-0">
-          <div className="truncate font-mono text-[10px]">{row.serial}</div>
+          <div className="truncate font-mono text-[10px]">{row.serialNumber}</div>
           <div className="truncate font-mono text-[10px] text-muted-foreground">{row.fingerprint}</div>
         </div>
       ),
@@ -293,23 +267,11 @@ export function CryptoCertificatesPage() {
       onSelect: (row) => setChainOf(row),
     },
     {
-      id: 'renew',
-      label: '更新有效期',
-      icon: RefreshCcw,
-      permission: 'crypto:certificate:update',
-      hidden: (row) => row.status === 'revoked',
-      onSelect: (row) => {
-        renew.reset()
-        setRenewing(row)
-        setRenewTo('')
-      },
-    },
-    {
       id: 'revoke',
       label: '吊销',
       icon: XCircle,
       variant: 'destructive',
-      permission: 'crypto:certificate:delete',
+      permission: 'crypto:cert:revoke',
       hidden: (row) => row.status === 'revoked',
       onSelect: (row) => {
         revoke.reset()
@@ -345,7 +307,7 @@ export function CryptoCertificatesPage() {
         onFilterChange={(id, value) => setFilter({ [id]: value })}
         onFilterReset={resetFilters}
         actions={actions}
-        actionsWidth="w-32"
+        actionsWidth="w-28"
         toolbarLeading={
           <Button
             variant="outline"
@@ -372,10 +334,12 @@ export function CryptoCertificatesPage() {
           if (open) importCert.reset()
         }}
       >
-        <DialogContent className="sm:max-w-xl">
+        <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-xl scrollbar-thin">
           <DialogHeader>
             <DialogTitle>导入证书</DialogTitle>
-            <DialogDescription>签名与加密证书分开管理，导入后按到期时间自动预警。</DialogDescription>
+            <DialogDescription>
+              签名与加密证书分开管理；私钥由密码服务包裹，保存后不再返回。
+            </DialogDescription>
           </DialogHeader>
 
           <div className="grid gap-3 sm:grid-cols-2">
@@ -410,61 +374,42 @@ export function CryptoCertificatesPage() {
               </Select>
             </div>
             <div className="space-y-1.5 sm:col-span-2">
-              <Label htmlFor="cert-subject" className="text-[11px] text-muted-foreground">
-                主体 DN
+              <Label htmlFor="cert-pem" className="text-[11px] text-muted-foreground">
+                证书 PEM
               </Label>
-              <Input
-                id="cert-subject"
-                className="font-mono"
-                value={importForm.subjectCN}
-                onChange={(event) => setImportForm({ ...importForm, subjectCN: event.target.value })}
-                placeholder="CN=guomi-admin.example.cn,O=Guomi,C=CN"
+              <Textarea
+                id="cert-pem"
+                rows={5}
+                className="font-mono text-[11px]"
+                value={importForm.certPem}
+                onChange={(event) => setImportForm({ ...importForm, certPem: event.target.value })}
+                placeholder="-----BEGIN CERTIFICATE-----"
               />
             </div>
             <div className="space-y-1.5 sm:col-span-2">
-              <Label htmlFor="cert-issuer" className="text-[11px] text-muted-foreground">
-                签发者 DN（选填）
+              <Label htmlFor="cert-chain" className="text-[11px] text-muted-foreground">
+                证书链 PEM（选填）
               </Label>
-              <Input
-                id="cert-issuer"
-                className="font-mono"
-                value={importForm.issuerCN}
-                onChange={(event) => setImportForm({ ...importForm, issuerCN: event.target.value })}
-                placeholder="CN=Guomi SM2 Issuing CA,O=Guomi,C=CN"
+              <Textarea
+                id="cert-chain"
+                rows={3}
+                className="font-mono text-[11px]"
+                value={importForm.chainPem}
+                onChange={(event) => setImportForm({ ...importForm, chainPem: event.target.value })}
+                placeholder="-----BEGIN CERTIFICATE-----"
               />
             </div>
-            <div className="space-y-1.5">
+            <div className="space-y-1.5 sm:col-span-2">
               <Label htmlFor="cert-key" className="text-[11px] text-muted-foreground">
-                绑定密钥别名
+                私钥 PEM（选填，提交后由密码服务包裹）
               </Label>
-              <Input
+              <Textarea
                 id="cert-key"
-                className="font-mono"
-                value={importForm.keyAlias}
-                onChange={(event) => setImportForm({ ...importForm, keyAlias: event.target.value })}
-                placeholder="SIGN-AUDIT"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="cert-from" className="text-[11px] text-muted-foreground">
-                生效日期
-              </Label>
-              <Input
-                id="cert-from"
-                type="date"
-                value={importForm.validFrom}
-                onChange={(event) => setImportForm({ ...importForm, validFrom: event.target.value })}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="cert-to" className="text-[11px] text-muted-foreground">
-                到期日期
-              </Label>
-              <Input
-                id="cert-to"
-                type="date"
-                value={importForm.validTo}
-                onChange={(event) => setImportForm({ ...importForm, validTo: event.target.value })}
+                rows={3}
+                className="font-mono text-[11px]"
+                value={importForm.privateKeyPem}
+                onChange={(event) => setImportForm({ ...importForm, privateKeyPem: event.target.value })}
+                placeholder="-----BEGIN PRIVATE KEY-----"
               />
             </div>
           </div>
@@ -481,33 +426,6 @@ export function CryptoCertificatesPage() {
             </Button>
             <Button size="sm" disabled={importInvalid || importCert.isPending} onClick={() => importCert.mutate()}>
               {importCert.isPending ? '正在导入…' : '导入'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={Boolean(renewing)} onOpenChange={(open) => !open && setRenewing(null)}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>更新证书有效期</DialogTitle>
-            <DialogDescription>{renewing?.name}</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-1.5">
-            <Label htmlFor="renew-to" className="text-[11px] text-muted-foreground">
-              新到期日期
-            </Label>
-            <Input id="renew-to" type="date" value={renewTo} onChange={(event) => setRenewTo(event.target.value)} />
-          </div>
-          <DialogFooter>
-            <Button variant="outline" size="sm" onClick={() => setRenewing(null)}>
-              取消
-            </Button>
-            <Button
-              size="sm"
-              disabled={!renewTo || renewTo <= TODAY || renew.isPending}
-              onClick={() => renew.mutate()}
-            >
-              {renew.isPending ? '正在更新…' : '更新'}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -551,21 +469,22 @@ export function CryptoCertificatesPage() {
         <DialogContent className="max-h-[86vh] overflow-y-auto sm:max-w-xl scrollbar-thin">
           <DialogHeader>
             <DialogTitle>证书链</DialogTitle>
-            <DialogDescription>{chainOf?.subjectCN}</DialogDescription>
+            <DialogDescription>{chainOf?.subject}</DialogDescription>
           </DialogHeader>
           <div className="space-y-2">
-            {(chainOf?.chain ?? []).map((node) => (
-              <div key={`${node.type}-${node.serial}`} className="rounded-lg border border-border px-3 py-2">
+            {(chainOf?.chain ?? []).map((node, index, list) => (
+              <div key={`${node}-${index}`} className="rounded-lg border border-border px-3 py-2">
                 <div className="flex items-center justify-between gap-2">
                   <Badge variant="outline" className="font-normal">
-                    {CHAIN_LABEL[node.type]}
+                    {index === 0 ? '根 CA' : index === list.length - 1 ? '终端证书' : '中间 CA'}
                   </Badge>
-                  <span className="text-[10px] text-muted-foreground tabular">至 {formatDate(node.validTo)}</span>
+                  {index === list.length - 1 && (
+                    <span className="text-[10px] text-muted-foreground tabular">
+                      至 {formatDate(chainOf?.notAfter ?? '')}
+                    </span>
+                  )}
                 </div>
-                <div className="mt-1.5 font-mono text-[11px] break-all">{node.subject}</div>
-                <div className="mt-1 font-mono text-[10px] text-muted-foreground break-all">
-                  签发：{node.issuer}
-                </div>
+                <div className="mt-1.5 font-mono text-[11px] break-all">{node}</div>
               </div>
             ))}
           </div>

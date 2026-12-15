@@ -1,6 +1,6 @@
 /**
- * 与 backend/contracts/openapi.yaml（1.0.0-M1）及后端 DTO 对齐的类型。
- * 契约缺口处均有 `TODO(contract)` 标注，不在此处臆造字段。
+ * 与 backend/contracts/openapi.yaml（1.0.0-M2）及后端 DTO 对齐的类型。
+ * 密码设备、数据安全与多库设置尚未进入后端契约，相关类型按 PRD V4.5 定义并标注 TODO(contract)。
  */
 
 export type Envelope<T> = {
@@ -335,6 +335,7 @@ export type AuditAnchor = {
  * §3.2 / §5.3 / §5.4 定义，契约补齐后按 TODO(contract) 校对字段。
  * ------------------------------------------------------------------ */
 
+/** TODO(contract): 密码设备注册与集群/配额接口尚未进入 M2 契约，按 PRD CRYPTO-03/08 定义。 */
 export type CryptoDeviceProtocol = 'SDF' | 'PKCS11'
 export type CryptoDeviceStatus = 'connected' | 'disconnected' | 'degraded'
 export type CryptoNodeRole = 'active' | 'standby'
@@ -391,58 +392,76 @@ export type CryptoDevice = {
 }
 
 export type CryptoCertificateUsage = 'sign' | 'encrypt'
-export type CryptoCertificateStatus = 'valid' | 'expiring' | 'expired' | 'revoked'
-
-export type CryptoCertificateChainNode = {
-  subject: string
-  issuer: string
-  serial: string
-  validTo: string
-  type: 'root' | 'intermediate' | 'leaf'
-}
+export type CryptoCertificateStatus = 'active' | 'revoked'
 
 export type CryptoCertificate = {
   id: number
   name: string
   usage: CryptoCertificateUsage
-  subjectCN: string
-  issuerCN: string
-  serial: string
-  algorithm: 'SM2'
-  keyAlias: string
-  validFrom: string
-  validTo: string
-  /** TODO(contract): 由后端按 validTo 计算，前端不自行推算预警。 */
+  subject: string
+  issuer: string
+  serialNumber: string
+  fingerprint: string
+  algorithm: string
+  notBefore: string
+  notAfter: string
+  /** 后端按当前时间计算，前端不自行推算。 */
   daysLeft: number
   status: CryptoCertificateStatus
-  fingerprint: string
-  chain: CryptoCertificateChainNode[]
+  source: string
+  certPem: string
+  chainPem: string
+  chain: string[]
+  hasPrivateKey: boolean
+  expiring: boolean
+  importedBy: string
+  importedAt: string
   revokedAt?: string
   revokeReason?: string
-  updatedAt: string
 }
 
-export type CryptoKeyLayer = 'RK' | 'KEK' | 'DEK' | 'IK' | 'SIGN'
-export type CryptoKeyPurpose = 'encrypt' | 'index' | 'sign' | 'hmac' | 'transport'
-export type CryptoKeyStatus = 'active' | 'rotating' | 'archived' | 'destroyed'
+/** 与 backend/contracts/openapi.yaml 1.0.0-M2 `KeyInfo` 对齐。 */
+export type CryptoKeyPurpose =
+  | 'field_encrypt'
+  | 'config_secret'
+  | 'audit_hmac'
+  | 'index_hmac'
+  | 'audit_sign'
+  | 'login_transport'
+export type CryptoKeyStatus = 'active' | 'rotated' | 'archived' | 'destroyed'
 
 export type CryptoKey = {
-  id: number
-  alias: string
-  layer: CryptoKeyLayer
   purpose: CryptoKeyPurpose
-  algorithm: 'SM4' | 'SM2' | 'SM3-HMAC'
   version: number
+  algorithm: string
   status: CryptoKeyStatus
-  deviceId?: number
-  deviceName: string
+  provider: string
   createdAt: string
-  activatedAt?: string
-  /** TODO(contract): 轮换到期时间由后端按轮换策略计算。 */
-  nextRotateAt?: string
-  rotationDue: boolean
+  rotatedAt?: string
   archivedAt?: string
   destroyedAt?: string
+  publicKey?: string
+}
+
+export type CryptoHealth = {
+  provider: string
+  healthy: boolean
+  writable: boolean
+  degraded: boolean
+  reason?: string
+  checkedAt: string
+  details?: Record<string, string>
+  keyBackend: string
+}
+
+export type CryptoStatus = CryptoHealth & {
+  activeKeys: number
+  rotatedKeys: number
+  archivedKeys: number
+  destroyedKeys: number
+  certificates: number
+  expiringCertificates: number
+  activeVersions: Record<string, number>
 }
 
 export type CryptoAlertSeverity = 'critical' | 'high' | 'medium' | 'low'
@@ -469,6 +488,7 @@ export type CryptoAlert = {
   acknowledgedAt?: string
 }
 
+/** TODO(contract): 字段加密/盲索引/脱敏接口尚未进入 M2 契约，按 PRD DATA-01/02/04 定义。 */
 export type DataFieldLevel = 'public' | 'internal' | 'sensitive' | 'core'
 export type DataMaskingMode = 'server' | 'client'
 
@@ -510,6 +530,7 @@ export type MaskingRule = {
   updatedAt: string
 }
 
+/** TODO(contract): 多库实例管理接口尚未进入 M2 契约，按 PRD DB-01/02 定义。 */
 export type DatabaseEngine = 'mariadb' | 'sqlite' | 'dameng' | 'kingbase' | 'opengauss'
 export type DatabaseRole = 'primary' | 'audit' | 'standalone'
 export type DatabaseStatus = 'connected' | 'degraded' | 'unavailable'
@@ -536,34 +557,17 @@ export type DatabaseInstance = {
   updatedAt: string
 }
 
-export type ArchiveDestination = 'local_worm' | 'object_storage' | 'nas'
-
-export type ArchivePolicy = {
-  retentionDays: number
-  destination: ArchiveDestination
-  /** 归档调度表达式，由后端校验。 */
-  schedule: string
-  enabled: boolean
-  encrypted: boolean
-  updatedBy: string
-  updatedAt: string
-  lastRunAt?: string
-}
-
-export type AuditArchiveBatch = {
+/** 与 backend 实体 `AuditArchive` 对齐：不可变归档段。 */
+export type AuditArchive = {
   id: number
-  batchNo: string
-  fromSeq: number
-  toSeq: number
-  fromAt: string
-  toAt: string
+  startSeq: number
+  endSeq: number
   eventCount: number
-  sizeBytes: number
-  destination: ArchiveDestination
-  hash: string
-  signature: string
-  status: 'archived' | 'restoring' | 'restored' | 'failed'
-  verified: boolean
-  archivedAt: string
-  restoredAt?: string
+  periodStart: string
+  periodEnd: string
+  filePath: string
+  fileHash: string
+  chainHash: string
+  createdBy: string
+  createdAt: string
 }

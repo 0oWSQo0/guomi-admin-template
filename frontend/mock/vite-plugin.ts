@@ -7,7 +7,6 @@ import {
   DEMO_PASSWORD,
   ROLE_PERMISSIONS,
   anchors,
-  archivePolicy,
   auditArchives,
   audits,
   configs,
@@ -32,7 +31,6 @@ import {
   type MockUser,
 } from './data.ts'
 import type {
-  ArchiveDestination,
   CryptoAlert,
   CryptoCertificate,
   CryptoDevice,
@@ -82,7 +80,6 @@ type State = {
   dataFieldPolicies: DataFieldPolicy[]
   maskingRules: MaskingRule[]
   databases: DatabaseInstance[]
-  archivePolicy: typeof archivePolicy
   auditArchives: typeof auditArchives
   nextUserId: number
   nextSessionId: number
@@ -95,7 +92,6 @@ type State = {
   nextFieldId: number
   nextMaskingId: number
   nextDatabaseId: number
-  nextArchiveId: number
 }
 
 function initialState(): State {
@@ -123,7 +119,6 @@ function initialState(): State {
     dataFieldPolicies: structuredClone(dataFieldPolicies),
     maskingRules: structuredClone(maskingRules),
     databases: structuredClone(databases),
-    archivePolicy: structuredClone(archivePolicy),
     auditArchives: structuredClone(auditArchives),
     nextUserId: 100,
     nextSessionId: 100,
@@ -136,7 +131,6 @@ function initialState(): State {
     nextFieldId: 100,
     nextMaskingId: 100,
     nextDatabaseId: 100,
-    nextArchiveId: 100,
   }
 }
 
@@ -193,20 +187,6 @@ function decryptSecret(cipher?: string, plain?: string): string {
     }
   }
   return plain ?? ''
-}
-
-function daysUntil(value?: string) {
-  if (!value) return 0
-  const time = new Date(value).getTime()
-  if (Number.isNaN(time)) return 0
-  return Math.ceil((time - Date.now()) / 86_400_000)
-}
-
-function certificateStatus(daysLeft: number, revoked: boolean): CryptoCertificate['status'] {
-  if (revoked) return 'revoked'
-  if (daysLeft < 0) return 'expired'
-  if (daysLeft <= 30) return 'expiring'
-  return 'valid'
 }
 
 const WEAK = new Set([
@@ -1439,6 +1419,36 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, path: string
     return true
   }
 
+  // ---- crypto status ----
+  if (path === '/api/v1/crypto/status' && method === 'GET') {
+    if (!requirePerm(req, res, 'crypto:status:read')) return true
+    const activeKeys = state.cryptoKeys.filter((key) => key.status === 'active').length
+    const rotatedKeys = state.cryptoKeys.filter((key) => key.status === 'rotated').length
+    const archivedKeys = state.cryptoKeys.filter((key) => key.status === 'archived').length
+    const destroyedKeys = state.cryptoKeys.filter((key) => key.status === 'destroyed').length
+    const activeCertificates = state.cryptoCertificates.filter((item) => item.status === 'active')
+    const activeVersions: Record<string, number> = {}
+    for (const key of state.cryptoKeys) {
+      if (key.status === 'active') activeVersions[key.purpose] = key.version
+    }
+    ok(res, {
+      provider: 'software',
+      healthy: true,
+      writable: true,
+      degraded: false,
+      checkedAt: new Date().toISOString(),
+      keyBackend: 'local',
+      activeKeys,
+      rotatedKeys,
+      archivedKeys,
+      destroyedKeys,
+      certificates: state.cryptoCertificates.length,
+      expiringCertificates: activeCertificates.filter((item) => item.daysLeft <= 30).length,
+      activeVersions,
+    })
+    return true
+  }
+
   // ---- crypto devices ----
   if (path === '/api/v1/crypto/devices' && method === 'GET') {
     if (!requirePerm(req, res, 'crypto:device:view')) return true
@@ -1575,67 +1585,64 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, path: string
     }
   }
 
-  // ---- crypto certificates ----
+  // ---- crypto certificates（1.0.0-M2 契约） ----
   if (path === '/api/v1/crypto/certificates' && method === 'GET') {
-    if (!requirePerm(req, res, 'crypto:certificate:view')) return true
-    ok(res, state.cryptoCertificates)
+    if (!requirePerm(req, res, 'crypto:cert:list')) return true
+    ok(res, { items: state.cryptoCertificates })
+    return true
+  }
+
+  if (path === '/api/v1/crypto/certificates/expiring' && method === 'GET') {
+    if (!requirePerm(req, res, 'crypto:cert:list')) return true
+    const items = state.cryptoCertificates.filter(
+      (item) => item.status === 'active' && item.daysLeft <= 30,
+    )
+    ok(res, { items, warningDays: 30 })
     return true
   }
 
   if (path === '/api/v1/crypto/certificates' && method === 'POST') {
-    const principal = requirePerm(req, res, 'crypto:certificate:import')
+    const principal = requirePerm(req, res, 'crypto:cert:create')
     if (!principal) return true
     const body = await readBody(req)
     const name = str(body.name).trim()
     const usage = str(body.usage) as CryptoCertificate['usage']
-    const subjectCN = str(body.subjectCN).trim()
-    const validTo = str(body.validTo)
-    if (!name || !subjectCN || !validTo || !['sign', 'encrypt'].includes(usage)) {
+    const certPem = str(body.certPem).trim()
+    if (!name || !certPem || !['sign', 'encrypt'].includes(usage)) {
       fail(res, 400, 'INVALID_ARGUMENT', '请求参数不合法', {
-        name: '名称、主体、用途与有效期不能为空',
+        certPem: '名称、用途与证书 PEM 不能为空',
       })
       return true
     }
-    const daysLeft = daysUntil(validTo)
-    if (daysLeft < 0) {
-      fail(res, 400, 'INVALID_ARGUMENT', '请求参数不合法', { validTo: '证书有效期不得早于当前时间' })
-      return true
-    }
-    const issuerCN = str(body.issuerCN, 'CN=Guomi SM2 Issuing CA,O=Guomi,C=CN')
     const nowIso = new Date().toISOString()
+    const daysLeft = 365
     const serial = Math.random().toString(16).slice(2, 18).toUpperCase().match(/.{2}/g)?.join(':') ?? '00'
+    const subject = str(body.subject, `CN=${name},O=Mock,C=CN`)
     const certificate: CryptoCertificate = {
       id: state.nextCertificateId++,
       name,
       usage,
-      subjectCN,
-      issuerCN,
-      serial,
-      algorithm: 'SM2',
-      keyAlias: str(body.keyAlias, '—'),
-      validFrom: str(body.validFrom, nowIso),
-      validTo,
-      daysLeft,
-      status: certificateStatus(daysLeft, false),
+      subject,
+      issuer: 'CN=Guomi SM2 Issuing CA,O=Guomi,C=CN',
+      serialNumber: serial,
       fingerprint: `SM3:${Math.random().toString(16).slice(2, 10)}:mock`,
+      algorithm: 'SM2',
+      notBefore: nowIso,
+      notAfter: new Date(Date.now() + daysLeft * 86_400_000).toISOString(),
+      daysLeft,
+      status: 'active',
+      source: 'imported',
+      certPem,
+      chainPem: str(body.chainPem, ''),
       chain: [
-        {
-          subject: 'CN=Guomi SM2 Root CA,O=Guomi,C=CN',
-          issuer: 'CN=Guomi SM2 Root CA,O=Guomi,C=CN',
-          serial: '01',
-          validTo: new Date(Date.now() + 3200 * 86_400_000).toISOString(),
-          type: 'root',
-        },
-        {
-          subject: issuerCN,
-          issuer: 'CN=Guomi SM2 Root CA,O=Guomi,C=CN',
-          serial: '1F:20:33',
-          validTo: new Date(Date.now() + 1100 * 86_400_000).toISOString(),
-          type: 'intermediate',
-        },
-        { subject: subjectCN, issuer: issuerCN, serial, validTo, type: 'leaf' },
+        'CN=Guomi SM2 Root CA,O=Guomi,C=CN',
+        'CN=Guomi SM2 Issuing CA,O=Guomi,C=CN',
+        subject,
       ],
-      updatedAt: nowIso,
+      hasPrivateKey: Boolean(str(body.privateKeyPem, '')),
+      expiring: false,
+      importedBy: principal.user.username,
+      importedAt: nowIso,
     }
     state.cryptoCertificates.push(certificate)
     addAudit(principal.user, 'CRYPTO_CERTIFICATE_IMPORTED', 'crypto_certificate', String(certificate.id), {
@@ -1646,208 +1653,113 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, path: string
     return true
   }
 
-  const certificateMatch = /^\/api\/v1\/crypto\/certificates\/(\d+)\/(renew|revoke)$/.exec(path)
-  if (certificateMatch && method === 'POST') {
-    const id = Number(certificateMatch[1])
-    const action = certificateMatch[2]
-    const certificate = state.cryptoCertificates.find((item) => item.id === id)
+  const certificateRevoke = /^\/api\/v1\/crypto\/certificates\/(\d+)\/revoke$/.exec(path)
+  if (certificateRevoke && method === 'POST') {
+    const principal = requirePerm(req, res, 'crypto:cert:revoke')
+    if (!principal) return true
+    const certificate = state.cryptoCertificates.find(
+      (item) => item.id === Number(certificateRevoke[1]),
+    )
     if (!certificate) {
       fail(res, 404, 'NOT_FOUND', '证书不存在')
       return true
     }
-    if (action === 'renew') {
-      const principal = requirePerm(req, res, 'crypto:certificate:update')
-      if (!principal) return true
-      if (certificate.status === 'revoked') {
-        fail(res, 409, 'CONFLICT', '已吊销证书不可续期，请重新导入')
-        return true
-      }
-      const body = await readBody(req)
-      const validTo = str(body.validTo)
-      const daysLeft = daysUntil(validTo)
-      if (!validTo || daysLeft <= 0) {
-        fail(res, 400, 'INVALID_ARGUMENT', '请求参数不合法', { validTo: '请填写晚于当前时间的有效期' })
-        return true
-      }
-      certificate.validFrom = new Date().toISOString()
-      certificate.validTo = validTo
-      certificate.daysLeft = daysLeft
-      certificate.status = certificateStatus(daysLeft, false)
-      certificate.updatedAt = new Date().toISOString()
-      addAudit(principal.user, 'CRYPTO_CERTIFICATE_RENEWED', 'crypto_certificate', String(certificate.id), {
-        risk: 'high',
-        detail: { validTo },
-      })
-      ok(res, certificate)
-      return true
-    }
-    const principal = requirePerm(req, res, 'crypto:certificate:delete')
-    if (!principal) return true
     const body = await readBody(req)
-    const reason = str(body.reason).trim()
-    if (!reason) {
-      fail(res, 400, 'INVALID_ARGUMENT', '请求参数不合法', { reason: '请填写吊销原因' })
-      return true
-    }
     if (certificate.status === 'revoked') {
-      ok(res, certificate)
+      ok(res, { revoked: true })
       return true
     }
     certificate.status = 'revoked'
     certificate.revokedAt = new Date().toISOString()
-    certificate.revokeReason = reason
-    certificate.updatedAt = certificate.revokedAt
+    certificate.revokeReason = str(body.reason, '')
+    certificate.expiring = false
     addAudit(principal.user, 'CRYPTO_CERTIFICATE_REVOKED', 'crypto_certificate', String(certificate.id), {
       risk: 'critical',
-      detail: { reason },
+      detail: { reason: certificate.revokeReason },
     })
-    ok(res, certificate)
+    ok(res, { revoked: true })
     return true
   }
 
-  // ---- crypto keys ----
+  // ---- crypto keys（1.0.0-M2 契约：按 purpose + version 管理） ----
   if (path === '/api/v1/crypto/keys' && method === 'GET') {
-    if (!requirePerm(req, res, 'crypto:key:view')) return true
-    ok(res, state.cryptoKeys)
+    if (!requirePerm(req, res, 'crypto:key:list')) return true
+    ok(res, { items: state.cryptoKeys })
     return true
   }
 
-  if (path === '/api/v1/crypto/keys' && method === 'POST') {
-    const principal = requirePerm(req, res, 'crypto:key:create')
+  const keyRotate = /^\/api\/v1\/crypto\/keys\/([^/]+)\/rotate$/.exec(path)
+  if (keyRotate && method === 'POST') {
+    const principal = requirePerm(req, res, 'crypto:key:rotate')
     if (!principal) return true
-    const body = await readBody(req)
-    const alias = str(body.alias).trim()
-    const layer = str(body.layer) as CryptoKey['layer']
-    const purpose = str(body.purpose) as CryptoKey['purpose']
-    const algorithm = str(body.algorithm) as CryptoKey['algorithm']
-    if (!/^[A-Za-z][A-Za-z0-9_-]{2,47}$/.test(alias)) {
-      fail(res, 400, 'INVALID_ARGUMENT', '请求参数不合法', { alias: '3-48 位，以字母开头' })
-      return true
-    }
-    if (state.cryptoKeys.some((key) => key.alias === alias && key.status !== 'destroyed')) {
-      fail(res, 409, 'CONFLICT', '密钥别名已存在')
-      return true
-    }
-    if (layer === 'RK' && state.cryptoKeys.some((key) => key.layer === 'RK' && key.status !== 'destroyed')) {
-      fail(res, 409, 'CONFLICT', '根密钥已存在且不轮换')
-      return true
-    }
-    const allowedAlgorithm: Record<CryptoKey['purpose'], CryptoKey['algorithm']> = {
-      encrypt: 'SM4',
-      index: 'SM3-HMAC',
-      hmac: 'SM3-HMAC',
-      sign: 'SM2',
-      transport: 'SM2',
-    }
-    if (allowedAlgorithm[purpose] && allowedAlgorithm[purpose] !== algorithm) {
-      fail(res, 400, 'PURPOSE_MISMATCH', '密钥用途与算法不匹配，禁止一钥多用', {
-        algorithm: `${purpose} 用途仅允许 ${allowedAlgorithm[purpose]}`,
-      })
-      return true
-    }
-    const deviceId = num(body.deviceId, 0)
-    const device = state.cryptoDevices.find((item) => item.id === deviceId)
-    if (!device || !device.enabled || device.status === 'disconnected') {
-      fail(res, 400, 'CRYPTO_UNAVAILABLE', '密码设备不可用，写操作快速失败')
+    const purpose = decodeURIComponent(keyRotate[1])
+    const current = state.cryptoKeys.find((key) => key.purpose === purpose && key.status === 'active')
+    if (!current) {
+      fail(res, 404, 'NOT_FOUND', '该用途没有可轮换的启用密钥')
       return true
     }
     const nowIso = new Date().toISOString()
-    const rotateDays = layer === 'KEK' ? 1095 : layer === 'SIGN' ? 730 : layer === 'RK' ? 0 : 365
-    const key: CryptoKey = {
-      id: state.nextKeyId++,
-      alias,
-      layer,
-      purpose,
-      algorithm,
-      version: 1,
+    current.status = 'rotated'
+    current.rotatedAt = nowIso
+    const next: CryptoKey = {
+      purpose: current.purpose,
+      version: current.version + 1,
+      algorithm: current.algorithm,
       status: 'active',
-      deviceId: device.id,
-      deviceName: device.name,
+      provider: current.provider,
       createdAt: nowIso,
-      activatedAt: nowIso,
-      nextRotateAt: rotateDays ? new Date(Date.now() + rotateDays * 86_400_000).toISOString() : undefined,
-      rotationDue: false,
+      rotatedAt: nowIso,
     }
-    state.cryptoKeys.push(key)
-    addAudit(principal.user, 'CRYPTO_KEY_GENERATED', 'crypto_key', String(key.id), {
-      risk: 'high',
-      detail: { alias, layer, purpose, algorithm, device: device.name },
+    state.cryptoKeys.push(next)
+    addAudit(principal.user, 'CRYPTO_KEY_ROTATED', 'crypto_key', purpose, {
+      risk: 'critical',
+      detail: { purpose, from: current.version, to: next.version },
     })
-    ok(res, key, 201)
+    ok(res, next, 201)
     return true
   }
 
-  const keyMatch = /^\/api\/v1\/crypto\/keys\/(\d+)\/(rotate|archive|destroy)$/.exec(path)
-  if (keyMatch && method === 'POST') {
-    const id = Number(keyMatch[1])
-    const action = keyMatch[2]
-    const key = state.cryptoKeys.find((item) => item.id === id)
+  const keyLifecycle = /^\/api\/v1\/crypto\/keys\/([^/]+)\/(\d+)\/(archive|destroy)$/.exec(path)
+  if (keyLifecycle && method === 'POST') {
+    const action = keyLifecycle[3]
+    const principal = requirePerm(
+      req,
+      res,
+      action === 'archive' ? 'crypto:key:archive' : 'crypto:key:destroy',
+    )
+    if (!principal) return true
+    const purpose = decodeURIComponent(keyLifecycle[1])
+    const version = Number(keyLifecycle[2])
+    const key = state.cryptoKeys.find((item) => item.purpose === purpose && item.version === version)
     if (!key) {
-      fail(res, 404, 'NOT_FOUND', '密钥不存在')
-      return true
-    }
-    if (action === 'rotate') {
-      const principal = requirePerm(req, res, 'crypto:key:update')
-      if (!principal) return true
-      const body = await readBody(req)
-      const reviewer = str(body.reviewer).trim()
-      if (key.layer === 'RK') {
-        fail(res, 409, 'CONFLICT', '根密钥随设备生命周期，不参与轮换')
-        return true
-      }
-      if (key.status !== 'active') {
-        fail(res, 409, 'CONFLICT', '仅启用中的密钥可轮换')
-        return true
-      }
-      if (!reviewer) {
-        fail(res, 400, 'INVALID_ARGUMENT', '请求参数不合法', { reviewer: '双人复核需填写复核人账号' })
-        return true
-      }
-      if (reviewer === principal.user.username) {
-        fail(res, 403, 'SOD_VIOLATION', '复核人不得与操作人相同')
-        return true
-      }
-      const rotateDays = key.layer === 'KEK' ? 1095 : key.layer === 'SIGN' ? 730 : 365
-      key.version += 1
-      key.activatedAt = new Date().toISOString()
-      key.nextRotateAt = new Date(Date.now() + rotateDays * 86_400_000).toISOString()
-      key.rotationDue = false
-      addAudit(principal.user, 'CRYPTO_KEY_ROTATED', 'crypto_key', String(key.id), {
-        risk: 'critical',
-        detail: { alias: key.alias, version: key.version, reviewer },
-      })
-      ok(res, key)
+      fail(res, 404, 'NOT_FOUND', '密钥版本不存在')
       return true
     }
     if (action === 'archive') {
-      const principal = requirePerm(req, res, 'crypto:key:update')
-      if (!principal) return true
-      if (key.status === 'destroyed') {
-        fail(res, 409, 'CONFLICT', '已销毁密钥不可归档')
+      if (key.status !== 'rotated') {
+        fail(res, 409, 'CONFLICT', '仅已轮换的历史版本可归档')
         return true
       }
       key.status = 'archived'
       key.archivedAt = new Date().toISOString()
-      addAudit(principal.user, 'CRYPTO_KEY_ARCHIVED', 'crypto_key', String(key.id), {
+      addAudit(principal.user, 'CRYPTO_KEY_ARCHIVED', 'crypto_key', `${purpose}@${version}`, {
         risk: 'high',
-        detail: { alias: key.alias },
+        detail: { purpose, version },
       })
       ok(res, key)
       return true
     }
-    const principal = requirePerm(req, res, 'crypto:key:delete')
-    if (!principal) return true
     if (key.status !== 'archived') {
-      fail(res, 409, 'CONFLICT', '仅归档密钥可销毁')
+      fail(res, 409, 'CONFLICT', '仅已归档版本可销毁')
       return true
     }
     key.status = 'destroyed'
     key.destroyedAt = new Date().toISOString()
-    addAudit(principal.user, 'CRYPTO_KEY_DESTROYED', 'crypto_key', String(key.id), {
+    addAudit(principal.user, 'CRYPTO_KEY_DESTROYED', 'crypto_key', `${purpose}@${version}`, {
       risk: 'critical',
-      detail: { alias: key.alias },
+      detail: { purpose, version },
     })
-    ok(res, key)
+    ok(res, { destroyed: true })
     return true
   }
 
@@ -2169,117 +2081,49 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, path: string
     }
   }
 
-  // ---- audit archive ----
-  if (path === '/api/v1/audit/archive/policy' && method === 'GET') {
-    if (!requirePerm(req, res, 'audit:archive:view')) return true
-    ok(res, state.archivePolicy)
-    return true
-  }
-
-  if (path === '/api/v1/audit/archive/policy' && method === 'PUT') {
-    const principal = requirePerm(req, res, 'audit:archive:update')
-    if (!principal) return true
-    const body = await readBody(req)
-    const retentionDays = num(body.retentionDays, state.archivePolicy.retentionDays)
-    if (!Number.isInteger(retentionDays) || retentionDays < 180 || retentionDays > 3650) {
-      fail(res, 400, 'INVALID_ARGUMENT', '请求参数不合法', { retentionDays: '在线留存不得低于 180 天' })
-      return true
-    }
-    const destination = str(body.destination, state.archivePolicy.destination) as ArchiveDestination
-    if (!['local_worm', 'object_storage', 'nas'].includes(destination)) {
-      fail(res, 400, 'INVALID_ARGUMENT', '请求参数不合法', { destination: '不支持的归档目标' })
-      return true
-    }
-    state.archivePolicy = {
-      ...state.archivePolicy,
-      retentionDays,
-      destination,
-      schedule: str(body.schedule, state.archivePolicy.schedule),
-      enabled: typeof body.enabled === 'boolean' ? body.enabled : state.archivePolicy.enabled,
-      encrypted: typeof body.encrypted === 'boolean' ? body.encrypted : state.archivePolicy.encrypted,
-      updatedBy: principal.user.username,
-      updatedAt: new Date().toISOString(),
-    }
-    const retentionConfig = state.configs.find((item) => item.key === 'audit.retention_days')
-    if (retentionConfig) retentionConfig.value = String(retentionDays)
-    addAudit(principal.user, 'AUDIT_ARCHIVE_POLICY_UPDATED', 'audit_archive', 'policy', {
-      risk: 'high',
-      detail: { retentionDays, destination },
-    })
-    ok(res, state.archivePolicy)
-    return true
-  }
-
+  // ---- audit archive（1.0.0-M2 契约：只读封存段 + 归档检索） ----
   if (path === '/api/v1/audit/archives' && method === 'GET') {
-    if (!requirePerm(req, res, 'audit:archive:view')) return true
-    ok(res, state.auditArchives)
+    if (!requirePerm(req, res, 'audit:archive:list')) return true
+    ok(res, { items: state.auditArchives })
     return true
   }
 
-  if (path === '/api/v1/audit/archives' && method === 'POST') {
-    const principal = requirePerm(req, res, 'audit:archive:execute')
-    if (!principal) return true
-    if (!state.archivePolicy.enabled) {
-      fail(res, 409, 'CONFLICT', '归档策略未启用')
+  const archiveEvents = /^\/api\/v1\/audit\/archives\/(\d+)\/events$/.exec(path)
+  if (archiveEvents && method === 'GET') {
+    if (!requirePerm(req, res, 'audit:archive:read')) return true
+    const archive = state.auditArchives.find((item) => item.id === Number(archiveEvents[1]))
+    if (!archive) {
+      fail(res, 404, 'NOT_FOUND', '归档段不存在')
       return true
     }
-    const latest = state.audits[0]
-    if (!latest) {
-      fail(res, 400, 'INVALID_ARGUMENT', '暂无可归档的审计记录')
+    const query = new URL(req.url ?? '/', 'http://mock.local').searchParams
+    const page = Math.max(1, num(query.get('page'), 1))
+    const pageSize = Math.min(200, Math.max(1, num(query.get('pageSize'), 20)))
+    const actor = (query.get('actor') ?? '').toLowerCase()
+    const action = (query.get('action') ?? '').toLowerCase()
+    const from = query.get('from') ?? ''
+    const to = query.get('to') ?? ''
+    const items = state.audits.filter((event) => {
+      if (event.seq < archive.startSeq || event.seq > archive.endSeq) return false
+      if (actor && !event.actorName.toLowerCase().includes(actor)) return false
+      if (action && !event.action.toLowerCase().includes(action)) return false
+      if (from && event.occurredAt < from) return false
+      if (to && event.occurredAt > to) return false
       return true
-    }
-    const id = state.nextArchiveId++
-    const batch: (typeof auditArchives)[number] = {
-      id,
-      batchNo: `ARC-${new Date().getFullYear()}-${String(id).padStart(4, '0')}`,
-      fromSeq: Math.max(1, latest.seq - 499),
-      toSeq: latest.seq,
-      fromAt: new Date(Date.now() - 6 * 3_600_000).toISOString(),
-      toAt: new Date().toISOString(),
-      eventCount: Math.min(500, latest.seq),
-      sizeBytes: 2_621_440,
-      destination: state.archivePolicy.destination,
-      hash: '9'.repeat(64),
-      signature: 'MEUCIQD...archive...',
-      status: 'archived',
-      verified: true,
-      archivedAt: new Date().toISOString(),
-    }
-    state.auditArchives.unshift(batch)
-    state.archivePolicy.lastRunAt = new Date().toISOString()
-    addAudit(principal.user, 'AUDIT_ARCHIVED', 'audit_archive', batch.batchNo, {
-      risk: 'high',
-      detail: { fromSeq: batch.fromSeq, toSeq: batch.toSeq, destination: batch.destination },
     })
-    ok(res, batch, 201)
-    return true
-  }
-
-  const archiveMatch = /^\/api\/v1\/audit\/archives\/(\d+)\/(verify|restore)$/.exec(path)
-  if (archiveMatch && method === 'POST') {
-    const principal = requirePerm(req, res, 'audit:archive:execute')
-    if (!principal) return true
-    const batch = state.auditArchives.find((item) => item.id === Number(archiveMatch[1]))
-    if (!batch) {
-      fail(res, 404, 'NOT_FOUND', '归档批次不存在')
-      return true
-    }
-    if (archiveMatch[2] === 'verify') {
-      batch.verified = true
-      addAudit(principal.user, 'AUDIT_ARCHIVE_VERIFIED', 'audit_archive', batch.batchNo, {
-        risk: 'medium',
-        detail: { fromSeq: batch.fromSeq, toSeq: batch.toSeq },
-      })
-      ok(res, { valid: true, checked: batch.eventCount, verifiedAt: new Date().toISOString() })
-      return true
-    }
-    batch.status = 'restored'
-    batch.restoredAt = new Date().toISOString()
-    addAudit(principal.user, 'AUDIT_ARCHIVE_RESTORED', 'audit_archive', batch.batchNo, {
-      risk: 'high',
-      detail: { fromSeq: batch.fromSeq, toSeq: batch.toSeq },
+    // 开发联调：归档段与在线 mock 事件无真实重叠时，用现有事件作为样本返回。
+    const sample = items.length > 0 ? items : state.audits
+    const start = (page - 1) * pageSize
+    addAudit(state.users[0], 'AUDIT_ARCHIVE_QUERIED', 'audit_archive', String(archive.id), {
+      risk: 'medium',
+      detail: { archive: archive.id, page, pageSize },
     })
-    ok(res, batch)
+    ok(res, {
+      total: sample.length,
+      page,
+      size: pageSize,
+      items: sample.slice(start, start + pageSize),
+    })
     return true
   }
 
