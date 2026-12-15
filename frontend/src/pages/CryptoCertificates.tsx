@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { BadgeCheck, FileBadge2, RefreshCw, ShieldAlert, Upload, XCircle } from 'lucide-react'
+import { BadgeCheck, FileBadge2, RefreshCw, RotateCw, ShieldAlert, Upload, XCircle } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 
@@ -114,11 +114,13 @@ export function CryptoCertificatesPage() {
   const [revoking, setRevoking] = useState<CryptoCertificate | null>(null)
   const [revokeReason, setRevokeReason] = useState('')
   const [chainOf, setChainOf] = useState<CryptoCertificate | null>(null)
+  const [renewing, setRenewing] = useState<CryptoCertificate | null>(null)
+  const [renewForm, setRenewForm] = useState({ certPem: '', chainPem: '', privateKeyPem: '', reason: '' })
 
   const allowed = can('crypto:cert:list')
   const certificates = useQuery({
     queryKey: ['crypto', 'certificates'],
-    queryFn: api.crypto.certificates.list,
+    queryFn: () => api.crypto.certificates.list(),
     enabled: allowed,
   })
 
@@ -155,6 +157,23 @@ export function CryptoCertificatesPage() {
       refresh()
     },
     onError: (error: Error) => toast.error(error instanceof ApiError ? error.message : '吊销失败'),
+  })
+
+  const renew = useMutation({
+    mutationFn: () =>
+      api.crypto.certificates.renew(renewing!.id, {
+        certPem: renewForm.certPem.trim(),
+        chainPem: renewForm.chainPem.trim() || undefined,
+        privateKeyPem: renewForm.privateKeyPem.trim() || undefined,
+        reason: renewForm.reason.trim(),
+      }),
+    onSuccess: (certificate) => {
+      toast.success('证书已续期', { description: certificate.name })
+      setRenewing(null)
+      setRenewForm({ certPem: '', chainPem: '', privateKeyPem: '', reason: '' })
+      refresh()
+    },
+    onError: (error: Error) => toast.error(error instanceof ApiError ? error.message : '续期失败'),
   })
 
   if (!allowed) return <ForbiddenState permission="crypto:cert:list" />
@@ -265,6 +284,18 @@ export function CryptoCertificatesPage() {
       icon: BadgeCheck,
       inline: true,
       onSelect: (row) => setChainOf(row),
+    },
+    {
+      id: 'renew',
+      label: '续期',
+      icon: RotateCw,
+      permission: 'crypto:cert:renew',
+      hidden: (row) => row.status === 'revoked',
+      onSelect: (row) => {
+        renew.reset()
+        setRenewForm({ certPem: '', chainPem: '', privateKeyPem: '', reason: '' })
+        setRenewing(row)
+      },
     },
     {
       id: 'revoke',
@@ -460,6 +491,80 @@ export function CryptoCertificatesPage() {
               onClick={() => revoke.mutate()}
             >
               {revoke.isPending ? '正在吊销…' : '确认吊销'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(renewing)} onOpenChange={(open) => !open && setRenewing(null)}>
+        <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-xl scrollbar-thin">
+          <DialogHeader>
+            <DialogTitle>证书续期</DialogTitle>
+            <DialogDescription>
+              {renewing?.name} · 续期后原证书被新证书替换；已吊销证书不能续期，需重新导入。
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="renew-cert" className="text-[11px] text-muted-foreground">
+                新证书 PEM
+              </Label>
+              <Textarea
+                id="renew-cert"
+                rows={5}
+                className="font-mono text-[11px]"
+                value={renewForm.certPem}
+                onChange={(event) => setRenewForm({ ...renewForm, certPem: event.target.value })}
+                placeholder="-----BEGIN CERTIFICATE-----"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="renew-chain" className="text-[11px] text-muted-foreground">
+                证书链 PEM（选填）
+              </Label>
+              <Textarea
+                id="renew-chain"
+                rows={3}
+                className="font-mono text-[11px]"
+                value={renewForm.chainPem}
+                onChange={(event) => setRenewForm({ ...renewForm, chainPem: event.target.value })}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="renew-key" className="text-[11px] text-muted-foreground">
+                私钥 PEM（选填）
+              </Label>
+              <Textarea
+                id="renew-key"
+                rows={3}
+                className="font-mono text-[11px]"
+                value={renewForm.privateKeyPem}
+                onChange={(event) => setRenewForm({ ...renewForm, privateKeyPem: event.target.value })}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="renew-reason" className="text-[11px] text-muted-foreground">
+                续期原因
+              </Label>
+              <Textarea
+                id="renew-reason"
+                rows={2}
+                value={renewForm.reason}
+                onChange={(event) => setRenewForm({ ...renewForm, reason: event.target.value })}
+                placeholder="记录续期依据，写入审计"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" size="sm" onClick={() => setRenewing(null)}>
+              取消
+            </Button>
+            <Button
+              size="sm"
+              disabled={!renewForm.certPem.trim() || !renewForm.reason.trim() || renew.isPending}
+              onClick={() => renew.mutate()}
+            >
+              {renew.isPending ? '正在续期…' : '确认续期'}
             </Button>
           </DialogFooter>
         </DialogContent>

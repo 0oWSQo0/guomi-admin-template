@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { EyeOff, Pencil, Plus, RefreshCw, ShieldAlert } from 'lucide-react'
+import { EyeOff, Pencil, Play, Plus, RefreshCw, ShieldAlert, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 
@@ -8,6 +8,16 @@ import { DataTable, type ColumnDef, type FilterDef, type RowAction } from '@/com
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import {
   Dialog,
   DialogContent,
@@ -22,7 +32,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch'
 import { ApiError } from '@/lib/api/client'
 import { api } from '@/lib/api/endpoints'
-import type { DataMaskingMode, MaskingRule, MaskingRuleTarget } from '@/lib/api/types'
+import type { DataMaskingMode, MaskingPreviewResult, MaskingRule, MaskingRuleTarget } from '@/lib/api/types'
 import { cn, formatDateTime } from '@/lib/utils'
 import { usePermission } from '@/stores/auth'
 import { usePersistentFilters } from '@/stores/filters'
@@ -140,6 +150,8 @@ export function DataMaskingPage() {
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editing, setEditing] = useState<MaskingRule | null>(null)
   const [form, setForm] = useState<RuleForm>(EMPTY_FORM)
+  const [preview, setPreview] = useState<MaskingPreviewResult | null>(null)
+  const [deleting, setDeleting] = useState<MaskingRule | null>(null)
 
   const allowed = can('data:masking:view')
   const rules = useQuery({
@@ -157,6 +169,7 @@ export function DataMaskingPage() {
       editing
         ? api.data.maskingRules.update(editing.id, {
             name: form.name.trim(),
+            target: form.target,
             pattern: form.pattern.trim(),
             maskExpr: form.maskExpr.trim(),
             mode: form.mode,
@@ -184,6 +197,29 @@ export function DataMaskingPage() {
       refresh()
     },
     onError: (error: Error) => toast.error(error instanceof ApiError ? error.message : '保存失败'),
+  })
+
+  const runPreview = useMutation({
+    mutationFn: () =>
+      api.data.maskingRules.preview({
+        target: form.target,
+        maskExpr: form.maskExpr.trim(),
+        exampleBefore: form.exampleBefore,
+        exampleAfter: form.exampleAfter,
+        mode: form.mode,
+      }),
+    onSuccess: setPreview,
+    onError: (error: Error) => toast.error(error instanceof ApiError ? error.message : '示例校验失败'),
+  })
+
+  const remove = useMutation({
+    mutationFn: (rule: MaskingRule) => api.data.maskingRules.remove(rule.id),
+    onSuccess: () => {
+      toast.success('脱敏规则已删除')
+      setDeleting(null)
+      refresh()
+    },
+    onError: (error: Error) => toast.error(error instanceof ApiError ? error.message : '删除失败'),
   })
 
   if (!allowed) return <ForbiddenState permission="data:masking:view" />
@@ -294,10 +330,20 @@ export function DataMaskingPage() {
       permission: 'data:masking:update',
       onSelect: (row) => {
         save.reset()
+        setPreview(null)
         setEditing(row)
         setForm(toForm(row))
         setDialogOpen(true)
       },
+    },
+    {
+      id: 'delete',
+      label: '删除',
+      icon: Trash2,
+      variant: 'destructive',
+      permission: 'data:masking:delete',
+      disabled: (row) => (row.builtin ? '内置规则不可删除，可停用' : false),
+      onSelect: (row) => setDeleting(row),
     },
   ]
 
@@ -340,6 +386,7 @@ export function DataMaskingPage() {
             size="sm"
             onClick={() => {
               save.reset()
+              setPreview(null)
               setEditing(null)
               setForm(EMPTY_FORM)
               setDialogOpen(true)
@@ -463,6 +510,17 @@ export function DataMaskingPage() {
                 onChange={(event) => setForm({ ...form, exampleAfter: event.target.value })}
               />
             </div>
+            {preview && (
+              <div className="space-y-1 rounded-lg border border-border px-3 py-2 text-[11px] sm:col-span-2">
+                <div className="font-mono">
+                  {preview.before || '—'} → {preview.after || '—'}
+                </div>
+                <div className={preview.supported ? 'text-success' : 'text-warning'}>
+                  {preview.supported ? '表达式可执行' : '表达式不受支持'}
+                  {preview.matchesExample ? ' · 与脱敏后示例一致' : ' · 与脱敏后示例不一致'}
+                </div>
+              </div>
+            )}
             <div className="space-y-1.5 sm:col-span-2">
               <Label className="text-[11px] text-muted-foreground">适用角色</Label>
               <div className="grid gap-2 rounded-lg border border-border px-3 py-2 sm:grid-cols-2">
@@ -508,6 +566,16 @@ export function DataMaskingPage() {
           )}
 
           <DialogFooter>
+            <Button
+              variant="outline"
+              size="sm"
+              className="mr-auto"
+              disabled={!form.exampleBefore || runPreview.isPending}
+              onClick={() => runPreview.mutate()}
+            >
+              <Play className="size-3.5" />
+              {runPreview.isPending ? '校验中…' : '示例校验'}
+            </Button>
             <Button variant="outline" size="sm" onClick={() => setDialogOpen(false)}>
               取消
             </Button>
@@ -517,6 +585,27 @@ export function DataMaskingPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={Boolean(deleting)} onOpenChange={(open) => !open && setDeleting(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>删除脱敏规则</AlertDialogTitle>
+            <AlertDialogDescription>
+              {deleting?.name} 将被删除；已绑定该规则的字段会变为未绑定，请先调整字段策略。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>取消</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-white hover:bg-destructive/90"
+              disabled={remove.isPending}
+              onClick={() => deleting && remove.mutate(deleting)}
+            >
+              {remove.isPending ? '正在删除…' : '确认删除'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

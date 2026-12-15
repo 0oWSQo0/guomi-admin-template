@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Lock, Pencil, Plus, RefreshCw, ShieldAlert } from 'lucide-react'
+import { Lock, Pencil, Plus, RefreshCw, ShieldAlert, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 
@@ -7,6 +7,16 @@ import { ForbiddenState } from '@/components/common/states'
 import { DataTable, type ColumnDef, type FilterDef, type RowAction } from '@/components/data-table'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import {
   Dialog,
   DialogContent,
@@ -21,7 +31,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch'
 import { ApiError } from '@/lib/api/client'
 import { api } from '@/lib/api/endpoints'
-import type { DataFieldLevel, DataFieldPolicy, DataMaskingMode } from '@/lib/api/types'
+import type { DataFieldLevel, DataFieldPolicy, DataMaskingMode, FieldValidationResult } from '@/lib/api/types'
 import { cn, formatDateTime } from '@/lib/utils'
 import { usePermission } from '@/stores/auth'
 import { usePersistentFilters } from '@/stores/filters'
@@ -90,7 +100,7 @@ const EMPTY_REGISTER: RegisterForm = {
   maskingMode: 'server',
 }
 
-const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/
+const IDENTIFIER = /^[a-z][a-z0-9_]{1,63}$/
 
 function describeError(error: unknown) {
   if (!(error instanceof ApiError)) return null
@@ -112,6 +122,8 @@ export function DataFieldsPage() {
   const [registerForm, setRegisterForm] = useState<RegisterForm>(EMPTY_REGISTER)
   const [editing, setEditing] = useState<DataFieldPolicy | null>(null)
   const [draft, setDraft] = useState<DataFieldPolicy | null>(null)
+  const [validation, setValidation] = useState<FieldValidationResult | null>(null)
+  const [deleting, setDeleting] = useState<DataFieldPolicy | null>(null)
 
   const allowed = can('data:field:view')
   const fields = useQuery({
@@ -131,17 +143,22 @@ export function DataFieldsPage() {
   }
 
   const register = useMutation({
-    mutationFn: () =>
-      api.data.fields.create({
+    mutationFn: async () => {
+      const input = {
         tableName: registerForm.tableName.trim(),
         columnName: registerForm.columnName.trim(),
         label: registerForm.label.trim(),
         level: registerForm.level,
         encrypted: false,
-        algorithm: 'SM4-CBC',
+        algorithm: 'SM4-GCM' as const,
         blindIndex: false,
         maskingMode: registerForm.maskingMode,
-      }),
+      }
+      const check = await api.data.fields.validate(input)
+      setValidation(check)
+      if (!check.valid) throw new Error('校验未通过')
+      return api.data.fields.create(input)
+    },
     onSuccess: (policy) => {
       toast.success('字段已登记', { description: `${policy.tableName}.${policy.columnName}` })
       setRegisterOpen(false)
@@ -152,18 +169,27 @@ export function DataFieldsPage() {
   })
 
   const update = useMutation({
-    mutationFn: (policy: DataFieldPolicy) =>
-      api.data.fields.update(policy.id, {
+    mutationFn: async (policy: DataFieldPolicy) => {
+      const input = {
+        tableName: policy.tableName,
+        columnName: policy.columnName,
+        label: policy.label,
+        level: policy.level,
         encrypted: policy.encrypted,
         algorithm: policy.algorithm,
         keyAlias: policy.keyAlias,
         keyVersion: policy.keyVersion,
         blindIndex: policy.blindIndex,
         indexKeyAlias: policy.indexKeyAlias,
-        maskRuleId: policy.maskRuleId ?? 0,
+        maskRuleId: policy.maskRuleId,
         maskingMode: policy.maskingMode,
         status: policy.status,
-      }),
+      }
+      const check = await api.data.fields.validate(input)
+      setValidation(check)
+      if (!check.valid) throw new Error('校验未通过')
+      return api.data.fields.update(policy.id, input)
+    },
     onSuccess: () => {
       toast.success('字段策略已更新', { description: '变更前后值已写入审计' })
       setEditing(null)
@@ -171,6 +197,16 @@ export function DataFieldsPage() {
       refresh()
     },
     onError: (error: Error) => toast.error(error instanceof ApiError ? error.message : '保存失败'),
+  })
+
+  const remove = useMutation({
+    mutationFn: (policy: DataFieldPolicy) => api.data.fields.remove(policy.id),
+    onSuccess: () => {
+      toast.success('字段策略已删除', { description: '仅删除策略声明，不会改动业务数据' })
+      setDeleting(null)
+      refresh()
+    },
+    onError: (error: Error) => toast.error(error instanceof ApiError ? error.message : '删除失败'),
   })
 
   if (!allowed) return <ForbiddenState permission="data:field:view" />
@@ -300,9 +336,18 @@ export function DataFieldsPage() {
       permission: 'data:field:update',
       onSelect: (row) => {
         update.reset()
+        setValidation(null)
         setEditing(row)
         setDraft(structuredClone(row))
       },
+    },
+    {
+      id: 'delete',
+      label: '删除',
+      icon: Trash2,
+      variant: 'destructive',
+      permission: 'data:field:delete',
+      onSelect: (row) => setDeleting(row),
     },
   ]
 
@@ -344,7 +389,7 @@ export function DataFieldsPage() {
           </Button>
         }
         toolbar={
-          <Button size="sm" onClick={() => setRegisterOpen(true)}>
+          <Button size="sm" onClick={() => { setValidation(null); register.reset(); setRegisterOpen(true) }}>
             <Plus className="size-3.5" />
             登记字段
           </Button>
@@ -361,7 +406,7 @@ export function DataFieldsPage() {
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>登记加密字段</DialogTitle>
-            <DialogDescription>登记后默认停用，配置加密与脱敏规则后再启用。</DialogDescription>
+            <DialogDescription>登记后立即启用，可继续配置加密、盲索引与脱敏规则。</DialogDescription>
           </DialogHeader>
 
           <div className="grid gap-3 sm:grid-cols-2">
@@ -441,6 +486,16 @@ export function DataFieldsPage() {
             </div>
           </div>
 
+          {validation && (
+            <div className="space-y-1 rounded-lg border border-border px-3 py-2 text-[11px]">
+              {validation.errors.map((error) => (
+                <div key={error} className="text-destructive">{error}</div>
+              ))}
+              {validation.warnings.map((warning) => (
+                <div key={warning} className="text-warning">{warning}</div>
+              ))}
+            </div>
+          )}
           {registerError && (
             <div className="rounded-lg border border-destructive/30 bg-destructive/[0.06] px-3 py-2 text-[11px] text-destructive">
               {registerError}
@@ -513,7 +568,6 @@ export function DataFieldsPage() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="SM4-CBC">SM4-CBC + HMAC-SM3</SelectItem>
                       <SelectItem value="SM4-GCM">SM4-GCM</SelectItem>
                     </SelectContent>
                   </Select>
@@ -637,6 +691,17 @@ export function DataFieldsPage() {
                 </div>
               </div>
 
+              {validation && (
+                <div className="space-y-1 rounded-lg border border-border px-3 py-2 text-[11px]">
+                  {validation.errors.map((error) => (
+                    <div key={error} className="text-destructive">{error}</div>
+                  ))}
+                  {validation.warnings.map((warning) => (
+                    <div key={warning} className="text-warning">{warning}</div>
+                  ))}
+                  {validation.valid && <div className="text-success">校验通过</div>}
+                </div>
+              )}
               {draftInvalid && <div className="text-[11px] text-destructive">{draftInvalid}</div>}
               {updateError && (
                 <div className="rounded-lg border border-destructive/30 bg-destructive/[0.06] px-3 py-2 text-[11px] text-destructive">
@@ -667,6 +732,27 @@ export function DataFieldsPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={Boolean(deleting)} onOpenChange={(open) => !open && setDeleting(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>删除字段策略</AlertDialogTitle>
+            <AlertDialogDescription>
+              {deleting ? `${deleting.tableName}.${deleting.columnName}` : ''} 的策略声明将被删除，业务数据保持不变；删除前请确认已停止读写路径。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>取消</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-white hover:bg-destructive/90"
+              disabled={remove.isPending}
+              onClick={() => deleting && remove.mutate(deleting)}
+            >
+              {remove.isPending ? '正在删除…' : '确认删除'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

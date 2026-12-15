@@ -1,5 +1,8 @@
 import { download, request } from './client'
 import type {
+  ArchiveNowResult,
+  ArchivePolicy,
+  ArchiveVerifyResult,
   AuditAnchor,
   AuditArchive,
   AuditItem,
@@ -23,14 +26,19 @@ import type {
   DataMaskingMode,
   DatabaseEngine,
   DatabaseInstance,
+  DatabaseMigrations,
   DatabaseRole,
+  DatabaseTestResult,
   Department,
+  FieldValidationResult,
   InstallRunInput,
   InstallRunResult,
   InstallStatus,
+  KeyRotationRequest,
   LicenseView,
   LoginInput,
   LoginResult,
+  MaskingPreviewResult,
   MaskingRule,
   MaskingRuleTarget,
   MenuNode,
@@ -228,8 +236,14 @@ export const api = {
           retry?: number
           sessionsMax?: number
           keysMax?: number
+          firmware?: string
+          driver?: string
+          sdk?: string
+          clusterMode?: CryptoDevice['cluster']['mode']
         },
       ) => request<CryptoDevice>(`/api/v1/crypto/devices/${id}`, { method: 'PUT', body: input }),
+      remove: (id: number) =>
+        request<{ deleted: boolean }>(`/api/v1/crypto/devices/${id}`, { method: 'DELETE' }),
       test: (id: number) =>
         request<{ reachable: boolean; latencyMs: number; testedAt: string; message: string }>(
           `/api/v1/crypto/devices/${id}/test`,
@@ -237,8 +251,8 @@ export const api = {
         ),
     },
     certificates: {
-      list: () =>
-        request<{ items: CryptoCertificate[] }>('/api/v1/crypto/certificates'),
+      list: (query?: { usage?: CryptoCertificateUsage; status?: string }) =>
+        request<{ items: CryptoCertificate[] }>('/api/v1/crypto/certificates', { query }),
       expiring: () =>
         request<{ items: CryptoCertificate[]; warningDays: number }>(
           '/api/v1/crypto/certificates/expiring',
@@ -250,6 +264,13 @@ export const api = {
         chainPem?: string
         privateKeyPem?: string
       }) => request<CryptoCertificate>('/api/v1/crypto/certificates', { method: 'POST', body: input }),
+      renew: (
+        id: number,
+        input: { certPem: string; chainPem?: string; privateKeyPem?: string; reason: string },
+      ) => request<CryptoCertificate>(`/api/v1/crypto/certificates/${id}/renew`, {
+        method: 'POST',
+        body: input,
+      }),
       revoke: (id: number, reason: string) =>
         request<{ revoked: boolean }>(`/api/v1/crypto/certificates/${id}/revoke`, {
           method: 'POST',
@@ -258,6 +279,8 @@ export const api = {
     },
     keys: {
       list: () => request<{ items: CryptoKey[] }>('/api/v1/crypto/keys'),
+      generate: (purpose: CryptoKeyPurpose) =>
+        request<CryptoKey>('/api/v1/crypto/keys', { method: 'POST', body: { purpose } }),
       rotate: (purpose: CryptoKeyPurpose) =>
         request<CryptoKey>(`/api/v1/crypto/keys/${encodeURIComponent(purpose)}/rotate`, {
           method: 'POST',
@@ -272,6 +295,25 @@ export const api = {
           `/api/v1/crypto/keys/${encodeURIComponent(purpose)}/${version}/destroy`,
           { method: 'POST' },
         ),
+      rotations: {
+        list: (status?: string) =>
+          request<KeyRotationRequest[]>('/api/v1/crypto/key-rotations', { query: { status } }),
+        request: (purpose: CryptoKeyPurpose, reason: string) =>
+          request<KeyRotationRequest>('/api/v1/crypto/key-rotations', {
+            method: 'POST',
+            body: { purpose, reason },
+          }),
+        approve: (id: number, comment: string) =>
+          request<KeyRotationRequest>(`/api/v1/crypto/key-rotations/${id}/approve`, {
+            method: 'POST',
+            body: { comment },
+          }),
+        reject: (id: number, comment: string) =>
+          request<KeyRotationRequest>(`/api/v1/crypto/key-rotations/${id}/reject`, {
+            method: 'POST',
+            body: { comment },
+          }),
+      },
     },
     alerts: {
       list: () => request<CryptoAlert[]>('/api/v1/crypto/alerts'),
@@ -288,17 +330,23 @@ export const api = {
         columnName: string
         label: string
         level: DataFieldLevel
-        encrypted: boolean
-        algorithm: DataFieldPolicy['algorithm']
+        encrypted?: boolean
+        algorithm?: DataFieldPolicy['algorithm']
         keyAlias?: string
         keyVersion?: number
-        blindIndex: boolean
+        blindIndex?: boolean
         indexKeyAlias?: string
-        maskingMode: DataMaskingMode
+        maskRuleId?: number
+        maskingMode?: DataMaskingMode
+        status?: DataFieldPolicy['status']
       }) => request<DataFieldPolicy>('/api/v1/data/fields', { method: 'POST', body: input }),
       update: (
         id: number,
         input: {
+          tableName?: string
+          columnName?: string
+          label?: string
+          level?: DataFieldLevel
           encrypted?: boolean
           algorithm?: DataFieldPolicy['algorithm']
           keyAlias?: string
@@ -310,6 +358,27 @@ export const api = {
           status?: DataFieldPolicy['status']
         },
       ) => request<DataFieldPolicy>(`/api/v1/data/fields/${id}`, { method: 'PUT', body: input }),
+      remove: (id: number) =>
+        request<{ deleted: boolean }>(`/api/v1/data/fields/${id}`, { method: 'DELETE' }),
+      validate: (input: {
+        tableName: string
+        columnName: string
+        label?: string
+        level?: DataFieldLevel
+        encrypted?: boolean
+        algorithm?: DataFieldPolicy['algorithm']
+        keyAlias?: string
+        keyVersion?: number
+        blindIndex?: boolean
+        indexKeyAlias?: string
+        maskRuleId?: number
+        maskingMode?: DataMaskingMode
+        status?: DataFieldPolicy['status']
+      }) =>
+        request<FieldValidationResult>('/api/v1/data/fields/validate', {
+          method: 'POST',
+          body: input,
+        }),
     },
     maskingRules: {
       list: () => request<MaskingRule[]>('/api/v1/data/masking-rules'),
@@ -328,6 +397,7 @@ export const api = {
         id: number,
         input: {
           name?: string
+          target?: MaskingRuleTarget
           pattern?: string
           maskExpr?: string
           mode?: DataMaskingMode
@@ -337,10 +407,24 @@ export const api = {
           exampleAfter?: string
         },
       ) => request<MaskingRule>(`/api/v1/data/masking-rules/${id}`, { method: 'PUT', body: input }),
+      remove: (id: number) =>
+        request<{ deleted: boolean }>(`/api/v1/data/masking-rules/${id}`, { method: 'DELETE' }),
+      preview: (input: {
+        target: MaskingRuleTarget
+        maskExpr?: string
+        exampleBefore: string
+        exampleAfter?: string
+        mode?: DataMaskingMode
+      }) =>
+        request<MaskingPreviewResult>('/api/v1/data/masking-rules/preview', {
+          method: 'POST',
+          body: input,
+        }),
     },
   },
   databases: {
     list: () => request<DatabaseInstance[]>('/api/v1/databases'),
+    get: (id: number) => request<DatabaseInstance>(`/api/v1/databases/${id}`),
     create: (input: {
       name: string
       engine: DatabaseEngine
@@ -349,34 +433,37 @@ export const api = {
       port?: number
       database: string
       user: string
+      password?: string
       maxOpen?: number
       maxIdle?: number
       readonly?: boolean
       encrypted?: boolean
+      isDefault?: boolean
     }) => request<DatabaseInstance>('/api/v1/databases', { method: 'POST', body: input }),
     update: (
       id: number,
       input: {
         name?: string
+        engine?: DatabaseEngine
+        role?: DatabaseRole
         host?: string
         port?: number
         database?: string
         user?: string
+        password?: string
         maxOpen?: number
         maxIdle?: number
         readonly?: boolean
         encrypted?: boolean
+        isDefault?: boolean
       },
     ) => request<DatabaseInstance>(`/api/v1/databases/${id}`, { method: 'PUT', body: input }),
+    remove: (id: number) =>
+      request<{ deleted: boolean }>(`/api/v1/databases/${id}`, { method: 'DELETE' }),
     test: (id: number) =>
-      request<{
-        reachable: boolean
-        latencyMs: number
-        serverVersion: string
-        charset: string
-        testedAt: string
-        message?: string
-      }>(`/api/v1/databases/${id}/test`, { method: 'POST' }),
+      request<DatabaseTestResult>(`/api/v1/databases/${id}/test`, { method: 'POST' }),
+    migrations: (id: number) =>
+      request<DatabaseMigrations>(`/api/v1/databases/${id}/migrations`),
   },
   audit: {
     list: (query: {      actor?: string
@@ -404,6 +491,22 @@ export const api = {
         id: number,
         query: { actor?: string; action?: string; from?: string; to?: string; page?: number; pageSize?: number },
       ) => request<PageResult<AuditItem>>(`/api/v1/audit/archives/${id}/events`, { query }),
+      create: (before?: string) =>
+        request<ArchiveNowResult>('/api/v1/audit/archives', {
+          method: 'POST',
+          body: before ? { before } : {},
+        }),
+      verify: (id: number) =>
+        request<ArchiveVerifyResult>(`/api/v1/audit/archives/${id}/verify`, { method: 'POST' }),
+      policy: {
+        get: () => request<ArchivePolicy>('/api/v1/audit/archive-policy'),
+        update: (input: {
+          retentionDays: number
+          autoArchive: boolean
+          archiveHour: number
+          maxBatch: number
+        }) => request<ArchivePolicy>('/api/v1/audit/archive-policy', { method: 'PUT', body: input }),
+      },
     },
   },
 }

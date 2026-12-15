@@ -473,10 +473,15 @@ export function CryptoDevicesPage() {
   })
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<CryptoDevice | null>(null)
-  const [detail, setDetail] = useState<CryptoDevice | null>(null)
+  const [detailId, setDetailId] = useState<number | null>(null)
 
   const allowed = can('crypto:device:view')
   const devices = useQuery({ queryKey: ['crypto', 'devices'], queryFn: api.crypto.devices.list, enabled: allowed })
+  const detail = useQuery({
+    queryKey: ['crypto', 'devices', detailId],
+    queryFn: () => api.crypto.devices.get(detailId!),
+    enabled: Boolean(detailId),
+  })
 
   const save = useMutation({
     mutationFn: (values: DeviceFormValues) => {
@@ -638,7 +643,7 @@ export function CryptoDevicesPage() {
       label: '测试连接',
       icon: PlugZap,
       inline: true,
-      permission: 'crypto:device:execute',
+      permission: 'crypto:device:test',
       disabled: () => (test.isPending ? '正在执行连接测试' : false),
       onSelect: (row) => test.mutate(row.id),
     },
@@ -662,7 +667,7 @@ export function CryptoDevicesPage() {
       <div className="flex items-start gap-2 rounded-lg border border-warning/35 bg-warning/10 px-3.5 py-2.5 text-[12px]">
         <ShieldAlert className="mt-0.5 size-4 shrink-0 text-warning" />
         <span className="text-muted-foreground">
-          密码设备故障时读操作按策略降级、写操作快速失败；严禁降级为明文或软算法。
+          密码设备故障时读操作按策略降级、写操作快速失败；无厂商适配器时连接测试仅做 TCP 可达性探测。
         </span>
       </div>
 
@@ -678,7 +683,7 @@ export function CryptoDevicesPage() {
         filterValues={{ keyword: filters.keyword, protocol: filters.protocol, status: filters.status }}
         onFilterChange={(id, value) => setFilter({ [id]: value })}
         onFilterReset={resetFilters}
-        onRowClick={setDetail}
+        onRowClick={(row) => setDetailId(row.id)}
         actions={actions}
         actionsWidth="w-28"
         footerNote={<span className="hidden sm:inline">· 点击行查看健康、集群与配额</span>}
@@ -716,12 +721,14 @@ export function CryptoDevicesPage() {
         serverError={serverError}
       />
 
-      <Dialog open={Boolean(detail)} onOpenChange={(open) => !open && setDetail(null)}>
+      <Dialog open={Boolean(detailId)} onOpenChange={(open) => !open && setDetailId(null)}>
         <DialogContent className="max-h-[86vh] overflow-y-auto sm:max-w-xl scrollbar-thin">
           <DialogHeader>
             <DialogTitle>密码设备详情</DialogTitle>
           </DialogHeader>
-          {detail && <DeviceDetail device={detail} />}
+          {detail.isPending && <div className="py-6 text-center text-[12px] text-muted-foreground">正在读取设备详情…</div>}
+          {detail.isError && <div className="text-[12px] text-destructive">设备详情读取失败</div>}
+          {detail.data && <DeviceDetail device={detail.data} />}
         </DialogContent>
       </Dialog>
     </div>

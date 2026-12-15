@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Database, Pencil, PlugZap, Plus, RefreshCw, ShieldAlert } from 'lucide-react'
+import { Database, History, Pencil, PlugZap, Plus, RefreshCw, ShieldAlert, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 
@@ -7,6 +7,16 @@ import { ForbiddenState } from '@/components/common/states'
 import { DataTable, type ColumnDef, type FilterDef, type RowAction } from '@/components/data-table'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import {
   Dialog,
   DialogContent,
@@ -21,7 +31,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch'
 import { ApiError } from '@/lib/api/client'
 import { api } from '@/lib/api/endpoints'
-import type { DatabaseEngine, DatabaseInstance, DatabaseRole } from '@/lib/api/types'
+import type { DatabaseEngine, DatabaseInstance, DatabaseMigrations, DatabaseRole } from '@/lib/api/types'
 import { cn, formatDateTime } from '@/lib/utils'
 import { usePermission } from '@/stores/auth'
 import { usePersistentFilters } from '@/stores/filters'
@@ -90,6 +100,7 @@ type DatabaseForm = {
   port: string
   database: string
   user: string
+  password: string
   maxOpen: string
   maxIdle: string
   readonly: boolean
@@ -104,6 +115,7 @@ const EMPTY_FORM: DatabaseForm = {
   port: '3306',
   database: '',
   user: '',
+  password: '',
   maxOpen: '50',
   maxIdle: '10',
   readonly: false,
@@ -119,6 +131,7 @@ function toForm(instance: DatabaseInstance): DatabaseForm {
     port: instance.port ? String(instance.port) : '',
     database: instance.database,
     user: instance.user,
+    password: '',
     maxOpen: String(instance.pool.maxOpen),
     maxIdle: String(instance.pool.maxIdle),
     readonly: instance.readonly,
@@ -145,12 +158,20 @@ export function DatabaseSettingsPage() {
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editing, setEditing] = useState<DatabaseInstance | null>(null)
   const [form, setForm] = useState<DatabaseForm>(EMPTY_FORM)
+  const [deleting, setDeleting] = useState<DatabaseInstance | null>(null)
+  const [migrationsId, setMigrationsId] = useState<number | null>(null)
 
   const allowed = can('system:database:view')
   const databases = useQuery({
     queryKey: ['system', 'databases'],
     queryFn: api.databases.list,
     enabled: allowed,
+  })
+  const migrations = useQuery<DatabaseMigrations>({
+    queryKey: ['system', 'databases', migrationsId, 'migrations'],
+    queryFn: () => api.databases.migrations(migrationsId!),
+    enabled: Boolean(migrationsId),
+    retry: false,
   })
 
   const refresh = () => {
@@ -161,11 +182,13 @@ export function DatabaseSettingsPage() {
     mutationFn: () => {
       const payload = {
         name: form.name.trim(),
+        engine: form.engine,
         role: form.role,
         host: form.host.trim(),
         port: form.engine === 'sqlite' ? undefined : Number(form.port) || undefined,
         database: form.database.trim(),
         user: form.user.trim(),
+        password: form.password || undefined,
         maxOpen: Number(form.maxOpen) || 20,
         maxIdle: Number(form.maxIdle) || 5,
         readonly: form.readonly,
@@ -173,7 +196,7 @@ export function DatabaseSettingsPage() {
       }
       return editing
         ? api.databases.update(editing.id, payload)
-        : api.databases.create({ ...payload, engine: form.engine })
+        : api.databases.create(payload)
     },
     onSuccess: (instance) => {
       toast.success(editing ? '数据库配置已更新' : '数据库已注册', {
@@ -190,11 +213,21 @@ export function DatabaseSettingsPage() {
   const test = useMutation({
     mutationFn: (id: number) => api.databases.test(id),
     onSuccess: (result) => {
-      if (result.reachable) toast.success('连接成功', { description: `${result.serverVersion} · ${result.charset}` })
+      if (result.reachable) toast.success('连接成功', { description: result.message || `${result.serverVersion} · ${result.charset}` })
       else toast.error('连接失败', { description: result.message })
       refresh()
     },
     onError: (error: Error) => toast.error(error instanceof ApiError ? error.message : '测试失败'),
+  })
+
+  const remove = useMutation({
+    mutationFn: (instance: DatabaseInstance) => api.databases.remove(instance.id),
+    onSuccess: () => {
+      toast.success('数据库实例已删除')
+      setDeleting(null)
+      refresh()
+    },
+    onError: (error: Error) => toast.error(error instanceof ApiError ? error.message : '删除失败'),
   })
 
   if (!allowed) return <ForbiddenState permission="system:database:view" />
@@ -329,7 +362,7 @@ export function DatabaseSettingsPage() {
       label: '测试连接',
       icon: PlugZap,
       inline: true,
-      permission: 'system:database:execute',
+      permission: 'system:database:test',
       disabled: () => (test.isPending ? '正在测试' : false),
       onSelect: (row) => test.mutate(row.id),
     },
@@ -340,6 +373,22 @@ export function DatabaseSettingsPage() {
       permission: 'system:database:update',
       onSelect: openEdit,
     },
+    {
+      id: 'migrations',
+      label: '迁移版本',
+      icon: History,
+      permission: 'system:database:migration:read',
+      onSelect: (row) => setMigrationsId(row.id),
+    },
+    {
+      id: 'delete',
+      label: '删除',
+      icon: Trash2,
+      variant: 'destructive',
+      permission: 'system:database:delete',
+      disabled: (row) => (row.isDefault ? '默认实例不可删除' : false),
+      onSelect: (row) => setDeleting(row),
+    },
   ]
 
   return (
@@ -347,7 +396,7 @@ export function DatabaseSettingsPage() {
       <div className="flex items-start gap-2 rounded-lg border border-warning/35 bg-warning/10 px-3.5 py-2.5 text-[12px]">
         <ShieldAlert className="mt-0.5 size-4 shrink-0 text-warning" />
         <span className="text-muted-foreground">
-          SQLite 仅用于单机、边缘与演示场景，开发、测试与生产统一 MariaDB；其他数据库需通过方言冒烟与迁移校验。
+          SQLite 仅用于单机、边缘与演示场景；达梦、金仓与 openGauss 当前仅登记实例与方言，驱动未接入，连接测试仅做 TCP 探测。
         </span>
       </div>
 
@@ -444,6 +493,11 @@ export function DatabaseSettingsPage() {
                 </SelectContent>
               </Select>
             </div>
+            {['dameng', 'kingbase', 'opengauss'].includes(form.engine) && (
+              <div className="rounded-lg border border-warning/35 bg-warning/10 px-3 py-2 text-[11px] text-muted-foreground sm:col-span-2">
+                该引擎当前仅登记实例与方言，驱动未接入；连接测试仅做 TCP 探测，迁移版本查询不可用。
+              </div>
+            )}
             <div className="space-y-1.5">
               <Label htmlFor="db-role" className="text-[11px] text-muted-foreground">
                 角色
@@ -514,6 +568,19 @@ export function DatabaseSettingsPage() {
               />
             </div>
             <div className="space-y-1.5">
+              <Label htmlFor="db-password" className="text-[11px] text-muted-foreground">
+                密码（只写）
+              </Label>
+              <Input
+                id="db-password"
+                type="password"
+                autoComplete="new-password"
+                value={form.password}
+                onChange={(event) => setForm({ ...form, password: event.target.value })}
+                placeholder={editing ? '留空不修改' : '数据库账号密码'}
+              />
+            </div>
+            <div className="space-y-1.5">
               <Label htmlFor="db-open" className="text-[11px] text-muted-foreground">
                 最大连接
               </Label>
@@ -569,6 +636,60 @@ export function DatabaseSettingsPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <Dialog open={Boolean(migrationsId)} onOpenChange={(open) => !open && setMigrationsId(null)}>
+        <DialogContent className="max-h-[86vh] overflow-y-auto sm:max-w-lg scrollbar-thin">
+          <DialogHeader>
+            <DialogTitle>迁移版本</DialogTitle>
+            <DialogDescription>
+              schema {migrations.data?.schemaVersion || '—'} · current {migrations.data?.current || '—'}
+            </DialogDescription>
+          </DialogHeader>
+          {migrations.isPending && <div className="py-6 text-center text-[12px] text-muted-foreground">正在读取迁移记录…</div>}
+          {migrations.isError && (
+            <div className="rounded-lg border border-destructive/30 bg-destructive/[0.06] px-3 py-2 text-[11px] text-destructive">
+              {describeError(migrations.error) ?? '迁移版本读取失败'}
+            </div>
+          )}
+          {migrations.data && (
+            <div className="overflow-hidden rounded-lg border border-border">
+              {migrations.data.applied.map((item) => (
+                <div key={item.version} className="flex items-center justify-between gap-3 border-b border-border px-3 py-2 last:border-b-0">
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-[11px] tabular">{item.version}</span>
+                    <span className="text-[12px]">{item.name}</span>
+                  </div>
+                  <span className="text-[10px] text-muted-foreground tabular">{formatDateTime(item.appliedAt)}</span>
+                </div>
+              ))}
+              {migrations.data.applied.length === 0 && (
+                <div className="px-3 py-6 text-center text-[12px] text-muted-foreground">暂无迁移记录</div>
+              )}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog open={Boolean(deleting)} onOpenChange={(open) => !open && setDeleting(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>删除数据库实例</AlertDialogTitle>
+            <AlertDialogDescription>
+              {deleting?.name} 的登记信息将被删除，不会删除远端数据库；请先确认审计归档与业务已切换。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>取消</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-white hover:bg-destructive/90"
+              disabled={remove.isPending}
+              onClick={() => deleting && remove.mutate(deleting)}
+            >
+              {remove.isPending ? '正在删除…' : '确认删除'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

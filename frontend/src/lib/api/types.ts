@@ -1,6 +1,6 @@
 /**
  * 与 backend/contracts/openapi.yaml（1.0.0-M2）及后端 DTO 对齐的类型。
- * 密码设备、数据安全与多库设置尚未进入后端契约，相关类型按 PRD V4.5 定义并标注 TODO(contract)。
+ * 密码告警仍由开发 mock 提供，其余 M2-S1 类型均以后端当前路由与 DTO 为准。
  */
 
 export type Envelope<T> = {
@@ -335,7 +335,6 @@ export type AuditAnchor = {
  * §3.2 / §5.3 / §5.4 定义，契约补齐后按 TODO(contract) 校对字段。
  * ------------------------------------------------------------------ */
 
-/** TODO(contract): 密码设备注册与集群/配额接口尚未进入 M2 契约，按 PRD CRYPTO-03/08 定义。 */
 export type CryptoDeviceProtocol = 'SDF' | 'PKCS11'
 export type CryptoDeviceStatus = 'connected' | 'disconnected' | 'degraded'
 export type CryptoNodeRole = 'active' | 'standby'
@@ -346,7 +345,7 @@ export type CryptoDeviceNode = {
   role: CryptoNodeRole
   status: CryptoDeviceStatus
   endpoint: string
-  lastHeartbeatAt: string
+  lastHeartbeatAt?: string
 }
 
 export type CryptoDevice = {
@@ -359,9 +358,8 @@ export type CryptoDevice = {
   slotId: string
   enabled: boolean
   status: CryptoDeviceStatus
-  /** TODO(contract): 聚合健康信息由后端健康检查任务写入。 */
   health: {
-    lastHeartbeatAt: string
+    lastHeartbeatAt?: string
     latencyMs: number
     consecutiveFailures: number
     message?: string
@@ -488,9 +486,9 @@ export type CryptoAlert = {
   acknowledgedAt?: string
 }
 
-/** TODO(contract): 字段加密/盲索引/脱敏接口尚未进入 M2 契约，按 PRD DATA-01/02/04 定义。 */
 export type DataFieldLevel = 'public' | 'internal' | 'sensitive' | 'core'
 export type DataMaskingMode = 'server' | 'client'
+export type DataFieldAlgorithm = 'SM4-GCM'
 
 export type DataFieldPolicy = {
   id: number
@@ -499,7 +497,7 @@ export type DataFieldPolicy = {
   label: string
   level: DataFieldLevel
   encrypted: boolean
-  algorithm: 'SM4-CBC' | 'SM4-GCM'
+  algorithm: DataFieldAlgorithm
   keyAlias: string
   keyVersion: number
   /** DATA-02：盲索引只支持等值精确查询。 */
@@ -530,7 +528,6 @@ export type MaskingRule = {
   updatedAt: string
 }
 
-/** TODO(contract): 多库实例管理接口尚未进入 M2 契约，按 PRD DB-01/02 定义。 */
 export type DatabaseEngine = 'mariadb' | 'sqlite' | 'dameng' | 'kingbase' | 'opengauss'
 export type DatabaseRole = 'primary' | 'audit' | 'standalone'
 export type DatabaseStatus = 'connected' | 'degraded' | 'unavailable'
@@ -552,9 +549,77 @@ export type DatabaseInstance = {
   readonly: boolean
   encrypted: boolean
   isDefault: boolean
-  lastCheckedAt: string
+  lastCheckedAt?: string
   lastError?: string
   updatedAt: string
+}
+
+export type DatabaseMigration = { version: string; name: string; appliedAt: string }
+export type DatabaseMigrations = {
+  schemaVersion: string
+  current: string
+  applied: DatabaseMigration[]
+}
+export type DatabaseTestResult = {
+  reachable: boolean
+  latencyMs: number
+  serverVersion: string
+  charset: string
+  testedAt: string
+  message?: string
+}
+
+export type FieldValidationResult = { valid: boolean; errors: string[]; warnings: string[] }
+export type MaskingPreviewResult = {
+  before: string
+  after: string
+  matchesExample: boolean
+  supported: boolean
+  mode: DataMaskingMode
+}
+
+export type KeyRotationStatus = 'pending' | 'approved' | 'rejected'
+export type KeyRotationRequest = {
+  id: number
+  operation: string
+  purpose: CryptoKeyPurpose
+  targetVersion?: number
+  reason: string
+  status: KeyRotationStatus
+  requestedBy: string
+  requestedAt: string
+  reviewedBy?: string
+  reviewedAt?: string
+  reviewComment?: string
+  resultVersion?: number
+  createdAt: string
+  updatedAt: string
+}
+
+export type ArchivePolicy = {
+  retentionDays: number
+  autoArchive: boolean
+  archiveHour: number
+  maxBatch: number
+  archiveDir: string
+  immutable: boolean
+}
+
+export type ArchiveNowResult = {
+  archived: boolean
+  message?: string
+  archive?: AuditArchive
+}
+
+export type ArchiveVerifyResult = {
+  valid: boolean
+  eventCount: number
+  fileHash: string
+  chainHash: string
+  firstSeq: number
+  lastSeq: number
+  brokenSeq?: number
+  message: string
 }
 
 /** 与 backend 实体 `AuditArchive` 对齐：不可变归档段。 */

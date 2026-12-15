@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Archive, KeyRound, RefreshCw, ShieldAlert, Trash2 } from 'lucide-react'
+import { Archive, Check, KeyRound, Plus, RefreshCw, ShieldAlert, ShieldCheck, Trash2, X } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 
@@ -17,11 +17,22 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Textarea } from '@/components/ui/textarea'
 import { ApiError } from '@/lib/api/client'
 import { api } from '@/lib/api/endpoints'
-import type { CryptoKey, CryptoKeyPurpose } from '@/lib/api/types'
+import type { CryptoKey, CryptoKeyPurpose, KeyRotationRequest } from '@/lib/api/types'
 import { cn, formatDateTime } from '@/lib/utils'
-import { usePermission } from '@/stores/auth'
+import { useAuthStore, usePermission } from '@/stores/auth'
 import { usePersistentFilters } from '@/stores/filters'
 
 type BadgeVariant = 'success' | 'warning' | 'destructive' | 'secondary' | 'outline'
@@ -74,9 +85,16 @@ export function CryptoKeysPage() {
     purpose: '',
     status: '',
   })
-  const [rotating, setRotating] = useState<CryptoKey | null>(null)
+  const [requesting, setRequesting] = useState<CryptoKey | null>(null)
+  const [requestReason, setRequestReason] = useState('')
+  const [generateOpen, setGenerateOpen] = useState(false)
+  const [generatePurpose, setGeneratePurpose] = useState<CryptoKeyPurpose>('field_encrypt')
+  const [reviewOpen, setReviewOpen] = useState(false)
+  const [reviewing, setReviewing] = useState<{ request: KeyRotationRequest; action: 'approve' | 'reject' } | null>(null)
+  const [reviewComment, setReviewComment] = useState('')
   const [archiving, setArchiving] = useState<CryptoKey | null>(null)
   const [destroying, setDestroying] = useState<CryptoKey | null>(null)
+  const username = useAuthStore((store) => store.profile?.username ?? '')
 
   const allowed = can('crypto:key:list')
   const keys = useQuery({ queryKey: ['crypto', 'keys'], queryFn: api.crypto.keys.list, enabled: allowed })
@@ -85,6 +103,11 @@ export function CryptoKeysPage() {
     queryFn: api.crypto.status,
     enabled: allowed && can('crypto:status:read'),
   })
+  const rotations = useQuery({
+    queryKey: ['crypto', 'key-rotations'],
+    queryFn: () => api.crypto.keys.rotations.list(),
+    enabled: allowed && can('crypto:approval:list'),
+  })
 
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ['crypto', 'keys'] })
@@ -92,14 +115,41 @@ export function CryptoKeysPage() {
     void queryClient.invalidateQueries({ queryKey: ['crypto', 'alerts'] })
   }
 
-  const rotate = useMutation({
-    mutationFn: (key: CryptoKey) => api.crypto.keys.rotate(key.purpose),
+  const generate = useMutation({
+    mutationFn: (purpose: CryptoKeyPurpose) => api.crypto.keys.generate(purpose),
     onSuccess: (key) => {
-      toast.success('密钥已轮换', { description: `${PURPOSE_META[key.purpose].label} v${key.version}` })
-      setRotating(null)
+      toast.success('密钥已生成', { description: `${PURPOSE_META[key.purpose].label} v${key.version}` })
+      setGenerateOpen(false)
       refresh()
     },
-    onError: (error: Error) => toast.error(error instanceof ApiError ? error.message : '轮换失败'),
+    onError: (error: Error) => toast.error(error instanceof ApiError ? error.message : '生成失败'),
+  })
+
+  const requestRotation = useMutation({
+    mutationFn: () => api.crypto.keys.rotations.request(requesting!.purpose, requestReason.trim()),
+    onSuccess: () => {
+      toast.success('轮换申请已提交', { description: '需由另一名复核人批准' })
+      setRequesting(null)
+      setRequestReason('')
+      refresh()
+      void queryClient.invalidateQueries({ queryKey: ['crypto', 'key-rotations'] })
+    },
+    onError: (error: Error) => toast.error(error instanceof ApiError ? error.message : '申请失败'),
+  })
+
+  const decide = useMutation({
+    mutationFn: () =>
+      reviewing!.action === 'approve'
+        ? api.crypto.keys.rotations.approve(reviewing!.request.id, reviewComment.trim())
+        : api.crypto.keys.rotations.reject(reviewing!.request.id, reviewComment.trim()),
+    onSuccess: () => {
+      toast.success(reviewing?.action === 'approve' ? '轮换已批准并执行' : '轮换申请已驳回')
+      setReviewing(null)
+      setReviewComment('')
+      refresh()
+      void queryClient.invalidateQueries({ queryKey: ['crypto', 'key-rotations'] })
+    },
+    onError: (error: Error) => toast.error(error instanceof ApiError ? error.message : '复核失败'),
   })
 
   const archive = useMutation({
@@ -213,14 +263,15 @@ export function CryptoKeysPage() {
   const actions: RowAction<CryptoKey>[] = [
     {
       id: 'rotate',
-      label: '轮换',
+      label: '申请轮换',
       icon: RefreshCw,
       inline: true,
       permission: 'crypto:key:rotate',
-      disabled: (row) => (row.status === 'active' ? false : '仅启用中的版本可轮换'),
+      disabled: (row) => (row.status === 'active' ? false : '仅启用中的版本可申请轮换'),
       onSelect: (row) => {
-        rotate.reset()
-        setRotating(row)
+        requestRotation.reset()
+        setRequestReason('')
+        setRequesting(row)
       },
     },
     {
@@ -239,6 +290,99 @@ export function CryptoKeysPage() {
       permission: 'crypto:key:destroy',
       hidden: (row) => row.status !== 'archived',
       onSelect: (row) => setDestroying(row),
+    },
+  ]
+
+  const rotationColumns: ColumnDef<KeyRotationRequest>[] = [
+    {
+      id: 'purpose',
+      header: '用途',
+      sortValue: (row) => row.purpose,
+      cell: (row) => (
+        <div>
+          <div className="text-[12px]">{PURPOSE_META[row.purpose]?.label ?? row.purpose}</div>
+          <div className="font-mono text-[10px] text-muted-foreground">{row.purpose}</div>
+        </div>
+      ),
+    },
+    {
+      id: 'status',
+      header: '状态',
+      sortValue: (row) => row.status,
+      cell: (row) => (
+        <Badge
+          variant={row.status === 'pending' ? 'warning' : row.status === 'approved' ? 'success' : 'secondary'}
+          className="font-normal"
+        >
+          {row.status === 'pending' ? '待复核' : row.status === 'approved' ? '已批准' : '已驳回'}
+        </Badge>
+      ),
+    },
+    {
+      id: 'requester',
+      header: '申请',
+      cell: (row) => (
+        <div className="text-[11px]">
+          <div>{row.requestedBy}</div>
+          <div className="text-[10px] text-muted-foreground tabular">{formatDateTime(row.requestedAt)}</div>
+          <div className="max-w-[180px] truncate text-[10px] text-muted-foreground">{row.reason}</div>
+        </div>
+      ),
+    },
+    {
+      id: 'reviewer',
+      header: '复核',
+      cell: (row) =>
+        row.reviewedBy ? (
+          <div className="text-[11px]">
+            <div>{row.reviewedBy}</div>
+            <div className="text-[10px] text-muted-foreground tabular">
+              {row.reviewedAt ? formatDateTime(row.reviewedAt) : ''}
+            </div>
+            {row.resultVersion && <div className="text-[10px] text-muted-foreground">结果 v{row.resultVersion}</div>}
+          </div>
+        ) : (
+          <span className="text-[11px] text-muted-foreground">—</span>
+        ),
+    },
+  ]
+
+  const rotationActions: RowAction<KeyRotationRequest>[] = [
+    {
+      id: 'approve',
+      label: '批准',
+      icon: Check,
+      inline: true,
+      permission: 'crypto:key:approve',
+      disabled: (row) =>
+        row.status !== 'pending'
+          ? '该申请已处理'
+          : row.requestedBy === username
+            ? '申请人不能复核自己的申请'
+            : false,
+      onSelect: (row) => {
+        decide.reset()
+        setReviewComment('')
+        setReviewing({ request: row, action: 'approve' })
+      },
+    },
+    {
+      id: 'reject',
+      label: '驳回',
+      icon: X,
+      variant: 'destructive',
+      permission: 'crypto:key:approve',
+      disabled: (row) =>
+        row.status !== 'pending'
+          ? '该申请已处理'
+          : row.requestedBy === username
+            ? '申请人不能复核自己的申请'
+            : false,
+      onSelect: (row) => {
+        decide.reset()
+        setReviewComment('')
+        setReviewing({ request: row, action: 'reject' })
+      },
     },
   ]
 
@@ -281,26 +425,156 @@ export function CryptoKeysPage() {
             刷新
           </Button>
         }
+        toolbar={
+          <div className="flex items-center gap-2">
+            {can('crypto:approval:list') && (
+              <Button variant="outline" size="sm" onClick={() => setReviewOpen(true)}>
+                <ShieldCheck className="size-3.5" />
+                轮换复核
+                {(rotations.data ?? []).filter((item) => item.status === 'pending').length > 0 && (
+                  <span className="ml-0.5 rounded-full bg-primary/12 px-1.5 text-[10px] text-primary tabular">
+                    {(rotations.data ?? []).filter((item) => item.status === 'pending').length}
+                  </span>
+                )}
+              </Button>
+            )}
+            {can('crypto:key:generate') && (
+              <Button size="sm" onClick={() => setGenerateOpen(true)}>
+                <Plus className="size-3.5" />
+                生成密钥
+              </Button>
+            )}
+          </div>
+        }
       />
 
-      <AlertDialog open={Boolean(rotating)} onOpenChange={(open) => !open && setRotating(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              轮换 {rotating ? PURPOSE_META[rotating.purpose].label : ''} 密钥
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              当前 v{rotating?.version} 将标记为已轮换，仅用于解密历史数据；新版本立即生效。
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>取消</AlertDialogCancel>
-            <AlertDialogAction disabled={rotate.isPending} onClick={() => rotating && rotate.mutate(rotating)}>
-              {rotate.isPending ? '正在轮换…' : '确认轮换'}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <Dialog open={Boolean(requesting)} onOpenChange={(open) => !open && setRequesting(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              申请轮换 {requesting ? PURPOSE_META[requesting.purpose].label : ''} 密钥
+            </DialogTitle>
+            <DialogDescription>
+              当前 v{requesting?.version} 将在批准后标记为已轮换；申请提交后需由另一名复核人批准。
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-1.5">
+            <Label htmlFor="rotation-reason" className="text-[11px] text-muted-foreground">
+              轮换原因
+            </Label>
+            <Textarea
+              id="rotation-reason"
+              rows={3}
+              value={requestReason}
+              onChange={(event) => setRequestReason(event.target.value)}
+              placeholder="记录轮换依据，写入审计"
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" size="sm" onClick={() => setRequesting(null)}>
+              取消
+            </Button>
+            <Button
+              size="sm"
+              disabled={!requestReason.trim() || requestRotation.isPending}
+              onClick={() => requestRotation.mutate()}
+            >
+              {requestRotation.isPending ? '正在提交…' : '提交申请'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={generateOpen} onOpenChange={(open) => { setGenerateOpen(open); if (open) generate.reset() }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>生成密钥</DialogTitle>
+            <DialogDescription>生成新的启用版本，当前启用版本自动转为已轮换，历史数据仍可解密。</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-1.5">
+            <Label htmlFor="generate-purpose" className="text-[11px] text-muted-foreground">
+              用途
+            </Label>
+            <Select value={generatePurpose} onValueChange={(value) => setGeneratePurpose(value as CryptoKeyPurpose)}>
+              <SelectTrigger id="generate-purpose" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {(Object.keys(PURPOSE_META) as CryptoKeyPurpose[]).map((purpose) => (
+                  <SelectItem key={purpose} value={purpose}>
+                    {PURPOSE_META[purpose].label} · {purpose}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" size="sm" onClick={() => setGenerateOpen(false)}>
+              取消
+            </Button>
+            <Button size="sm" disabled={generate.isPending} onClick={() => generate.mutate(generatePurpose)}>
+              {generate.isPending ? '正在生成…' : '确认生成'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={reviewOpen} onOpenChange={setReviewOpen}>
+        <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-3xl scrollbar-thin">
+          <DialogHeader>
+            <DialogTitle>密钥轮换复核</DialogTitle>
+            <DialogDescription>申请人不能复核自己的申请；批准后立即执行轮换。</DialogDescription>
+          </DialogHeader>
+          <DataTable
+            columns={rotationColumns}
+            rows={rotations.data}
+            rowKey={(row) => row.id}
+            loading={rotations.isPending}
+            error={rotations.isError ? rotations.error : undefined}
+            onRetry={() => void rotations.refetch()}
+            empty={{ title: '暂无轮换申请' }}
+            actions={rotationActions}
+            actionsWidth="w-24"
+            skeletonRows={4}
+          />
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(reviewing)} onOpenChange={(open) => !open && setReviewing(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{reviewing?.action === 'approve' ? '批准轮换' : '驳回轮换'}</DialogTitle>
+            <DialogDescription>
+              {reviewing ? `${PURPOSE_META[reviewing.request.purpose].label} · 申请人 ${reviewing.request.requestedBy}` : ''}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-1.5">
+            <Label htmlFor="review-comment" className="text-[11px] text-muted-foreground">
+              复核意见
+            </Label>
+            <Textarea
+              id="review-comment"
+              rows={3}
+              value={reviewComment}
+              onChange={(event) => setReviewComment(event.target.value)}
+              placeholder="记录复核依据，写入审计"
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" size="sm" onClick={() => setReviewing(null)}>
+              取消
+            </Button>
+            <Button
+              size="sm"
+              variant={reviewing?.action === 'reject' ? 'destructive' : 'default'}
+              disabled={!reviewComment.trim() || decide.isPending}
+              onClick={() => decide.mutate()}
+            >
+              {decide.isPending ? '正在处理…' : reviewing?.action === 'approve' ? '批准并执行' : '确认驳回'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <AlertDialog open={Boolean(archiving)} onOpenChange={(open) => !open && setArchiving(null)}>
         <AlertDialogContent>
