@@ -1,0 +1,328 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:is(.dark *));
+
+/* ============================================================
+   设计令牌（UI-01）— 换品牌只改本文件，业务代码不得写死颜色/圆角
+   色值使用 oklch，浅色与深色两套语义变量。
+   ============================================================ */
+:root {
+  --background: oklch(0.985 0.004 250);
+  --foreground: oklch(0.24 0.025 255);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.24 0.025 255);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.24 0.025 255);
+  --primary: oklch(0.49 0.15 256);
+  --primary-foreground: oklch(0.985 0.005 250);
+  --secondary: oklch(0.955 0.012 250);
+  --secondary-foreground: oklch(0.32 0.04 255);
+  --muted: oklch(0.962 0.008 250);
+  --muted-foreground: oklch(0.52 0.02 255);
+  --accent: oklch(0.94 0.025 220);
+  --accent-foreground: oklch(0.28 0.06 235);
+  --destructive: oklch(0.55 0.2 25);
+  --destructive-foreground: oklch(0.99 0.01 25);
+  --success: oklch(0.55 0.13 155);
+  --success-foreground: oklch(0.99 0.01 155);
+  --warning: oklch(0.68 0.15 75);
+  --warning-foreground: oklch(0.24 0.05 75);
+  --info: oklch(0.56 0.12 235);
+  --info-foreground: oklch(0.99 0.01 235);
+  --border: oklch(0.905 0.012 255);
+  --input: oklch(0.9 0.014 255);
+  --ring: oklch(0.6 0.12 250);
+  --sidebar: oklch(0.975 0.008 250);
+  --sidebar-foreground: oklch(0.3 0.03 255);
+  --sidebar-primary: oklch(0.49 0.15 256);
+  --sidebar-primary-foreground: oklch(0.985 0.005 250);
+  --sidebar-accent: oklch(0.94 0.02 250);
+  --sidebar-accent-foreground: oklch(0.28 0.05 255);
+  --sidebar-border: oklch(0.915 0.012 255);
+  --sidebar-ring: oklch(0.6 0.12 250);
+  --overlay: oklch(0.2 0.03 255 / 0.44);
+  --brand-gradient-from: oklch(0.52 0.16 258);
+  --brand-gradient-via: oklch(0.56 0.14 235);
+  --brand-gradient-to: oklch(0.62 0.12 190);
+  --grid-line: oklch(0.24 0.03 255 / 0.06);
+
+  --radius: 0.5rem;
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
+    'Noto Sans CJK SC', 'Source Han Sans SC', sans-serif;
+  --font-mono: 'JetBrains Mono', 'SFMono-Regular', Menlo, Consolas, monospace;
+
+  /* 动效令牌（UI-03 / §5.6.2） */
+  --motion-duration-page: 180ms;
+  --motion-duration-list: 120ms;
+  --motion-stagger: 20ms;
+  --motion-duration-popover: 150ms;
+  --motion-duration-feedback: 200ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-emphasized: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  --sidebar-width: 15rem;
+  --sidebar-width-collapsed: 3.75rem;
+  --header-height: 3.5rem;
+  --tabs-height: 2.5rem;
+  --row-height: 2.75rem;
+}
+
+.dark {
+  --background: oklch(0.19 0.017 255);
+  --foreground: oklch(0.93 0.008 250);
+  --card: oklch(0.225 0.019 255);
+  --card-foreground: oklch(0.93 0.008 250);
+  --popover: oklch(0.235 0.02 255);
+  --popover-foreground: oklch(0.93 0.008 250);
+  --primary: oklch(0.68 0.13 245);
+  --primary-foreground: oklch(0.16 0.03 255);
+  --secondary: oklch(0.28 0.022 255);
+  --secondary-foreground: oklch(0.9 0.01 250);
+  --muted: oklch(0.27 0.018 255);
+  --muted-foreground: oklch(0.68 0.014 250);
+  --accent: oklch(0.31 0.035 235);
+  --accent-foreground: oklch(0.95 0.01 235);
+  --destructive: oklch(0.62 0.19 25);
+  --destructive-foreground: oklch(0.99 0.01 25);
+  --success: oklch(0.66 0.13 155);
+  --success-foreground: oklch(0.16 0.03 155);
+  --warning: oklch(0.76 0.14 78);
+  --warning-foreground: oklch(0.2 0.04 78);
+  --info: oklch(0.7 0.11 235);
+  --info-foreground: oklch(0.16 0.03 235);
+  --border: oklch(0.33 0.02 255);
+  --input: oklch(0.36 0.022 255);
+  --ring: oklch(0.66 0.11 245);
+  --sidebar: oklch(0.205 0.02 258);
+  --sidebar-foreground: oklch(0.86 0.012 250);
+  --sidebar-primary: oklch(0.68 0.13 245);
+  --sidebar-primary-foreground: oklch(0.16 0.03 255);
+  --sidebar-accent: oklch(0.29 0.03 252);
+  --sidebar-accent-foreground: oklch(0.95 0.01 250);
+  --sidebar-border: oklch(0.3 0.02 255);
+  --sidebar-ring: oklch(0.66 0.11 245);
+  --overlay: oklch(0.1 0.02 255 / 0.6);
+  --brand-gradient-from: oklch(0.6 0.14 258);
+  --brand-gradient-via: oklch(0.6 0.13 235);
+  --brand-gradient-to: oklch(0.68 0.11 190);
+  --grid-line: oklch(0.9 0.02 250 / 0.06);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-overlay: var(--overlay);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 10px);
+
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+
+  --animate-rise: rise var(--motion-duration-page) var(--ease-emphasized) both;
+  --animate-fade: fade var(--motion-duration-page) var(--ease-standard) both;
+  --animate-pop: pop var(--motion-duration-popover) var(--ease-emphasized) both;
+  --animate-pulse-soft: pulse-soft 2.4s ease-in-out infinite;
+  --animate-shimmer: shimmer 1.6s linear infinite;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes pulse-soft {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@keyframes shimmer {
+  from {
+    background-position: -200% 0;
+  }
+  to {
+    background-position: 200% 0;
+  }
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-feature-settings: 'tnum' 0;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  ::selection {
+    background-color: color-mix(in oklch, var(--primary) 24%, transparent);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    letter-spacing: -0.015em;
+  }
+}
+
+/* 密度 */
+html[data-density='compact'] {
+  --header-height: 3rem;
+  --tabs-height: 2.25rem;
+  --row-height: 2.375rem;
+}
+
+/* 动效开关：off 时保留状态变化与颜色反馈，只去掉位移/缩放 */
+html[data-motion='off'] *,
+html[data-motion='off'] *::before,
+html[data-motion='off'] *::after {
+  animation-duration: 1ms !important;
+  animation-delay: 0ms !important;
+  transition-duration: 1ms !important;
+  scroll-behavior: auto !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-motion='full']) *,
+  html:not([data-motion='full']) *::before,
+  html:not([data-motion='full']) *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@utility stagger {
+  animation-delay: calc(var(--stagger-index, 0) * var(--motion-stagger));
+}
+
+@utility surface-grid {
+  background-image:
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+@utility text-balance {
+  text-wrap: balance;
+}
+
+@utility scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklch, var(--muted-foreground) 35%, transparent) transparent;
+}
+
+@utility brand-gradient {
+  background-image: linear-gradient(
+    120deg,
+    var(--brand-gradient-from),
+    var(--brand-gradient-via) 55%,
+    var(--brand-gradient-to)
+  );
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 滚动条（Chrome 基线） */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: color-mix(in oklch, var(--muted-foreground) 30%, transparent);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in oklch, var(--muted-foreground) 48%, transparent);
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}

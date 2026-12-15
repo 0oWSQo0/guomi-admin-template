@@ -1,0 +1,175 @@
+import { useQuery } from '@tanstack/react-query'
+import { Suspense, useEffect, useMemo } from 'react'
+import { Navigate, Outlet, useLocation } from 'react-router-dom'
+
+import { BrandLockup } from '@/components/common/brand'
+import { LayoutSettingsPanel } from '@/components/layout/LayoutSettingsPanel'
+import { GroupTabs, ItemBar, SecondaryColumn, SidebarNav } from '@/components/layout/Nav'
+import { Breadcrumbs, TabsBar, useTabSync } from '@/components/layout/TabsBar'
+import { LayoutTrigger, MotionMenu, ThemeMenu, UserMenu } from '@/components/layout/HeaderActions'
+import { IdleGuard, LockScreen } from '@/components/layout/IdleGuard'
+import { Watermark } from '@/components/layout/Watermark'
+import { Skeleton } from '@/components/ui/skeleton'
+import { findNavGroup, findNavItem, visibleNavGroups } from '@/app/navigation'
+import { api } from '@/lib/api/endpoints'
+import { useLayoutConfig, useLayoutStore } from '@/stores/layout'
+import { useAuthStore } from '@/stores/auth'
+import { cn, formatDate } from '@/lib/utils'
+
+export function AppLayout() {
+  const profile = useAuthStore((state) => state.profile)
+  const status = useAuthStore((state) => state.status)
+  const setIdleMinutes = useAuthStore((state) => state.setIdleMinutes)
+  const config = useLayoutConfig()
+  const setUserLayer = useLayoutStore((state) => state.setUserLayer)
+  const { pathname } = useLocation()
+
+  useTabSync()
+
+  const canReadConfig = profile?.permissions.includes('system:config:read') ?? false
+  const { data: configs } = useQuery({
+    queryKey: ['config', 'list'],
+    queryFn: api.config.list,
+    enabled: Boolean(profile) && canReadConfig,
+    staleTime: 5 * 60_000,
+  })
+
+  useEffect(() => {
+    const idle = configs?.find((item) => item.key === 'security.session.idle_minutes')
+    if (idle?.value) {
+      const minutes = Number(idle.value)
+      if (Number.isFinite(minutes) && minutes > 0) setIdleMinutes(minutes)
+    }
+  }, [configs, setIdleMinutes])
+
+  const navGroups = useMemo(() => visibleNavGroups(profile?.permissions ?? []), [profile?.permissions])
+  const active = findNavGroup(pathname)
+  const activeItem = findNavItem(pathname)
+
+  useEffect(() => {
+    document.title = activeItem ? `${activeItem.label} · 国密合规后台管理系统` : '国密合规后台管理系统'
+  }, [activeItem])
+
+  if (status !== 'authenticated' || !profile) {
+    return <Navigate to="/login" replace state={{ from: pathname }} />
+  }
+
+  if (profile.mustChangePassword || profile.passwordExpired) {
+    return <Navigate to="/change-password" replace />
+  }
+
+  const sidebarCollapsed = config.sidebarCollapsed
+  const showSidebar = config.layout === 'side' || config.layout === 'mix'
+
+  return (
+    <div className="flex h-screen flex-col overflow-hidden bg-background">
+      <header
+        className={cn(
+          'z-20 flex shrink-0 items-center gap-3 border-b border-border bg-card/95 px-3 backdrop-blur supports-[backdrop-filter]:bg-card/80',
+          config.fixedHeader ? 'sticky top-0' : '',
+        )}
+        style={{ height: 'var(--header-height)' }}
+      >
+        <div className="flex items-center">
+          <BrandLockup />
+        </div>
+        <div className="hidden h-5 w-px bg-border sm:block" />
+        {(config.layout === 'top' || config.layout === 'mix') && (
+          <GroupTabs groups={navGroups} activeGroupId={active?.group.id} />
+        )}
+        {(config.layout === 'side' || config.layout === 'dual') && (
+          <div className="hidden min-w-0 items-center gap-2 md:flex">
+            <span className="text-[13px] font-medium">{active?.group.label ?? '工作台'}</span>
+            {active && <span className="text-[11px] text-muted-foreground">/ {active.item.label}</span>}
+          </div>
+        )}
+        <div className="ml-auto flex items-center gap-0.5">
+          <LayoutTrigger />
+          <ThemeMenu />
+          <MotionMenu />
+          <div className="mx-1 h-5 w-px bg-border" />
+          <UserMenu />
+        </div>
+      </header>
+
+      {config.layout === 'top' && active && (
+        <div key="itembar" className="shrink-0 border-b border-border bg-card/60">
+          <ItemBar items={active.group.items} />
+        </div>
+      )}
+
+      <div key="workspace" className="flex min-h-0 flex-1">
+        {showSidebar && (
+          <aside
+            key="sidebar"
+            className={cn(
+              'flex shrink-0 flex-col border-r border-sidebar-border bg-sidebar transition-[width] duration-200 ease-[var(--ease-standard)]',
+              config.sidebarTheme === 'dark' && 'dark',
+            )}
+            style={{
+              width: sidebarCollapsed ? 'var(--sidebar-width-collapsed)' : 'var(--sidebar-width)',
+            }}
+          >
+            <SidebarNav
+              groups={navGroups}
+              collapsed={sidebarCollapsed}
+              activeOnlyGroup={config.layout === 'mix' ? active?.group.id : undefined}
+              onToggleCollapse={() => setUserLayer({ sidebarCollapsed: !sidebarCollapsed })}
+            />
+          </aside>
+        )}
+
+        {config.layout === 'dual' && (
+          <div key="rail" className="flex shrink-0">
+            <GroupTabs groups={navGroups} activeGroupId={active?.group.id} variant="rail" />
+            <SecondaryColumn group={active?.group} />
+          </div>
+        )}
+
+        <main key="main" className="flex min-w-0 flex-1 flex-col bg-background">
+          <TabsBar />
+          <div className="min-h-0 flex-1 overflow-y-auto scrollbar-thin">
+            <div
+              className={cn(
+                config.contentWidth === 'boxed' && 'mx-auto w-full max-w-[1440px]',
+                'flex min-h-full flex-col',
+              )}
+            >
+              <div className="px-4 pt-1.5">
+                <Breadcrumbs />
+              </div>
+              <div key={pathname} className="flex-1 animate-rise px-4 pt-1 pb-6">
+                <Suspense
+                  fallback={
+                    <div className="space-y-3 pt-2">
+                      <Skeleton className="h-8 w-48" />
+                      <Skeleton className="h-24 w-full" />
+                      <Skeleton className="h-64 w-full" />
+                    </div>
+                  }
+                >
+                  <Outlet />
+                </Suspense>
+              </div>
+              {config.footer && (
+                <footer className="mt-auto flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-2.5 text-[11px] text-muted-foreground">
+                  <span>国密合规后台管理系统模板 V1.0 · M1</span>
+                  <span className="flex items-center gap-2 font-mono">
+                    <span>SM2 传输加密</span>
+                    <span className="opacity-40">·</span>
+                    <span>{formatDate(new Date().toISOString())}</span>
+                  </span>
+                </footer>
+              )}
+            </div>
+          </div>
+        </main>
+      </div>
+
+      <LayoutSettingsPanel />
+      <Watermark />
+      <IdleGuard />
+      <LockScreen />
+    </div>
+  )
+}

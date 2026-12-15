@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN" suppressHydrationWarning>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="description" content="国密合规后台管理系统模板 V1.0 · 管理基座" />
+    <title>国密合规后台管理系统</title>
+    <script>
+      // 首屏前应用主题与动效偏好，避免闪烁（仅 localStorage 缓存，正式配置以后端为准）
+      try {
+        var raw = localStorage.getItem('gm.layout.user.v1')
+        var cfg = raw ? JSON.parse(raw) : {}
+        var theme = cfg.theme || 'system'
+        var dark =
+          theme === 'dark' || (theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)
+        if (dark) document.documentElement.classList.add('dark')
+        document.documentElement.dataset.motion = cfg.motion || 'standard'
+        document.documentElement.dataset.density = cfg.density || 'comfortable'
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
