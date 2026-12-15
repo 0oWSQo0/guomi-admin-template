@@ -28,37 +28,47 @@ type UserView struct {
 	LastLoginAt        *time.Time  `json:"lastLoginAt,omitempty"`
 	PasswordUpdatedAt  time.Time   `json:"passwordUpdatedAt"`
 	CreatedAt          time.Time   `json:"createdAt"`
+	Masked             bool        `json:"masked,omitempty"`
+	CryptoDegraded     bool        `json:"cryptoDegraded,omitempty"`
 }
 
 // UserList is a paginated user list.
 type UserList struct {
-	Total int        `json:"total"`
-	Page  int        `json:"page"`
-	Size  int        `json:"size"`
-	Items []UserView `json:"items"`
+	Total          int        `json:"total"`
+	Page           int        `json:"page"`
+	Size           int        `json:"size"`
+	Items          []UserView `json:"items"`
+	CryptoDegraded bool       `json:"cryptoDegraded,omitempty"`
 }
 
-func toUserView(u entity.User, roles []entity.Role) UserView {
+func toUserView(u entity.User, roles []entity.Role, email, phone string) UserView {
 	briefs := make([]RoleBrief, 0, len(roles))
 	for _, r := range roles {
 		briefs = append(briefs, RoleBrief{ID: r.ID, Code: r.Code, Name: r.Name})
 	}
 	return UserView{
-		ID: u.ID, Username: u.Username, DisplayName: u.DisplayName, Email: u.Email, Phone: u.Phone,
+		ID: u.ID, Username: u.Username, DisplayName: u.DisplayName, Email: email, Phone: phone,
 		DeptID: u.DeptID, PositionID: u.PositionID, Status: u.Status, Roles: briefs,
 		MustChangePassword: u.MustChangePassword, LockedUntil: u.LockedUntil, LastLoginAt: u.LastLoginAt,
 		PasswordUpdatedAt: u.PasswordUpdatedAt, CreatedAt: u.CreatedAt,
 	}
 }
 
-// ListUsers returns a filtered page of users.
-func (l *Logic) ListUsers(ctx context.Context, keyword string, deptID int64, status string, page, size int) (*UserList, error) {
+// ListUsers returns a filtered page of users. Personal information is decrypted
+// for authorised holders and masked for every other caller; when the password
+// service is degraded the list still renders with blank contact fields instead
+// of falling back to ciphertext or plaintext.
+func (l *Logic) ListUsers(ctx context.Context, p *authctx.Principal, keyword string, deptID int64, status string, page, size int) (*UserList, error) {
 	store, err := l.MustStore()
 	if err != nil {
 		return nil, errcode.InstallRequired
 	}
 	offset, limit := normalizePage(page, size)
-	users, total, err := store.ListUsers(ctx, dao.UserFilter{Keyword: strings.TrimSpace(keyword), DeptID: deptID, Status: status, Offset: offset, Limit: limit})
+	phoneIndex, emailIndex := l.searchIndexes(keyword)
+	users, total, err := store.ListUsers(ctx, dao.UserFilter{
+		Keyword: strings.TrimSpace(keyword), PhoneIndex: phoneIndex, EmailIndex: emailIndex,
+		DeptID: deptID, Status: status, Offset: offset, Limit: limit,
+	})
 	if err != nil {
 		return nil, errcode.Internal.Wrap(err)
 	}
@@ -71,17 +81,25 @@ func (l *Logic) ListUsers(ctx context.Context, keyword string, deptID int64, sta
 		return nil, errcode.Internal.Wrap(err)
 	}
 	out := make([]UserView, 0, len(users))
+	degradedAny := false
 	for _, u := range users {
-		out = append(out, toUserView(u, roleMap[u.ID]))
+		email, phone, degraded := l.openContact(u)
+		v := toUserView(u, roleMap[u.ID], email, phone)
+		if degraded {
+			v.CryptoDegraded = true
+			degradedAny = true
+		}
+		l.maskUser(&v, p)
+		out = append(out, v)
 	}
 	if page <= 0 {
 		page = 1
 	}
-	return &UserList{Total: total, Page: page, Size: limit, Items: out}, nil
+	return &UserList{Total: total, Page: page, Size: limit, Items: out, CryptoDegraded: degradedAny}, nil
 }
 
 // GetUser returns a single user.
-func (l *Logic) GetUser(ctx context.Context, id int64) (*UserView, error) {
+func (l *Logic) GetUser(ctx context.Context, p *authctx.Principal, id int64) (*UserView, error) {
 	store, err := l.MustStore()
 	if err != nil {
 		return nil, errcode.InstallRequired
@@ -97,7 +115,10 @@ func (l *Logic) GetUser(ctx context.Context, id int64) (*UserView, error) {
 	if err != nil {
 		return nil, errcode.Internal.Wrap(err)
 	}
-	v := toUserView(*user, roles)
+	email, phone, degraded := l.openContact(*user)
+	v := toUserView(*user, roles, email, phone)
+	v.CryptoDegraded = degraded
+	l.maskUser(&v, p)
 	return &v, nil
 }
 
@@ -214,8 +235,13 @@ func (l *Logic) CreateUser(ctx context.Context, p *authctx.Principal, in CreateU
 		}
 	}
 	now := Now()
+	emailCipher, emailIndex, phoneCipher, phoneIndex, err := l.sealContact(in.Email, in.Phone)
+	if err != nil {
+		return nil, asAPIError(err, errcode.CryptoUnavailable)
+	}
 	user := &entity.User{
-		Username: username, DisplayName: displayName, Email: strings.TrimSpace(in.Email), Phone: strings.TrimSpace(in.Phone),
+		Username: username, DisplayName: displayName, Email: emailCipher, EmailIndex: emailIndex,
+		Phone: phoneCipher, PhoneIndex: phoneIndex,
 		DeptID: in.DeptID, PositionID: in.PositionID, Status: consts.UserActive,
 		PasswordHash: hash, PasswordUpdatedAt: now, MustChangePassword: true, CreatedAt: now, UpdatedAt: now,
 	}
@@ -247,7 +273,7 @@ func (l *Logic) CreateUser(ctx context.Context, p *authctx.Principal, in CreateU
 	ev := event(consts.ActionUserCreated, "user", username)
 	ev.Detail = map[string]any{"userId": userID, "roles": roleCodes(roles)}
 	l.record(ctx, ev)
-	view, err := l.GetUser(ctx, userID)
+	view, err := l.GetUser(ctx, p, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -272,7 +298,7 @@ type UpdateUserInput struct {
 }
 
 // UpdateUser edits a user profile.
-func (l *Logic) UpdateUser(ctx context.Context, id int64, in UpdateUserInput) (*UserView, error) {
+func (l *Logic) UpdateUser(ctx context.Context, p *authctx.Principal, id int64, in UpdateUserInput) (*UserView, error) {
 	store, err := l.MustStore()
 	if err != nil {
 		return nil, errcode.InstallRequired
@@ -306,13 +332,17 @@ func (l *Logic) UpdateUser(ctx context.Context, id int64, in UpdateUserInput) (*
 			return nil, errcode.InvalidArgument.WithDetails(map[string]string{"positionId": "岗位不存在或已停用"})
 		}
 	}
-	if err := store.UpdateUserProfile(ctx, store.DB, id, displayName, strings.TrimSpace(in.Email), strings.TrimSpace(in.Phone), in.DeptID, in.PositionID); err != nil {
+	emailCipher, emailIndex, phoneCipher, phoneIndex, err := l.sealContact(in.Email, in.Phone)
+	if err != nil {
+		return nil, asAPIError(err, errcode.CryptoUnavailable)
+	}
+	if err := store.UpdateUserProfile(ctx, store.DB, id, displayName, emailCipher, emailIndex, phoneCipher, phoneIndex, in.DeptID, in.PositionID); err != nil {
 		return nil, errcode.Internal.Wrap(err)
 	}
 	ev := event(consts.ActionUserUpdated, "user", user.Username)
 	ev.Detail = map[string]any{"userId": id}
 	l.record(ctx, ev)
-	return l.GetUser(ctx, id)
+	return l.GetUser(ctx, p, id)
 }
 
 // StatusInput changes account status.
@@ -397,7 +427,8 @@ func (l *Logic) ResetPassword(ctx context.Context, id int64, in ResetPasswordInp
 		return err
 	}
 	policy := l.Policy()
-	if err := policy.Validate(plain, user.Username, user.DisplayName, user.Phone); err != nil {
+	_, phone, _ := l.openContact(*user)
+	if err := policy.Validate(plain, user.Username, user.DisplayName, phone); err != nil {
 		return err
 	}
 	hashes, err := store.RecentPasswordHashes(ctx, id, policy.History)

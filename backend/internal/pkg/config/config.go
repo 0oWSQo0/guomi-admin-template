@@ -29,12 +29,26 @@ type ServerConfig struct {
 	IdleTimeout  time.Duration
 	Env          string // dev | test | prod
 	TrustProxy   bool
+	TLS          TLSConfig
+}
+
+// TLSConfig enables optional direct TLS termination with client certificate
+// verification. Production deployments usually terminate TLS at the national
+// cryptography gateway; when enabled here, revoked certificates are rejected
+// during the handshake.
+type TLSConfig struct {
+	Enabled      bool
+	CertFile     string
+	KeyFile      string
+	ClientCAFile string
+	MinVersion   string
 }
 
 type DatabaseConfig struct {
+	Driver  string // mysql (MariaDB) | sqlite
 	Host    string
 	Port    string
-	Name    string
+	Name    string // database name, or the database file path for sqlite
 	User    string
 	Pass    string
 	Charset string
@@ -57,11 +71,28 @@ type SecurityConfig struct {
 	AuditExportMaxRows     int
 }
 
+// CryptoConfig selects the password service provider. The hardware branch is
+// intentionally vendor-neutral: only the SDF (GM/T 0018) and PKCS#11
+// abstractions are frozen, a vendor driver is registered when a device is
+// procured.
 type CryptoConfig struct {
-	Provider        string // soft | hsm (hsm reserved for M2)
+	Provider        string // soft | sdf | pkcs11
 	AllowSoftInProd bool
 	KeyDir          string
 	PasswordIter    int
+	Device          DeviceConfig
+}
+
+type DeviceConfig struct {
+	Kind        string // sdf | pkcs11
+	Library     string // vendor shared library path (empty until procurement)
+	Slot        int
+	PIN         string
+	PoolSize    int
+	TimeoutMs   int
+	Retries     int
+	Simulator   bool // in-memory driver for development and fault injection
+	HealthEvery int  // seconds between health checks
 }
 
 type InstallConfig struct {
@@ -70,8 +101,13 @@ type InstallConfig struct {
 }
 
 type AuditConfig struct {
-	DSN       string // optional separate audit database
-	BatchSize int
+	DSN             string // optional separate audit database
+	BatchSize       int
+	RetentionDays   int
+	ArchiveDir      string
+	AutoArchive     bool
+	ArchiveHour     int // local hour of the daily archive job
+	ArchiveMaxBatch int
 }
 
 type LogConfig struct {
@@ -103,8 +139,16 @@ func Load(path string) (*Config, error) {
 			IdleTimeout:  time.Duration(get("server.idleTimeoutSeconds", 60).Int()) * time.Second,
 			Env:          strings.ToLower(get("server.env", "dev").String()),
 			TrustProxy:   get("server.trustProxy", false).Bool(),
+			TLS: TLSConfig{
+				Enabled:      get("server.tls.enabled", false).Bool(),
+				CertFile:     get("server.tls.certFile", "").String(),
+				KeyFile:      get("server.tls.keyFile", "").String(),
+				ClientCAFile: get("server.tls.clientCAFile", "").String(),
+				MinVersion:   get("server.tls.minVersion", "1.2").String(),
+			},
 		},
 		Database: DatabaseConfig{
+			Driver:  strings.ToLower(get("database.driver", "mysql").String()),
 			Host:    get("database.host", "127.0.0.1").String(),
 			Port:    get("database.port", "3306").String(),
 			Name:    get("database.name", "gm_cms").String(),
@@ -133,14 +177,30 @@ func Load(path string) (*Config, error) {
 			AllowSoftInProd: get("crypto.allowSoftInProd", false).Bool(),
 			KeyDir:          get("crypto.keyDir", "data/keys").String(),
 			PasswordIter:    get("crypto.passwordIterations", 120000).Int(),
+			Device: DeviceConfig{
+				Kind:        strings.ToLower(get("crypto.device.kind", "sdf").String()),
+				Library:     get("crypto.device.library", "").String(),
+				Slot:        get("crypto.device.slot", 0).Int(),
+				PIN:         get("crypto.device.pin", "").String(),
+				PoolSize:    get("crypto.device.poolSize", 2).Int(),
+				TimeoutMs:   get("crypto.device.timeoutMs", 3000).Int(),
+				Retries:     get("crypto.device.retries", 1).Int(),
+				Simulator:   get("crypto.device.simulator", false).Bool(),
+				HealthEvery: get("crypto.device.healthCheckSeconds", 30).Int(),
+			},
 		},
 		Install: InstallConfig{
 			DataDir:         get("install.dataDir", "data").String(),
 			TokenTTLMinutes: get("install.tokenTTLMinutes", 30).Int(),
 		},
 		Audit: AuditConfig{
-			DSN:       get("audit.dsn", "").String(),
-			BatchSize: get("audit.batchSize", 100).Int(),
+			DSN:             get("audit.dsn", "").String(),
+			BatchSize:       get("audit.batchSize", 100).Int(),
+			RetentionDays:   get("audit.retentionDays", 180).Int(),
+			ArchiveDir:      get("audit.archiveDir", "data/audit-archive").String(),
+			AutoArchive:     get("audit.autoArchive", true).Bool(),
+			ArchiveHour:     get("audit.archiveHour", 2).Int(),
+			ArchiveMaxBatch: get("audit.archiveMaxBatch", 50000).Int(),
 		},
 		Log: LogConfig{Level: get("log.level", "info").String()},
 	}
@@ -184,6 +244,7 @@ func applyEnv(c *Config) {
 	}
 	setStr("GM_SERVER_ADDR", &c.Server.Address)
 	setStr("GM_ENV", &c.Server.Env)
+	setStr("GM_DB_DRIVER", &c.Database.Driver)
 	setStr("GM_DB_HOST", &c.Database.Host)
 	setStr("GM_DB_PORT", &c.Database.Port)
 	setStr("GM_DB_NAME", &c.Database.Name)
@@ -191,21 +252,44 @@ func applyEnv(c *Config) {
 	setStr("GM_DB_PASS", &c.Database.Pass)
 	setStr("GM_CRYPTO_PROVIDER", &c.Crypto.Provider)
 	setStr("GM_CRYPTO_KEY_DIR", &c.Crypto.KeyDir)
+	setStr("GM_CRYPTO_DEVICE_LIBRARY", &c.Crypto.Device.Library)
+	setStr("GM_CRYPTO_DEVICE_PIN", &c.Crypto.Device.PIN)
 	setStr("GM_DATA_DIR", &c.Install.DataDir)
 	setStr("GM_AUDIT_DSN", &c.Audit.DSN)
+	setStr("GM_AUDIT_ARCHIVE_DIR", &c.Audit.ArchiveDir)
 	setStr("GM_LOG_LEVEL", &c.Log.Level)
+	setStr("GM_TLS_CERT", &c.Server.TLS.CertFile)
+	setStr("GM_TLS_KEY", &c.Server.TLS.KeyFile)
+	setStr("GM_TLS_CLIENT_CA", &c.Server.TLS.ClientCAFile)
 	setInt("GM_SESSION_IDLE_MINUTES", &c.Security.SessionIdleMinutes)
 	setInt("GM_LOGIN_FAILURE_LIMIT", &c.Security.LoginFailureLimit)
 	setInt("GM_LOGIN_LOCK_MINUTES", &c.Security.LoginLockMinutes)
 	setInt("GM_PASSWORD_MIN_LENGTH", &c.Security.PasswordMinLength)
+	setInt("GM_AUDIT_RETENTION_DAYS", &c.Audit.RetentionDays)
 	setBool("GM_ALLOW_SOFT_IN_PROD", &c.Crypto.AllowSoftInProd)
 	setBool("GM_ALLOW_PLAINTEXT_PASSWORD", &c.Security.AllowPlaintextPassword)
 	setBool("GM_INSTALL_ALLOW_PUBLIC", &c.Security.InstallAllowPublic)
+	setBool("GM_CRYPTO_DEVICE_SIMULATOR", &c.Crypto.Device.Simulator)
+	setBool("GM_TLS_ENABLED", &c.Server.TLS.Enabled)
 }
 
 func (c *Config) validate() error {
 	if c.Server.Env != "dev" && c.Server.Env != "test" && c.Server.Env != "prod" {
 		return fmt.Errorf("server.env must be dev/test/prod, got %q", c.Server.Env)
+	}
+	switch c.Database.Driver {
+	case "", "mysql", "mariadb":
+		c.Database.Driver = "mysql"
+	case "sqlite", "sqlite3":
+		c.Database.Driver = "sqlite"
+	default:
+		return fmt.Errorf("database.driver must be mysql or sqlite, got %q", c.Database.Driver)
+	}
+	if c.Server.Env == "prod" && c.Database.Driver == "sqlite" {
+		return fmt.Errorf("生产模式禁止使用 SQLite 单机库，请使用 MariaDB")
+	}
+	if c.Server.Env == "prod" && c.Crypto.Device.Simulator {
+		return fmt.Errorf("生产模式禁止使用模拟密码设备")
 	}
 	if c.Security.PasswordMinLength < 8 {
 		c.Security.PasswordMinLength = 8
@@ -231,17 +315,41 @@ func (c *Config) validate() error {
 	if c.Crypto.PasswordIter < 10000 {
 		c.Crypto.PasswordIter = 10000
 	}
+	if c.Crypto.Device.PoolSize <= 0 || c.Crypto.Device.PoolSize > 32 {
+		c.Crypto.Device.PoolSize = 2
+	}
+	if c.Crypto.Device.TimeoutMs <= 0 {
+		c.Crypto.Device.TimeoutMs = 3000
+	}
+	if c.Crypto.Device.Retries < 0 {
+		c.Crypto.Device.Retries = 1
+	}
+	if c.Crypto.Device.HealthEvery <= 0 {
+		c.Crypto.Device.HealthEvery = 30
+	}
 	if c.Install.TokenTTLMinutes <= 0 || c.Install.TokenTTLMinutes > 120 {
 		c.Install.TokenTTLMinutes = 30
 	}
 	if c.Audit.BatchSize <= 0 {
 		c.Audit.BatchSize = 100
 	}
+	if c.Audit.RetentionDays < 180 {
+		c.Audit.RetentionDays = 180
+	}
+	if c.Audit.ArchiveMaxBatch <= 0 || c.Audit.ArchiveMaxBatch > 500000 {
+		c.Audit.ArchiveMaxBatch = 50000
+	}
+	if c.Audit.ArchiveHour < 0 || c.Audit.ArchiveHour > 23 {
+		c.Audit.ArchiveHour = 2
+	}
 	return nil
 }
 
 // IsProd reports whether the service runs in production mode.
 func (c *Config) IsProd() bool { return c.Server.Env == "prod" }
+
+// IsSQLite reports whether the single-node SQLite profile is active.
+func (c *Config) IsSQLite() bool { return c.Database.Driver == "sqlite" }
 
 // DSNFromParts builds a MariaDB DSN for GoFrame gdb.
 func DSNFromParts(host, port, name, user, pass, charset string) string {
@@ -251,6 +359,9 @@ func DSNFromParts(host, port, name, user, pass, charset string) string {
 
 // DSN is the configured business database DSN.
 func (c *Config) DSN() string {
+	if c.IsSQLite() {
+		return c.Database.Name
+	}
 	return DSNFromParts(c.Database.Host, c.Database.Port, c.Database.Name, c.Database.User, c.Database.Pass, c.Database.Charset)
 }
 

@@ -1,9 +1,9 @@
 openapi: 3.0.3
 info:
-  title: 国密合规后台管理系统模板 API（M1）
-  version: 1.0.0-M1
+  title: 国密合规后台管理系统模板 API（M2-S1）
+  version: 1.0.0-M2
   description: |
-    M1 后端契约。统一响应包络 {code,message,traceId,data}，错误统一为
+    M2-S1 后端契约。统一响应包络 {code,message,traceId,data}，错误统一为
     {code,message,traceId,details}。认证使用不透明会话令牌（Authorization: Bearer
     或 HttpOnly Cookie gm_session）。口令字段必须使用 SM2 传输加密（*Cipher）。
 servers:
@@ -614,5 +614,101 @@ paths:
   /api/v1/audit/summary:
     get:
       summary: 审计概览
+      responses:
+        "200": {description: OK}
+  /api/v1/audit/archives:
+    get:
+      summary: 审计归档段列表
+      responses:
+        "200": {description: OK}
+  /api/v1/audit/archives/{id}/events:
+    get:
+      summary: 检索已归档审计事件
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+        - {name: actor, in: query, schema: {type: string}}
+        - {name: action, in: query, schema: {type: string}}
+        - {name: from, in: query, schema: {type: string}}
+        - {name: to, in: query, schema: {type: string}}
+        - {name: page, in: query, schema: {type: integer}}
+        - {name: pageSize, in: query, schema: {type: integer}}
+      responses:
+        "200": {description: OK}
+  /api/v1/crypto/status:
+    get:
+      summary: 密码服务健康与降级状态
+      responses:
+        "200": {description: OK}
+  /api/v1/crypto/keys:
+    get:
+      summary: 密钥台账（仅元数据，绝无密钥值）
+      responses:
+        "200": {description: OK}
+  /api/v1/crypto/keys/{purpose}/rotate:
+    post:
+      summary: 轮换密钥
+      parameters:
+        - {name: purpose, in: path, required: true, schema: {type: string}}
+      responses:
+        "201": {description: OK}
+  /api/v1/crypto/keys/{purpose}/{version}/archive:
+    post:
+      summary: 归档历史密钥版本
+      parameters:
+        - {name: purpose, in: path, required: true, schema: {type: string}}
+        - {name: version, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK}
+  /api/v1/crypto/keys/{purpose}/{version}/destroy:
+    post:
+      summary: 销毁历史密钥版本
+      parameters:
+        - {name: purpose, in: path, required: true, schema: {type: string}}
+        - {name: version, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK}
+  /api/v1/crypto/certificates:
+    get:
+      summary: 双证书列表
+      parameters:
+        - {name: usage, in: query, schema: {type: string, enum: [sign, encrypt]}}
+        - {name: status, in: query, schema: {type: string}}
+      responses:
+        "200": {description: OK}
+    post:
+      summary: 导入签名或加密证书（私钥由密码服务包裹，绝不返回）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, usage, certPem]
+              properties:
+                name: {type: string}
+                usage: {type: string, enum: [sign, encrypt]}
+                certPem: {type: string}
+                chainPem: {type: string}
+                privateKeyPem: {type: string}
+      responses:
+        "201": {description: OK}
+  /api/v1/crypto/certificates/expiring:
+    get:
+      summary: 30 天内到期证书
+      responses:
+        "200": {description: OK}
+  /api/v1/crypto/certificates/{id}/revoke:
+    post:
+      summary: 吊销证书（握手立即拒绝）
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: {type: string}
       responses:
         "200": {description: OK}

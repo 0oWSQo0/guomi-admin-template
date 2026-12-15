@@ -6,11 +6,13 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"sync"
 	"time"
 
 	_ "github.com/gogf/gf/contrib/drivers/mysql/v2"
+	_ "github.com/gogf/gf/contrib/drivers/sqlite/v2"
 	"github.com/gogf/gf/v2/database/gdb"
 
 	"gmcms.local/server/internal/dao"
@@ -22,10 +24,11 @@ import (
 	"gmcms.local/server/internal/pkg/installstate"
 	"gmcms.local/server/internal/pkg/password"
 	"gmcms.local/server/internal/pkg/ratelimit"
+	"gmcms.local/server/migrations"
 )
 
 // Version is the released template version.
-const Version = "1.0.0-M1"
+const Version = "1.0.0-M2"
 
 // Env is the process-wide dependency container. The database handles are nil
 // until the system has been installed (or an installed runtime was restored).
@@ -53,7 +56,7 @@ type Env struct {
 // New builds the container. Crypto is created by the caller so that the
 // production soft-provider refusal happens before any listener is opened.
 func New(cfg *config.Config, crypto cryptosvc.Service) (*Env, error) {
-	d, err := dialect.ByName("mariadb")
+	d, err := dialect.ByName(cfg.Database.Driver)
 	if err != nil {
 		return nil, err
 	}
@@ -134,7 +137,7 @@ func (e *Env) Activate(db gdb.DB, installID string) {
 	defer e.dbMu.Unlock()
 	e.db = db
 	e.store = dao.New(db, e.Dialect)
-	e.audit = audit.New(db, e.Crypto, e.Cfg.Audit.BatchSize)
+	e.audit = audit.New(db, e.Crypto, e.Dialect, e.Cfg.Audit.BatchSize)
 	e.installed = true
 	e.installID = installID
 }
@@ -155,6 +158,25 @@ func (e *Env) Deactivate() {
 
 // OpenDatabase opens a MariaDB connection for the given DSN.
 func OpenDatabase(dsn string, debug bool) (gdb.DB, error) {
+	return OpenDatabaseFor("mysql", dsn, debug)
+}
+
+// OpenDatabaseFor opens a database using the configured driver. The SQLite
+// profile is pure Go (no cgo) and enables WAL plus a busy timeout so that a
+// single-node installation remains usable.
+func OpenDatabaseFor(driver, dsn string, debug bool) (gdb.DB, error) {
+	if driver == "sqlite" || driver == "sqlite3" {
+		db, err := gdb.New(gdb.ConfigNode{
+			Type:  "sqlite",
+			Name:  dsn,
+			Extra: "journal_mode:WAL,busy_timeout:5000,synchronous:NORMAL,foreign_keys:on",
+			Debug: debug,
+		})
+		if err != nil {
+			return nil, err
+		}
+		return db, nil
+	}
 	db, err := gdb.New(gdb.ConfigNode{Type: "mysql", Link: dsn, Debug: debug})
 	if err != nil {
 		return nil, err
@@ -170,7 +192,9 @@ func (e *Env) TryRestore(ctx context.Context) error {
 		return err
 	}
 	dsn := ""
-	if rt != nil && rt.DSN != "" {
+	if e.Cfg.IsSQLite() {
+		dsn = e.Cfg.DSN()
+	} else if rt != nil && rt.DSN != "" {
 		dsn = rt.DSN
 	} else if e.Cfg.Database.Pass != "" {
 		dsn = e.Cfg.DSN()
@@ -178,7 +202,7 @@ func (e *Env) TryRestore(ctx context.Context) error {
 	if dsn == "" {
 		return nil
 	}
-	db, err := OpenDatabase(dsn, e.Cfg.Database.Debug)
+	db, err := OpenDatabaseFor(e.Cfg.Database.Driver, dsn, e.Cfg.Database.Debug)
 	if err != nil {
 		return err
 	}
@@ -188,6 +212,10 @@ func (e *Env) TryRestore(ctx context.Context) error {
 			return err
 		}
 		return nil
+	}
+	if err := migrations.New(db, dsn, e.Dialect).Check(ctx, migrations.CurrentVersion()); err != nil {
+		_ = db.Close(ctx)
+		return fmt.Errorf("数据库结构版本校验失败，请先执行 gm_cms migrate up: %w", err)
 	}
 	var rec struct {
 		InstallID string `orm:"install_id"`

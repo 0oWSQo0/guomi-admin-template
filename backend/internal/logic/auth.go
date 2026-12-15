@@ -339,9 +339,10 @@ func (l *Logic) profileFrom(user *entity.User, roles []entity.Role, perms map[st
 		permList = append(permList, p)
 	}
 	sortStrings(permList)
+	email, phone, _ := l.openContact(*user)
 	return &Profile{
-		ID: user.ID, Username: user.Username, DisplayName: user.DisplayName, Email: user.Email,
-		Phone: user.Phone, DeptID: user.DeptID, PositionID: user.PositionID, Status: user.Status,
+		ID: user.ID, Username: user.Username, DisplayName: user.DisplayName, Email: email,
+		Phone: phone, DeptID: user.DeptID, PositionID: user.PositionID, Status: user.Status,
 		Roles: roleBriefs, Permissions: permList, Menus: menus,
 		MustChangePassword: user.MustChangePassword,
 		PasswordExpired:    l.passwordExpired(user.PasswordUpdatedAt),

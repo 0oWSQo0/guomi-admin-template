@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
+
+	"gmcms.local/server/internal/pkg/dialect"
 )
 
 type permission struct {
@@ -56,12 +58,24 @@ var permissions = []permission{
 	{"system:license:read", "许可查看", "SYS", "api", "查看许可信息"},
 	{"system:license:update", "许可导入", "SYS", "api", "导入许可文件（安全管理员）"},
 	{"system:bootstrap:complete", "完成初始化降权", "SYS", "api", "初始超级管理员完成三员配置后强制降权"},
+	{"system:user:sensitive", "查看用户完整个人信息", "SYS", "api", "响应中返回未脱敏的手机号与邮箱"},
 
 	{"audit:event:list", "审计检索", "AUDIT", "api", "检索审计事件（审计员）"},
 	{"audit:event:read", "审计详情", "AUDIT", "api", "查看审计事件详情（审计员）"},
 	{"audit:event:export", "审计导出", "AUDIT", "api", "导出审计样本（审计员）"},
 	{"audit:verify", "审计链校验", "AUDIT", "api", "校验审计链完整性（审计员）"},
 	{"audit:anchor:list", "审计锚定查看", "AUDIT", "api", "查看批次签名锚定（审计员）"},
+	{"audit:archive:list", "审计归档查看", "AUDIT", "api", "查看归档段元数据（审计员）"},
+	{"audit:archive:read", "审计归档检索", "AUDIT", "api", "检索已归档审计事件（审计员）"},
+
+	{"crypto:status:read", "密码服务状态", "CRYPTO", "api", "查看密码服务健康与降级状态"},
+	{"crypto:key:list", "密钥台账查看", "CRYPTO", "api", "查看密钥版本与状态（不含密钥值）"},
+	{"crypto:key:rotate", "密钥轮换", "CRYPTO", "api", "轮换工作密钥或签名密钥"},
+	{"crypto:key:archive", "密钥归档", "CRYPTO", "api", "归档历史密钥版本"},
+	{"crypto:key:destroy", "密钥销毁", "CRYPTO", "api", "销毁已轮换密钥版本"},
+	{"crypto:cert:list", "证书查看", "CRYPTO", "api", "查看签名/加密证书与证书链"},
+	{"crypto:cert:create", "证书导入", "CRYPTO", "api", "导入签名或加密证书"},
+	{"crypto:cert:revoke", "证书吊销", "CRYPTO", "api", "吊销证书并拒绝握手"},
 }
 
 var menus = []menu{
@@ -78,6 +92,10 @@ var menus = []menu{
 	{"audit", "审计中心", "/audit", "", "scroll-text", "dir", "audit", "", 30, true},
 	{"audit:event", "审计检索", "/audit/events", "audit/events", "search", "menu", "audit", "audit", 31, true},
 	{"audit:verify", "链完整性校验", "/audit/verify", "audit/verify", "shield-check", "menu", "audit", "audit", 32, true},
+	{"audit:archive", "审计归档", "/audit/archives", "audit/archives", "archive", "menu", "audit", "audit", 33, true},
+	{"crypto", "密码服务", "/crypto", "", "key-round", "dir", "crypto", "", 40, true},
+	{"crypto:key", "密钥台账", "/crypto/keys", "crypto/keys", "key", "menu", "crypto", "crypto", 41, true},
+	{"crypto:cert", "双证书管理", "/crypto/certificates", "crypto/certificates", "file-badge", "menu", "crypto", "crypto", 42, true},
 	{"profile", "个人中心", "/profile", "profile/index", "user", "menu", "system", "", 90, true},
 }
 
@@ -117,9 +135,10 @@ var roles = []roleDef{
 			"system:dept:list", "system:dept:create", "system:dept:update", "system:dept:delete",
 			"system:position:list", "system:position:create", "system:position:update", "system:position:delete",
 			"system:session:list", "system:session:revoke",
-			"system:config:read", "system:license:read",
+			"system:config:read", "system:license:read", "system:user:sensitive",
+			"crypto:status:read", "crypto:key:list", "crypto:cert:list",
 		},
-		Menus: []string{"dashboard", "system", "system:user", "system:role", "system:menu", "system:dept", "system:position", "system:session", "system:config", "system:license", "profile"},
+		Menus: []string{"dashboard", "system", "system:user", "system:role", "system:menu", "system:dept", "system:position", "system:session", "system:config", "system:license", "crypto", "crypto:key", "crypto:cert", "profile"},
 	},
 	{
 		Code: "sec_admin", Name: "安全管理员", Description: "负责角色授权与安全策略，不得查看审计",
@@ -130,16 +149,19 @@ var roles = []roleDef{
 			"system:menu:list", "system:dept:list", "system:position:list",
 			"system:config:read", "system:config:update",
 			"system:license:read", "system:license:update",
+			"crypto:status:read", "crypto:key:list", "crypto:key:rotate", "crypto:key:archive", "crypto:key:destroy",
+			"crypto:cert:list", "crypto:cert:create", "crypto:cert:revoke",
 		},
-		Menus: []string{"dashboard", "system", "system:user", "system:role", "system:menu", "system:dept", "system:position", "system:config", "system:license", "profile"},
+		Menus: []string{"dashboard", "system", "system:user", "system:role", "system:menu", "system:dept", "system:position", "system:config", "system:license", "crypto", "crypto:key", "crypto:cert", "profile"},
 	},
 	{
 		Code: "aud_admin", Name: "审计员", Description: "只读审计与链校验，不得维护用户与授权",
 		Permissions: []string{
 			"auth:me", "auth:logout", "auth:password",
 			"audit:event:list", "audit:event:read", "audit:event:export", "audit:verify", "audit:anchor:list",
+			"audit:archive:list", "audit:archive:read",
 		},
-		Menus: []string{"dashboard", "audit", "audit:event", "audit:verify", "profile"},
+		Menus: []string{"dashboard", "audit", "audit:event", "audit:verify", "audit:archive", "profile"},
 	},
 	{
 		Code: "biz_user", Name: "业务用户", Description: "默认业务访问角色",
@@ -162,22 +184,31 @@ var configDefaults = []struct {
 	{"security.password.allow_plaintext", "false", "是否允许明文口令传输（仅开发）"},
 	{"audit.retention_days", "180", "审计在线留存天数，不得低于 180"},
 	{"audit.anchor_batch", "100", "审计批次签名锚定间隔"},
-	{"crypto.provider", "soft", "密码服务提供者（soft/hsm）"},
-	{"system.version", "1.0.0-M1", "产品版本"},
+	{"crypto.provider", "soft", "密码服务提供者（soft/sdf/pkcs11）"},
+	{"crypto.field_encryption", "enabled", "个人信息字段加密开关（强制启用）"},
+	{"audit.archive_retention_days", "180", "审计归档保留天数，不得低于 180"},
+	{"system.version", "1.0.0-M2", "产品版本"},
 	{"system.bootstrap_completed", "0", "初始超级管理员是否完成降权"},
 }
 
 // Run seeds permissions, menus, roles, mappings and baseline configuration.
-func Run(ctx context.Context, db gdb.DB) error {
+// Upsert syntax is supplied by the dialect so the same seed works on MariaDB
+// and on the SQLite single-node profile.
+func Run(ctx context.Context, db gdb.DB, d dialect.Dialect) error {
+	if d == nil {
+		d = dialect.MariaDB{}
+	}
 	now := time.Now().UTC()
+	permUpsert := d.UpsertClause([]string{"code"}, []string{"name", "module", "type", "description"})
 	for _, p := range permissions {
 		if _, err := db.Exec(ctx, `INSERT INTO sys_permission (code, name, module, type, description)
-			VALUES (?, ?, ?, ?, ?)
-			ON DUPLICATE KEY UPDATE name = VALUES(name), module = VALUES(module), type = VALUES(type), description = VALUES(description)`,
+			VALUES (?, ?, ?, ?, ?)`+permUpsert,
 			p.Code, p.Name, p.Module, p.Type, p.Description); err != nil {
 			return fmt.Errorf("seed permission %s: %w", p.Code, err)
 		}
 	}
+	menuUpsert := d.UpsertClause([]string{"code"},
+		[]string{"parent_id", "name", "path", "component", "icon", "type", "sort", "visible", "module"})
 
 	menuID := map[string]int64{}
 	// Two passes so parents exist before children.
@@ -191,10 +222,7 @@ func Run(ctx context.Context, db gdb.DB) error {
 				parentID = menuID[m.Parent]
 			}
 			if _, err := db.Exec(ctx, `INSERT INTO sys_menu (parent_id, code, name, path, component, icon, type, sort, visible, status, module, created_at)
-				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?)
-				ON DUPLICATE KEY UPDATE parent_id = VALUES(parent_id), name = VALUES(name), path = VALUES(path),
-				component = VALUES(component), icon = VALUES(icon), type = VALUES(type), sort = VALUES(sort),
-				visible = VALUES(visible), module = VALUES(module)`,
+				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?)`+menuUpsert,
 				parentID, m.Code, m.Name, m.Path, m.Component, m.Icon, m.Type, m.Sort, m.Visible, m.Module, now); err != nil {
 				return fmt.Errorf("seed menu %s: %w", m.Code, err)
 			}
@@ -209,10 +237,10 @@ func Run(ctx context.Context, db gdb.DB) error {
 	}
 
 	roleID := map[string]int64{}
+	roleUpsert := d.UpsertClause([]string{"code"}, []string{"name", "description", "builtin"})
 	for _, r := range roles {
 		if _, err := db.Exec(ctx, `INSERT INTO sys_role (parent_id, code, name, description, builtin, status, created_at, updated_at)
-			VALUES (0, ?, ?, ?, 1, 'active', ?, ?)
-			ON DUPLICATE KEY UPDATE name = VALUES(name), description = VALUES(description), builtin = 1`,
+			VALUES (0, ?, ?, ?, 1, 'active', ?, ?)`+roleUpsert,
 			r.Code, r.Name, r.Description, now, now); err != nil {
 			return fmt.Errorf("seed role %s: %w", r.Code, err)
 		}
@@ -260,27 +288,28 @@ func Run(ctx context.Context, db gdb.DB) error {
 		}
 	}
 
+	configUpsert := d.UpsertClause([]string{"config_key"}, []string{"description"})
 	for _, c := range configDefaults {
 		if _, err := db.Exec(ctx, `INSERT INTO sys_config (config_key, config_value, description, updated_by)
-			VALUES (?, ?, ?, 'seed') ON DUPLICATE KEY UPDATE description = VALUES(description)`,
+			VALUES (?, ?, ?, 'seed')`+configUpsert,
 			c.Key, c.Value, c.Description); err != nil {
 			return fmt.Errorf("seed config %s: %w", c.Key, err)
 		}
 	}
 
 	// Minimal organization root and one position, no demo users.
+	deptUpsert := d.UpsertClause([]string{"code"}, []string{"name"})
 	if _, err := db.Exec(ctx, `INSERT INTO sys_department (parent_id, name, code, path, leader, sort, status, created_at, updated_at)
-		VALUES (0, '总部', 'HQ', '/1', '', 1, 'active', ?, ?)
-		ON DUPLICATE KEY UPDATE name = VALUES(name)`, now, now); err != nil {
+		VALUES (0, '总部', 'HQ', '/1', '', 1, 'active', ?, ?)`+deptUpsert, now, now); err != nil {
 		return err
 	}
 	deptID, err := db.GetValue(ctx, "SELECT id FROM sys_department WHERE code = 'HQ'")
 	if err != nil {
 		return err
 	}
+	posUpsert := d.UpsertClause([]string{"code"}, []string{"name"})
 	if _, err := db.Exec(ctx, `INSERT INTO sys_position (dept_id, name, code, sort, status, created_at, updated_at)
-		VALUES (?, '管理员', 'ADMIN', 1, 'active', ?, ?)
-		ON DUPLICATE KEY UPDATE name = VALUES(name)`, deptID.Int64(), now, now); err != nil {
+		VALUES (?, '管理员', 'ADMIN', 1, 'active', ?, ?)`+posUpsert, deptID.Int64(), now, now); err != nil {
 		return err
 	}
 	return nil

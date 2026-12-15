@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 构建 M1 离线部署包（x86_64 / aarch64）。
+# 构建 M2-S1 离线部署包（x86_64 / aarch64）。
 # 用法: ./deploy/build-offline.sh
 # 可选环境变量:
 #   MARIADB_DIR  存放 mariadb-11.4.*-linux-*.tar.gz 的目录；提供后会一并打入离线包
@@ -12,6 +12,8 @@ DIST="${DIST:-$ROOT/dist/offline}"
 cd "$ROOT"
 
 command -v go >/dev/null || { echo "缺少 go 工具链" >&2; exit 1; }
+# 预热模块缓存（含 SQLite 纯 Go 驱动），保证离线构建可重复。
+go mod download
 
 rm -rf "$DIST"
 mkdir -p "$DIST"
@@ -29,6 +31,7 @@ for arch in amd64 arm64; do
   cp manifest/config/config.yaml "$out/manifest/config/config.example.yaml"
   cp contracts/openapi.yaml "$out/contracts/"
   cp docs/dependency-admission.md "$out/docs/"
+  cp docs/m2-security.md "$out/docs/"
   chmod 0755 "$out/bin/gm_cms" "$out/deploy/install.sh" "$out/deploy/kylin-verify.sh"
   (cd "$out" && sha256sum bin/gm_cms > bin/gm_cms.sha256)
 

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"strings"
 
@@ -55,6 +56,9 @@ func Error(w http.ResponseWriter, r *http.Request, err error) {
 	apiErr := errcode.From(err)
 	if apiErr == nil {
 		return
+	}
+	if apiErr.Status >= http.StatusInternalServerError {
+		slog.Error("请求处理失败", "code", apiErr.Code, "path", r.URL.Path, "cause", apiErr.Unwrap())
 	}
 	// Never echo details that could carry internal SQL or stack information.
 	var safe any

@@ -9,7 +9,12 @@ import (
 
 // ListUsers serves GET /api/v1/users.
 func (h *Handler) ListUsers(w http.ResponseWriter, r *http.Request) {
-	result, err := h.L.ListUsers(h.ctx(r), r.URL.Query().Get("keyword"), queryInt64(r, "deptId"),
+	p, err := h.principal(r)
+	if err != nil {
+		httpx.Error(w, r, err)
+		return
+	}
+	result, err := h.L.ListUsers(h.ctx(r), p, r.URL.Query().Get("keyword"), queryInt64(r, "deptId"),
 		r.URL.Query().Get("status"), queryInt(r, "page", 1), queryInt(r, "pageSize", 20))
 	if err != nil {
 		httpx.Error(w, r, err)
@@ -45,7 +50,12 @@ func (h *Handler) GetUser(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, r, err)
 		return
 	}
-	view, err := h.L.GetUser(h.ctx(r), id)
+	p, err := h.principal(r)
+	if err != nil {
+		httpx.Error(w, r, err)
+		return
+	}
+	view, err := h.L.GetUser(h.ctx(r), p, id)
 	if err != nil {
 		httpx.Error(w, r, err)
 		return
@@ -60,12 +70,17 @@ func (h *Handler) UpdateUser(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, r, err)
 		return
 	}
+	p, err := h.principal(r)
+	if err != nil {
+		httpx.Error(w, r, err)
+		return
+	}
 	var body logic.UpdateUserInput
 	if err := httpx.DecodeJSON(r, &body); err != nil {
 		httpx.Error(w, r, err)
 		return
 	}
-	view, err := h.L.UpdateUser(h.ctx(r), id, body)
+	view, err := h.L.UpdateUser(h.ctx(r), p, id, body)
 	if err != nil {
 		httpx.Error(w, r, err)
 		return

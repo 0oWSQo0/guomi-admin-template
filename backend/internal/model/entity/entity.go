@@ -33,7 +33,9 @@ type User struct {
 	Username           string     `json:"username" orm:"username"`
 	DisplayName        string     `json:"displayName" orm:"display_name"`
 	Email              string     `json:"email" orm:"email"`
+	EmailIndex         string     `json:"-" orm:"email_index"`
 	Phone              string     `json:"phone" orm:"phone"`
+	PhoneIndex         string     `json:"-" orm:"phone_index"`
 	DeptID             int64      `json:"deptId" orm:"dept_id"`
 	PositionID         int64      `json:"positionId" orm:"position_id"`
 	Status             string     `json:"status" orm:"status"`
@@ -162,4 +164,59 @@ type Migration struct {
 	Name      string    `json:"name" orm:"name"`
 	Checksum  string    `json:"checksum" orm:"checksum"`
 	AppliedAt time.Time `json:"appliedAt" orm:"applied_at"`
+}
+
+// CryptoKey mirrors key metadata only; key material never enters the database.
+type CryptoKey struct {
+	Purpose     string     `json:"purpose" orm:"purpose"`
+	Version     int        `json:"version" orm:"version"`
+	Algorithm   string     `json:"algorithm" orm:"algorithm"`
+	Provider    string     `json:"provider" orm:"provider"`
+	Status      string     `json:"status" orm:"status"`
+	PublicKey   string     `json:"publicKey" orm:"public_key"`
+	CreatedAt   time.Time  `json:"createdAt" orm:"created_at"`
+	RotatedAt   *time.Time `json:"rotatedAt" orm:"rotated_at"`
+	ArchivedAt  *time.Time `json:"archivedAt" orm:"archived_at"`
+	DestroyedAt *time.Time `json:"destroyedAt" orm:"destroyed_at"`
+}
+
+// Certificate is the persisted metadata of a signing or encryption certificate.
+// The private key is wrapped by the password service when supplied and is never
+// returned by any API.
+type Certificate struct {
+	ID                int64      `json:"id" orm:"id"`
+	Name              string     `json:"name" orm:"name"`
+	Usage             string     `json:"usage" orm:"usage_type"`
+	Subject           string     `json:"subject" orm:"subject_dn"`
+	Issuer            string     `json:"issuer" orm:"issuer_dn"`
+	SerialNumber      string     `json:"serialNumber" orm:"serial_number"`
+	Fingerprint       string     `json:"fingerprint" orm:"fingerprint"`
+	Algorithm         string     `json:"algorithm" orm:"algorithm"`
+	NotBefore         time.Time  `json:"notBefore" orm:"not_before"`
+	NotAfter          time.Time  `json:"notAfter" orm:"not_after"`
+	CertPEM           string     `json:"-" orm:"cert_pem"`
+	ChainPEM          string     `json:"-" orm:"chain_pem"`
+	PrivateKeyWrapped string     `json:"-" orm:"private_key_wrapped"`
+	Source            string     `json:"source" orm:"source"`
+	Status            string     `json:"status" orm:"status"`
+	WarnedAt          *time.Time `json:"warnedAt" orm:"warned_at"`
+	ImportedBy        string     `json:"importedBy" orm:"imported_by"`
+	ImportedAt        time.Time  `json:"importedAt" orm:"imported_at"`
+	RevokedAt         *time.Time `json:"revokedAt" orm:"revoked_at"`
+	RevokeReason      string     `json:"revokeReason" orm:"revoke_reason"`
+}
+
+// AuditArchive is a sealed, immutable segment of the audit chain.
+type AuditArchive struct {
+	ID          int64     `json:"id" orm:"id"`
+	StartSeq    int64     `json:"startSeq" orm:"start_seq"`
+	EndSeq      int64     `json:"endSeq" orm:"end_seq"`
+	EventCount  int64     `json:"eventCount" orm:"event_count"`
+	PeriodStart time.Time `json:"periodStart" orm:"period_start"`
+	PeriodEnd   time.Time `json:"periodEnd" orm:"period_end"`
+	FilePath    string    `json:"filePath" orm:"file_path"`
+	FileHash    string    `json:"fileHash" orm:"file_hash"`
+	ChainHash   string    `json:"chainHash" orm:"chain_hash"`
+	CreatedBy   string    `json:"createdBy" orm:"created_by"`
+	CreatedAt   time.Time `json:"createdAt" orm:"created_at"`
 }

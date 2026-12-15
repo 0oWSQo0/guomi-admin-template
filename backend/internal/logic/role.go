@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"strings"
 
+	"gmcms.local/server/internal/dao"
 	"gmcms.local/server/internal/model/entity"
 	"gmcms.local/server/internal/pkg/authctx"
 	"gmcms.local/server/internal/pkg/consts"
@@ -127,7 +128,7 @@ func (l *Logic) CreateRole(ctx context.Context, in RoleInput) (*RoleView, error)
 }
 
 func isDup(err error) bool {
-	return err != nil && (strings.Contains(err.Error(), "Duplicate entry") || strings.Contains(err.Error(), "Error 1062"))
+	return dao.IsDuplicate(err)
 }
 
 // UpdateRole edits role metadata and inheritance.

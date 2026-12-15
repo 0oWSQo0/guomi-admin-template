@@ -102,3 +102,28 @@ func (h *Handler) AuditSummary(w http.ResponseWriter, r *http.Request) {
 	}
 	writeOK(w, r, stats)
 }
+
+// ListAuditArchives serves GET /api/v1/audit/archives.
+func (h *Handler) ListAuditArchives(w http.ResponseWriter, r *http.Request) {
+	archives, err := h.L.ListAuditArchives(h.ctx(r))
+	if err != nil {
+		httpx.Error(w, r, err)
+		return
+	}
+	writeOK(w, r, map[string]any{"items": archives})
+}
+
+// QueryAuditArchive serves GET /api/v1/audit/archives/{id}/events.
+func (h *Handler) QueryAuditArchive(w http.ResponseWriter, r *http.Request) {
+	id, err := pathInt64(r, "id")
+	if err != nil {
+		httpx.Error(w, r, err)
+		return
+	}
+	page, err := h.L.QueryAuditArchive(h.ctx(r), id, auditQueryOf(r))
+	if err != nil {
+		httpx.Error(w, r, err)
+		return
+	}
+	writeOK(w, r, page)
+}

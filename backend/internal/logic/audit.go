@@ -255,3 +255,124 @@ func parseInt(raw string) (int, error) {
 	}
 	return n, nil
 }
+
+// ArchiveAudit seals events older than the retention window. Operators may pass
+// an earlier cut-off but never a later one, so online evidence cannot be moved
+// out of reach before its retention period ends.
+func (l *Logic) ArchiveAudit(ctx context.Context, before string, actor string) (*entity.AuditArchive, error) {
+	store := l.Audit()
+	if store == nil {
+		return nil, errcode.InstallRequired
+	}
+	cutoff, err := parseTime(before, "before")
+	if err != nil {
+		return nil, err
+	}
+	if cutoff == nil {
+		t := time.Now().UTC().AddDate(0, 0, -l.Cfg.Audit.RetentionDays)
+		cutoff = &t
+	}
+	maxCutoff := time.Now().UTC().AddDate(0, 0, -l.Cfg.Audit.RetentionDays)
+	if cutoff.After(maxCutoff) {
+		return nil, errcode.InvalidArgument.WithDetails(map[string]string{
+			"before": "不得晚于留存期截止时间（" + maxCutoff.Format(time.RFC3339) + "）",
+		})
+	}
+	rec, err := store.Archive(ctx, *cutoff, l.Cfg.Audit.ArchiveDir, actor, l.Cfg.Audit.ArchiveMaxBatch)
+	if err != nil {
+		return nil, asAPIError(err, errcode.Internal)
+	}
+	if rec == nil {
+		return nil, nil
+	}
+	ev := event(consts.ActionAuditArchived, "audit_archive", idStr(rec.ID))
+	ev.RiskLevel = consts.RiskMedium
+	ev.Detail = map[string]any{
+		"startSeq": rec.StartSeq, "endSeq": rec.EndSeq, "events": rec.EventCount,
+		"file": rec.FilePath, "chainHash": rec.ChainHash,
+	}
+	l.record(ctx, ev)
+	return rec, nil
+}
+
+// ListAuditArchives returns sealed segments, newest first.
+func (l *Logic) ListAuditArchives(ctx context.Context) ([]entity.AuditArchive, error) {
+	store := l.Audit()
+	if store == nil {
+		return nil, errcode.InstallRequired
+	}
+	archives, err := store.ListArchives(ctx, 200)
+	if err != nil {
+		return nil, errcode.Internal.Wrap(err)
+	}
+	if archives == nil {
+		archives = []entity.AuditArchive{}
+	}
+	return archives, nil
+}
+
+// QueryAuditArchive searches one sealed segment.
+func (l *Logic) QueryAuditArchive(ctx context.Context, id int64, q AuditQuery) (*AuditPage, error) {
+	store := l.Audit()
+	if store == nil {
+		return nil, errcode.InstallRequired
+	}
+	rec, err := store.ArchiveByID(ctx, id)
+	if err != nil {
+		return nil, errcode.Internal.Wrap(err)
+	}
+	if rec == nil {
+		return nil, errcode.NotFound
+	}
+	filter, err := l.filterFrom(q)
+	if err != nil {
+		return nil, err
+	}
+	events, total, err := store.QueryArchive(*rec, filter)
+	if err != nil {
+		return nil, asAPIError(err, errcode.Internal)
+	}
+	items := make([]AuditItem, 0, len(events))
+	for _, ev := range events {
+		items = append(items, toAuditItem(ev))
+	}
+	page := q.Page
+	if page <= 0 {
+		page = 1
+	}
+	ev := event(consts.ActionAuditArchiveRead, "audit_archive", idStr(id))
+	ev.Detail = map[string]any{"rows": len(items), "matched": total}
+	l.record(ctx, ev)
+	return &AuditPage{Total: total, Page: page, Size: filter.Limit, Items: items}, nil
+}
+
+// RunAuditRetention archives everything beyond the retention window. It is
+// called by the daily job and by the CLI.
+func (l *Logic) RunAuditRetention(ctx context.Context, actor string) (int64, error) {
+	store := l.Audit()
+	if store == nil {
+		return 0, nil
+	}
+	cutoff := time.Now().UTC().AddDate(0, 0, -l.Cfg.Audit.RetentionDays)
+	total := int64(0)
+	for {
+		rec, err := store.Archive(ctx, cutoff, l.Cfg.Audit.ArchiveDir, actor, l.Cfg.Audit.ArchiveMaxBatch)
+		if err != nil {
+			return total, err
+		}
+		if rec == nil {
+			break
+		}
+		total += rec.EventCount
+		if rec.EventCount < int64(l.Cfg.Audit.ArchiveMaxBatch) {
+			break
+		}
+	}
+	if total > 0 {
+		ev := event(consts.ActionAuditArchived, "audit_archive", "retention")
+		ev.RiskLevel = consts.RiskMedium
+		ev.Detail = map[string]any{"events": total, "cutoff": cutoff, "actor": actor}
+		l.record(ctx, ev)
+	}
+	return total, nil
+}

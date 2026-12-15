@@ -355,7 +355,7 @@ func (l *Logic) Run(ctx context.Context, sourceIP string, in InstallRunInput) (*
 		rollback("migration: " + err.Error())
 		return nil, errcode.InstallMigrationFailed
 	}
-	if err := seed.Run(ctx, db); err != nil {
+	if err := seed.Run(ctx, db, l.Dialect); err != nil {
 		rollback("seed: " + err.Error())
 		return nil, errcode.InstallMigrationFailed.Wrap(err)
 	}
@@ -384,9 +384,14 @@ func (l *Logic) Run(ctx context.Context, sourceIP string, in InstallRunInput) (*
 	now := time.Now().UTC().Truncate(time.Millisecond)
 	deptID, _ := db.GetValue(ctx, "SELECT id FROM sys_department WHERE code = 'HQ'")
 	positionID, _ := db.GetValue(ctx, "SELECT id FROM sys_position WHERE code = 'ADMIN'")
+	emailCipher, emailIndex, phoneCipher, phoneIndex, err := l.sealContact(in.Admin.Email, in.Admin.Phone)
+	if err != nil {
+		rollback("encrypt admin contact: " + err.Error())
+		return nil, errcode.CryptoUnavailable.Wrap(err)
+	}
 	user := &entity.User{
 		Username: strings.TrimSpace(in.Admin.Username), DisplayName: strings.TrimSpace(in.Admin.DisplayName),
-		Email: strings.TrimSpace(in.Admin.Email), Phone: strings.TrimSpace(in.Admin.Phone),
+		Email: emailCipher, EmailIndex: emailIndex, Phone: phoneCipher, PhoneIndex: phoneIndex,
 		DeptID: deptID.Int64(), PositionID: positionID.Int64(), Status: consts.UserActive,
 		PasswordHash: hash, PasswordUpdatedAt: now, CreatedAt: now, UpdatedAt: now,
 	}
@@ -481,4 +486,111 @@ func pingWithTimeout(ctx context.Context, db gdb.DB, d time.Duration) error {
 	defer cancel()
 	_, err := db.GetValue(cctx, "SELECT 1")
 	return err
+}
+
+// BootstrapSQLite provisions the single-node profile. It is idempotent: schema
+// migrations and seed data are applied on every start, while the administrator
+// account is only created when the database is empty. The single-node profile
+// is never used by development, test or production servers, which all run
+// MariaDB.
+func (l *Logic) BootstrapSQLite(ctx context.Context, adminUser, adminPassword string) (bool, error) {
+	if !l.Cfg.IsSQLite() {
+		return false, fmt.Errorf("单机模式未启用")
+	}
+	dsn := l.Cfg.DSN()
+	if strings.TrimSpace(dsn) == "" {
+		return false, fmt.Errorf("database.name 必须为 SQLite 文件路径")
+	}
+	db, err := app.OpenDatabaseFor("sqlite", dsn, l.Cfg.Database.Debug)
+	if err != nil {
+		return false, errcode.InstallDBAuthFailed.Wrap(err)
+	}
+	keep := false
+	defer func() {
+		if !keep {
+			_ = db.Close(ctx)
+		}
+	}()
+	if err := db.PingMaster(); err != nil {
+		return false, errcode.InstallDBAuthFailed.Wrap(err)
+	}
+	runner := migrations.New(db, dsn, l.Dialect)
+	if err := runner.Up(ctx, nil); err != nil {
+		return false, errcode.InstallMigrationFailed.Wrap(err)
+	}
+	if err := seed.Run(ctx, db, l.Dialect); err != nil {
+		return false, errcode.InstallMigrationFailed.Wrap(err)
+	}
+	storeDao := dao.New(db, l.Dialect)
+	rec, err := storeDao.InstallRecord(ctx)
+	if err != nil {
+		return false, errcode.Internal.Wrap(err)
+	}
+	created := false
+	installID := ""
+	if rec == nil {
+		if strings.TrimSpace(adminUser) == "" {
+			adminUser = "admin"
+		}
+		if adminPassword == "" {
+			return false, fmt.Errorf("单机模式首次启动需要设置 GM_ADMIN_PASSWORD（初始管理员口令）")
+		}
+		if !usernamePattern.MatchString(strings.TrimSpace(adminUser)) {
+			return false, errcode.InvalidArgument.WithDetails(map[string]string{"admin.username": "3-32 位，以字母开头，仅允许字母、数字、下划线、点与短横线"})
+		}
+		if err := l.Policy().Validate(adminPassword, adminUser, adminUser, ""); err != nil {
+			return false, err
+		}
+		hash, err := l.Crypto.HashPassword(adminPassword)
+		if err != nil {
+			return false, errcode.CryptoUnavailable.Wrap(err)
+		}
+		installID, err = l.randomHex(16)
+		if err != nil {
+			return false, errcode.Internal.Wrap(err)
+		}
+		now := time.Now().UTC().Truncate(time.Millisecond)
+		deptID, _ := db.GetValue(ctx, "SELECT id FROM sys_department WHERE code = 'HQ'")
+		positionID, _ := db.GetValue(ctx, "SELECT id FROM sys_position WHERE code = 'ADMIN'")
+		user := &entity.User{
+			Username: strings.TrimSpace(adminUser), DisplayName: strings.TrimSpace(adminUser),
+			DeptID: deptID.Int64(), PositionID: positionID.Int64(), Status: consts.UserActive,
+			PasswordHash: hash, PasswordUpdatedAt: now, MustChangePassword: true, CreatedAt: now, UpdatedAt: now,
+		}
+		roleIDs, err := storeDao.RoleIDsByCodes(ctx, []string{consts.RoleSuperAdmin})
+		if err != nil || len(roleIDs) == 0 {
+			return false, errcode.InstallMigrationFailed.WithDetails(map[string]string{"reason": "super_admin 角色缺失"})
+		}
+		if err := storeDao.Tx(ctx, func(q dao.Querier) error {
+			userID, err := storeDao.InsertUser(ctx, q, user)
+			if err != nil {
+				return err
+			}
+			if err := storeDao.AddPasswordHistory(ctx, q, userID, hash); err != nil {
+				return err
+			}
+			if err := storeDao.SetUserRoles(ctx, q, userID, roleIDs, "sqlite-bootstrap"); err != nil {
+				return err
+			}
+			return storeDao.InsertInstallRecord(ctx, q, entity.InstallRecord{
+				InstallID: installID, Version: app.Version, InstalledAt: now,
+				InstalledBy: "sqlite-bootstrap", BootstrapDone: false,
+			})
+		}); err != nil {
+			return false, errcode.InstallMigrationFailed.Wrap(err)
+		}
+		_ = storeDao.SetConfig(ctx, storeDao.DB, "system.version", app.Version, "sqlite-bootstrap", nil)
+		if err := l.State.SaveRuntime(installstate.Runtime{DSN: dsn, InstallID: installID, Version: app.Version, InstalledAt: now}); err != nil {
+			return false, errcode.Internal.Wrap(err)
+		}
+		if err := l.State.WriteLock(installID, app.Version); err != nil {
+			return false, errcode.Internal.Wrap(err)
+		}
+		created = true
+	} else {
+		installID = rec.InstallID
+	}
+	l.Activate(db, installID)
+	keep = true
+	return created, nil
 }

@@ -7,8 +7,15 @@ server:
   idleTimeoutSeconds: 60
   env: "dev"          # dev | test | prod
   trustProxy: false
+  tls:
+    enabled: false       # 生产通常由国密网关终止 TLS；启用后支持客户端证书校验
+    certFile: ""
+    keyFile: ""
+    clientCAFile: ""
+    minVersion: "1.2"
 
 database:
+  driver: "mysql"     # mysql（MariaDB 主支持）| sqlite（仅单机/边缘/演示，非开发默认）
   host: "127.0.0.1"
   port: "3306"
   name: "gm_cms"
@@ -33,10 +40,20 @@ security:
   auditExportMaxRows: 10000
 
 crypto:
-  provider: "soft"    # 生产必须切换为 hsm（M2），soft 在 prod 默认拒绝启动
+  provider: "soft"    # soft | sdf | pkcs11；生产必须使用硬件密码设备，soft 在 prod 默认拒绝启动
   allowSoftInProd: false
   keyDir: "data/keys"
   passwordIterations: 120000
+  device:
+    kind: "sdf"          # sdf（GM/T 0018）| pkcs11；厂商适配器在设备到场后注册
+    library: ""          # 厂商密码设备库路径
+    slot: 0
+    pin: ""              # 建议通过 GM_CRYPTO_DEVICE_PIN 注入
+    poolSize: 2
+    timeoutMs: 3000
+    retries: 1
+    simulator: false     # 仅开发/测试：内存模拟设备，用于降级与断连演练
+    healthCheckSeconds: 30
 
 install:
   dataDir: "data"
@@ -45,6 +62,11 @@ install:
 audit:
   dsn: ""
   batchSize: 100
+  retentionDays: 180       # 在线留存，不得低于 180 天
+  archiveDir: "data/audit-archive"
+  autoArchive: true        # 每日自动归档超期日志
+  archiveHour: 2
+  archiveMaxBatch: 50000
 
 log:
   level: "info"

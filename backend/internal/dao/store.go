@@ -56,13 +56,14 @@ func (t txQuerier) Exec(ctx context.Context, sql string, args ...any) (sql.Resul
 	return t.tx.Ctx(ctx).Exec(sql, args...)
 }
 
-// IsDuplicate detects MariaDB duplicate-key errors (1062).
+// IsDuplicate detects duplicate-key errors from MariaDB (1062) and SQLite.
 func IsDuplicate(err error) bool {
 	if err == nil {
 		return false
 	}
 	msg := err.Error()
-	return strings.Contains(msg, "Duplicate entry") || strings.Contains(msg, "Error 1062")
+	return strings.Contains(msg, "Duplicate entry") || strings.Contains(msg, "Error 1062") ||
+		strings.Contains(msg, "UNIQUE constraint failed")
 }
 
 func scanUser(rec gdb.Record) (*entity.User, error) {
@@ -94,25 +95,39 @@ func (s *Store) UserByUsername(ctx context.Context, username string) (*entity.Us
 	return scanUser(rec)
 }
 
-const userColumns = `SELECT id, username, display_name, email, phone, dept_id, position_id, status,
+const userColumns = `SELECT id, username, display_name, email, email_index, phone, phone_index, dept_id, position_id, status,
 	password_hash, password_updated_at, must_change_password, failed_count, locked_until,
 	last_login_at, last_login_ip, created_at, updated_at`
 
 type UserFilter struct {
-	Keyword string
-	DeptID  int64
-	Status  string
-	Offset  int
-	Limit   int
+	Keyword    string
+	PhoneIndex string
+	EmailIndex string
+	DeptID     int64
+	Status     string
+	Offset     int
+	Limit      int
 }
 
 func (s *Store) ListUsers(ctx context.Context, f UserFilter) ([]entity.User, int, error) {
 	where := []string{"1=1"}
 	args := []any{}
+	keywords := []string{}
 	if f.Keyword != "" {
-		where = append(where, "(username LIKE ? OR display_name LIKE ? OR phone LIKE ?)")
+		keywords = append(keywords, "username LIKE ?", "display_name LIKE ?")
 		kw := "%" + f.Keyword + "%"
-		args = append(args, kw, kw, kw)
+		args = append(args, kw, kw)
+	}
+	if f.PhoneIndex != "" {
+		keywords = append(keywords, "phone_index = ?")
+		args = append(args, f.PhoneIndex)
+	}
+	if f.EmailIndex != "" {
+		keywords = append(keywords, "email_index = ?")
+		args = append(args, f.EmailIndex)
+	}
+	if len(keywords) > 0 {
+		where = append(where, "("+strings.Join(keywords, " OR ")+")")
 	}
 	if f.DeptID > 0 {
 		where = append(where, "dept_id = ?")
@@ -136,10 +151,10 @@ func (s *Store) ListUsers(ctx context.Context, f UserFilter) ([]entity.User, int
 }
 
 func (s *Store) InsertUser(ctx context.Context, q Querier, u *entity.User) (int64, error) {
-	res, err := q.Exec(ctx, `INSERT INTO sys_user (username, display_name, email, phone, dept_id, position_id, status,
-		password_hash, password_updated_at, must_change_password, failed_count, locked_until, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, ?, ?)`,
-		u.Username, u.DisplayName, u.Email, u.Phone, u.DeptID, u.PositionID, u.Status,
+	res, err := q.Exec(ctx, `INSERT INTO sys_user (username, display_name, email, email_index, phone, phone_index,
+		dept_id, position_id, status, password_hash, password_updated_at, must_change_password, failed_count, locked_until, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, ?, ?)`,
+		u.Username, u.DisplayName, u.Email, u.EmailIndex, u.Phone, u.PhoneIndex, u.DeptID, u.PositionID, u.Status,
 		u.PasswordHash, u.PasswordUpdatedAt, u.MustChangePassword, u.CreatedAt, u.UpdatedAt)
 	if err != nil {
 		return 0, err
@@ -147,9 +162,10 @@ func (s *Store) InsertUser(ctx context.Context, q Querier, u *entity.User) (int6
 	return res.LastInsertId()
 }
 
-func (s *Store) UpdateUserProfile(ctx context.Context, q Querier, id int64, displayName, email, phone string, deptID, positionID int64) error {
-	_, err := q.Exec(ctx, `UPDATE sys_user SET display_name = ?, email = ?, phone = ?, dept_id = ?, position_id = ?, updated_at = ? WHERE id = ?`,
-		displayName, email, phone, deptID, positionID, time.Now().UTC(), id)
+func (s *Store) UpdateUserProfile(ctx context.Context, q Querier, id int64, displayName, email, emailIndex, phone, phoneIndex string, deptID, positionID int64) error {
+	_, err := q.Exec(ctx, `UPDATE sys_user SET display_name = ?, email = ?, email_index = ?, phone = ?, phone_index = ?,
+		dept_id = ?, position_id = ?, updated_at = ? WHERE id = ?`,
+		displayName, email, emailIndex, phone, phoneIndex, deptID, positionID, time.Now().UTC(), id)
 	return err
 }
 
@@ -437,15 +453,15 @@ func (s *Store) ListConfigs(ctx context.Context) ([]entity.Config, error) {
 }
 
 func (s *Store) SetConfig(ctx context.Context, q Querier, key, value, updatedBy string, description *string) error {
+	clause := s.D.UpsertClause([]string{"config_key"}, []string{"config_value", "updated_by", "updated_at"})
 	if description != nil {
+		clause = s.D.UpsertClause([]string{"config_key"}, []string{"config_value", "description", "updated_by", "updated_at"})
 		_, err := q.Exec(ctx, `INSERT INTO sys_config (config_key, config_value, description, updated_by, updated_at)
-			VALUES (?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE config_value = VALUES(config_value), description = VALUES(description),
-			updated_by = VALUES(updated_by), updated_at = VALUES(updated_at)`, key, value, *description, updatedBy, time.Now().UTC())
+			VALUES (?, ?, ?, ?, ?)`+clause, key, value, *description, updatedBy, time.Now().UTC())
 		return err
 	}
 	_, err := q.Exec(ctx, `INSERT INTO sys_config (config_key, config_value, description, updated_by, updated_at)
-		VALUES (?, ?, '', ?, ?) ON DUPLICATE KEY UPDATE config_value = VALUES(config_value), updated_by = VALUES(updated_by), updated_at = VALUES(updated_at)`,
-		key, value, updatedBy, time.Now().UTC())
+		VALUES (?, ?, '', ?, ?)`+clause, key, value, updatedBy, time.Now().UTC())
 	return err
 }
 

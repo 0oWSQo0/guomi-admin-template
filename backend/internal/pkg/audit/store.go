@@ -18,6 +18,7 @@ import (
 	"gmcms.local/server/internal/model/entity"
 	"gmcms.local/server/internal/pkg/consts"
 	"gmcms.local/server/internal/pkg/cryptosvc"
+	"gmcms.local/server/internal/pkg/dialect"
 )
 
 // Event is an audit event submitted by business code.
@@ -41,14 +42,18 @@ type Event struct {
 type Store struct {
 	db        gdb.DB
 	crypto    cryptosvc.Service
+	dialect   dialect.Dialect
 	batchSize int
 }
 
-func New(db gdb.DB, crypto cryptosvc.Service, batchSize int) *Store {
+func New(db gdb.DB, crypto cryptosvc.Service, d dialect.Dialect, batchSize int) *Store {
 	if batchSize <= 0 {
 		batchSize = 100
 	}
-	return &Store{db: db, crypto: crypto, batchSize: batchSize}
+	if d == nil {
+		d = dialect.MariaDB{}
+	}
+	return &Store{db: db, crypto: crypto, dialect: d, batchSize: batchSize}
 }
 
 func (s *Store) DB() gdb.DB { return s.db }
@@ -102,7 +107,7 @@ func (s *Store) Append(ctx context.Context, e Event) (*entity.AuditEvent, error)
 	roles := strings.Join(e.ActorRoles, ",")
 	var saved entity.AuditEvent
 	err = s.db.Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
-		rec, err := tx.Ctx(ctx).GetOne("SELECT last_seq, last_hash FROM sys_audit_chain_state WHERE id = 1 FOR UPDATE")
+		rec, err := tx.Ctx(ctx).GetOne("SELECT last_seq, last_hash FROM sys_audit_chain_state WHERE id = 1" + s.dialect.RowLock())
 		if err != nil {
 			return err
 		}
@@ -290,6 +295,15 @@ func (s *Store) Verify(ctx context.Context, fromSeq, toSeq int64) (*VerifyResult
 			return nil, err
 		}
 	}
+	// When the oldest events have been archived, verification starts at the
+	// first online event and anchors on the sealed segment head.
+	if fromSeq == 1 {
+		var rec entity.AuditArchive
+		if err := s.db.GetScan(ctx, &rec, `SELECT id, start_seq, end_seq, chain_hash FROM sys_audit_archive
+			WHERE start_seq = 1 ORDER BY end_seq DESC LIMIT 1`); err == nil && rec.ID != 0 {
+			fromSeq = rec.EndSeq + 1
+		}
+	}
 	res := &VerifyResult{Valid: true, FromSeq: fromSeq, ToSeq: toSeq}
 	if toSeq < fromSeq {
 		return res, nil
@@ -299,12 +313,9 @@ func (s *Store) Verify(ctx context.Context, fromSeq, toSeq int64) (*VerifyResult
 	if err != nil {
 		return nil, err
 	}
-	prev := strings.Repeat("0", 64)
-	if fromSeq > 1 {
-		var first entity.AuditEvent
-		if err := s.db.GetScan(ctx, &first, auditColumns+" FROM sys_audit_event WHERE seq = ?", fromSeq); err == nil && first.EventID != "" {
-			prev = first.PrevHash
-		}
+	prev := s.prevHashBefore(ctx, fromSeq-1)
+	if prev == "" {
+		prev = strings.Repeat("0", 64)
 	}
 	for _, ev := range events {
 		res.Checked++
@@ -355,6 +366,16 @@ func (s *Store) Verify(ctx context.Context, fromSeq, toSeq int64) (*VerifyResult
 		}
 		var ev entity.AuditEvent
 		if err := s.db.GetScan(ctx, &ev, auditColumns+" FROM sys_audit_event WHERE seq = ?", a.EndSeq); err != nil || ev.EventID == "" {
+			// The anchored event may already be archived. The archive head is
+			// the same chain hash, so verification still succeeds.
+			var rec entity.AuditArchive
+			if err := s.db.GetScan(ctx, &rec, `SELECT id, start_seq, end_seq, chain_hash FROM sys_audit_archive
+				WHERE start_seq <= ? AND end_seq >= ? ORDER BY end_seq DESC LIMIT 1`, a.EndSeq, a.EndSeq); err == nil && rec.ID != 0 && rec.EndSeq == a.EndSeq {
+				if rec.ChainHash == a.ChainHash {
+					res.AnchorsValid++
+					continue
+				}
+			}
 			res.AnchorErrors = append(res.AnchorErrors, fmt.Sprintf("批次 %d 锚定事件缺失", a.BatchNo))
 			continue
 		}
@@ -383,6 +404,24 @@ func (s *Store) lastSeq(ctx context.Context) (int64, error) {
 		return 0, err
 	}
 	return v.Int64(), nil
+}
+
+// prevHashBefore returns the chain hash that precedes seq, consulting the
+// archive metadata when the event itself has been archived.
+func (s *Store) prevHashBefore(ctx context.Context, seq int64) string {
+	if seq <= 0 {
+		return strings.Repeat("0", 64)
+	}
+	var ev entity.AuditEvent
+	if err := s.db.GetScan(ctx, &ev, auditColumns+" FROM sys_audit_event WHERE seq = ?", seq); err == nil && ev.EventID != "" {
+		return ev.Hash
+	}
+	var rec entity.AuditArchive
+	if err := s.db.GetScan(ctx, &rec, `SELECT id, start_seq, end_seq, chain_hash FROM sys_audit_archive
+		WHERE start_seq <= ? AND end_seq >= ? ORDER BY end_seq DESC LIMIT 1`, seq, seq); err == nil && rec.ID != 0 && rec.EndSeq == seq {
+		return rec.ChainHash
+	}
+	return ""
 }
 
 // Count returns the total number of audit events.

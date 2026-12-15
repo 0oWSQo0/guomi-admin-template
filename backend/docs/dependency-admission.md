@@ -1,7 +1,7 @@
-# 依赖准入卡（M1）
+# 依赖准入卡（M2-S1）
 
 对应 Backlog：**BL-012 DX-05 建立依赖准入与复用审查**（验收：新增依赖均有准入卡；无重复造轮子）。
-本文件是 M1 后端依赖的唯一准入清单，新增或升级依赖必须先更新本卡并通过评审。
+本文件是后端依赖的唯一准入清单，新增或升级依赖必须先更新本卡并通过评审。M2-S1 新增 SQLite 纯 Go 驱动相关条目。
 
 ## 准入结论
 
@@ -15,6 +15,9 @@
 | golang.org/x/crypto | v0.41.0 | PBKDF2（口令派生） | BSD-3-Clause | 准入 | 仅使用 `pbkdf2` 子包；哈希原语为 SM3 |
 | golang.org/x/time | v0.12.0 | 进程内令牌桶限流 | BSD-3-Clause | 准入 | 单节点限流足够；集群化在 M2 评估 Redis |
 | gopkg.in/yaml.v3 | v3.0.1 | OpenAPI 契约一致性测试解析 | MIT/Apache-2.0 | 准入（仅测试） | 不进入运行时二进制逻辑 |
+| github.com/gogf/gf/contrib/drivers/sqlite/v2 | v2.9.6 | gdb 的 SQLite 方言驱动（单机/边缘/演示） | MIT | 准入（DB-02） | 与 GoFrame 主版本严格对齐；开发/测试/生产仍统一 MariaDB |
+| github.com/glebarez/go-sqlite | v1.21.2 | 纯 Go SQLite 驱动，避免 cgo | MIT | 准入（间接） | 由 GoFrame sqlite 驱动引入，禁止业务直接引用 |
+| modernc.org/sqlite / libc / memory 等 | v1.23.1 等 | 纯 Go SQLite 运行时（间接） | BSD-3-Clause | 准入（间接） | 仅随 sqlite 驱动进入，静态编译 |
 
 ## 明确不引入
 
@@ -22,16 +25,17 @@
 | --- | --- | --- |
 | JWT 库 | 不引入 | 会话使用服务端不透明令牌 + SM3 摘要存储，可即时吊销，避免 JWT 撤销难题 |
 | Redis / 分布式缓存 | M1 不引入 | 单节点部署；限流与封禁为进程内实现，降级路径已在代码注释说明 |
-| HSM / SDF / PKCS#11 SDK | M1 不引入 | M2 范围；`crypto.provider=hsm` 已预留并在 M1 返回未实现错误 |
+| HSM / SDF / PKCS#11 厂商 SDK | 暂未引入 | M2-S1 已冻结 SDF（GM/T 0018）与 PKCS#11 适配接口；厂商与数量待启动会决策，设备到场后仅注册适配器，不新增业务依赖；开发/测试使用内置模拟设备 |
+| 硬件密码设备 | 暂未接入 | 生产模式仍拒绝软件 Provider；真机联调与压测为未关闭的真机验证缺口 |
 | 其他国密库（如 tjfoc/gmsm） | 不引入 | 避免重复造轮子与算法实现分叉 |
 | 前端 UI 依赖 | 不在本次后端范围 | M1 前端由独立任务交付 |
 
 ## 安全与合规审查要点
 
 1. **算法集中**：SM2/SM3/SM4 仅出现在 `internal/pkg/cryptosvc`，业务代码只调用语义接口，静态检查可验证。
-2. **密钥分层**：`root.key`(0600) → KEK → 用途隔离 DEK；密钥文件目录 0700，禁止入库、禁止日志输出。
+2. **密钥分层**：`root.key`(0600) → KEK → 用途隔离 DEK；密钥文件目录 0700，禁止入库、禁止日志输出。M2 起密钥版本化，`sys_crypto_key` 仅存元数据，任何接口不返回密钥值。
 3. **生产限制**：`server.env=prod` 且 `crypto.provider=soft` 时进程拒绝启动（`CRYPTO_SOFT_FORBIDDEN`）。
-4. **供应链**：全部依赖版本写入 `go.mod`/`go.sum`，构建使用 `-trimpath`、`CGO_ENABLED=0`；离线包内提供二进制 SHA256。
+4. **供应链**：全部依赖版本写入 `go.mod`/`go.sum`，构建使用 `-trimpath`、`CGO_ENABLED=0`；离线包内提供二进制 SHA256。SQLite 驱动为纯 Go 实现，`CGO_ENABLED=0` 仍成立。
 5. **升级门禁**：升级任一依赖需提交本卡变更 + `go mod verify` + `go test ./...` + 集成测试结果；涉及密码学依赖须额外评审算法参数与侧信道风险。
 6. **漏洞扫描**：部署环境如具备 `govulncheck`，发布前执行 `govulncheck ./...` 并留存报告（本次构建环境未安装，列入发布检查项）。
 

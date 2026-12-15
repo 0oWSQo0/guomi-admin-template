@@ -69,6 +69,35 @@ const (
 	ActionAuditVerified       = "AUDIT_CHAIN_VERIFIED"
 	ActionAuditExported       = "AUDIT_EXPORTED"
 	ActionAuditAnchorVerified = "AUDIT_ANCHOR_VERIFIED"
+	ActionAuditArchived       = "AUDIT_ARCHIVED"
+	ActionAuditArchiveRead    = "AUDIT_ARCHIVE_QUERIED"
+
+	ActionKeyCreated  = "CRYPTO_KEY_CREATED"
+	ActionKeyRotated  = "CRYPTO_KEY_ROTATED"
+	ActionKeyArchived = "CRYPTO_KEY_ARCHIVED"
+	ActionKeyDestroy  = "CRYPTO_KEY_DESTROYED"
+	ActionKeyListed   = "CRYPTO_KEY_LISTED"
+
+	ActionCertImported = "CRYPTO_CERT_IMPORTED"
+	ActionCertRevoked  = "CRYPTO_CERT_REVOKED"
+	ActionCertExpiring = "CRYPTO_CERT_EXPIRING"
+	ActionCryptoHealth = "CRYPTO_HEALTH_CHANGED"
+	ActionCryptoDown   = "CRYPTO_DEGRADED"
+	ActionCryptoBack   = "CRYPTO_RECOVERED"
+)
+
+// Permission codes for M2 security modules.
+const (
+	PermCryptoStatus     = "crypto:status:read"
+	PermCryptoKeyList    = "crypto:key:list"
+	PermCryptoKeyRotate  = "crypto:key:rotate"
+	PermCryptoKeyArch    = "crypto:key:archive"
+	PermCryptoKeyDestroy = "crypto:key:destroy"
+	PermCertList         = "crypto:cert:list"
+	PermCertCreate       = "crypto:cert:create"
+	PermCertRevoke       = "crypto:cert:revoke"
+	PermAuditArchive     = "audit:archive:list"
+	PermAuditArchiveRead = "audit:archive:read"
 )
 
 // Permission codes used by routes and role seeding.
@@ -79,6 +108,7 @@ const (
 	PermUserStatus     = "system:user:status"
 	PermUserResetPwd   = "system:user:reset-password"
 	PermUserAssignRole = "system:user:assign-role"
+	PermUserSensitive  = "system:user:sensitive"
 	PermRoleList       = "system:role:list"
 	PermRoleCreate     = "system:role:create"
 	PermRoleUpdate     = "system:role:update"

@@ -4,6 +4,8 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -48,11 +50,19 @@ func run(args []string) error {
 		return installToken(args)
 	case "audit-verify":
 		return auditVerify(args)
+	case "audit-archive":
+		return auditArchive(args)
+	case "crypto-status":
+		return cryptoStatus(args)
+	case "crypto-rotate":
+		return cryptoRotate(args)
+	case "data-encrypt":
+		return dataEncrypt(args)
 	case "version":
 		fmt.Printf("gm_cms %s (schema %s)\n", app.Version, migrations.CurrentVersion())
 		return nil
 	default:
-		return fmt.Errorf("未知命令 %q，可用命令: serve|migrate|install-token|audit-verify|version", command)
+		return fmt.Errorf("未知命令 %q，可用命令: serve|migrate|install-token|audit-verify|audit-archive|crypto-status|crypto-rotate|data-encrypt|version", command)
 	}
 }
 
@@ -95,14 +105,31 @@ func serve(args []string) error {
 		return err
 	}
 	ctx := context.Background()
-	if err := env.TryRestore(ctx); err != nil {
+	l := logic.New(env)
+	if cfg.IsSQLite() {
+		created, err := l.BootstrapSQLite(ctx, os.Getenv("GM_ADMIN_USER"), os.Getenv("GM_ADMIN_PASSWORD"))
+		if err != nil {
+			return fmt.Errorf("初始化单机数据库失败: %w", err)
+		}
+		if created {
+			slog.Info("单机模式初始化完成，初始管理员必须首次登录后修改口令")
+		}
+	} else if err := env.TryRestore(ctx); err != nil {
 		slog.Error("恢复已安装数据库失败，接口将返回不可用，安装入口保持关闭", "err", err)
 	}
-	l := logic.New(env)
 	if env.Installed() {
 		if err := l.LoadBaseline(ctx); err != nil {
 			slog.Warn("加载安全基线配置失败，使用文件默认值", "err", err)
 		}
+		if err := l.SyncCryptoKeys(ctx); err != nil {
+			slog.Warn("同步密钥台账失败", "err", err)
+		}
+		if n, err := l.WarnExpiringCertificates(ctx); err != nil {
+			slog.Warn("证书到期预警检查失败", "err", err)
+		} else if n > 0 {
+			slog.Warn("存在即将到期的证书", "count", n)
+		}
+		go startBackgroundJobs(ctx, l, env)
 	}
 	if !env.Installed() && !env.State.Installed() {
 		token, expires, err := env.State.LoadOrCreateToken()
@@ -127,10 +154,24 @@ func serve(args []string) error {
 		WriteTimeout:      cfg.Server.WriteTimeout,
 		IdleTimeout:       cfg.Server.IdleTimeout,
 	}
+	if cfg.Server.TLS.Enabled {
+		tlsCfg, err := buildTLSConfig(cfg, l)
+		if err != nil {
+			return err
+		}
+		srv.TLSConfig = tlsCfg
+	}
 	errCh := make(chan error, 1)
 	go func() {
-		slog.Info("服务启动", "addr", cfg.Server.Address, "env", cfg.Server.Env, "installed", env.Installed(), "version", app.Version)
-		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		slog.Info("服务启动", "addr", cfg.Server.Address, "env", cfg.Server.Env, "installed", env.Installed(),
+			"version", app.Version, "tls", cfg.Server.TLS.Enabled, "db", cfg.Database.Driver)
+		var err error
+		if cfg.Server.TLS.Enabled {
+			err = srv.ListenAndServeTLS(cfg.Server.TLS.CertFile, cfg.Server.TLS.KeyFile)
+		} else {
+			err = srv.ListenAndServe()
+		}
+		if err != nil && !errors.Is(err, http.ErrServerClosed) {
 			errCh <- err
 		}
 	}()
@@ -172,15 +213,19 @@ func migrate(args []string) error {
 		return err
 	}
 	initLogger(cfg.Log.Level)
-	if cfg.Database.Pass == "" {
+	if !cfg.IsSQLite() && cfg.Database.Pass == "" {
 		return errors.New("未配置数据库口令（GM_DB_PASS），无法执行迁移")
 	}
-	db, err := app.OpenDatabase(cfg.DSN(), cfg.Database.Debug)
+	db, err := app.OpenDatabaseFor(cfg.Database.Driver, cfg.DSN(), cfg.Database.Debug)
 	if err != nil {
 		return err
 	}
 	defer db.Close(context.Background())
-	runner := migrations.New(db, cfg.DSN(), dialect.MariaDB{})
+	d, err := dialect.ByName(cfg.Database.Driver)
+	if err != nil {
+		return err
+	}
+	runner := migrations.New(db, cfg.DSN(), d)
 	ctx := context.Background()
 	switch action {
 	case "up":
@@ -198,7 +243,7 @@ func migrate(args []string) error {
 		if err != nil {
 			return err
 		}
-		files, err := migrations.Load()
+		files, err := migrations.LoadFor(d.Name())
 		if err != nil {
 			return err
 		}
@@ -267,5 +312,193 @@ func auditVerify(args []string) error {
 	if !result.Valid {
 		return fmt.Errorf("审计链校验失败: %s (seq=%d)", result.Reason, result.BrokenSeq)
 	}
+	return nil
+}
+
+// buildTLSConfig configures optional direct TLS termination. When a client CA
+// is provided every client certificate is verified and revoked certificates are
+// refused during the handshake (CRYPTO-05).
+func buildTLSConfig(cfg *config.Config, l *logic.Logic) (*tls.Config, error) {
+	minVersion := uint16(tls.VersionTLS12)
+	if cfg.Server.TLS.MinVersion == "1.3" {
+		minVersion = tls.VersionTLS13
+	}
+	tlsCfg := &tls.Config{MinVersion: minVersion, VerifyPeerCertificate: l.TLSVerifier()}
+	if cfg.Server.TLS.ClientCAFile != "" {
+		raw, err := os.ReadFile(cfg.Server.TLS.ClientCAFile)
+		if err != nil {
+			return nil, fmt.Errorf("读取客户端 CA 失败: %w", err)
+		}
+		pool := x509.NewCertPool()
+		if !pool.AppendCertsFromPEM(raw) {
+			return nil, errors.New("客户端 CA 证书无法解析")
+		}
+		tlsCfg.ClientCAs = pool
+		tlsCfg.ClientAuth = tls.RequireAndVerifyClientCert
+	}
+	return tlsCfg, nil
+}
+
+// startBackgroundJobs runs the device health probe, the certificate expiry
+// warning and the daily audit archive.
+func startBackgroundJobs(ctx context.Context, l *logic.Logic, env *app.Env) {
+	healthEvery := time.Duration(env.Cfg.Crypto.Device.HealthEvery) * time.Second
+	healthTicker := time.NewTicker(healthEvery)
+	tickTicker := time.NewTicker(time.Hour)
+	defer healthTicker.Stop()
+	defer tickTicker.Stop()
+	healthy := env.Crypto.Health().Healthy
+	lastArchiveDay := ""
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-healthTicker.C:
+			_ = env.Crypto.CheckHealth(context.Background())
+			nowHealthy := env.Crypto.Health().Healthy
+			if nowHealthy != healthy {
+				l.RecordHealthChange(nowHealthy, env.Crypto.Health().Reason)
+				healthy = nowHealthy
+			}
+		case <-tickTicker.C:
+			now := time.Now()
+			if now.Hour() < env.Cfg.Audit.ArchiveHour {
+				continue
+			}
+			day := now.Format("2006-01-02")
+			if day == lastArchiveDay {
+				continue
+			}
+			lastArchiveDay = day
+			if env.Cfg.Audit.AutoArchive {
+				if n, err := l.RunAuditRetention(context.Background(), "system"); err != nil {
+					slog.Error("审计自动归档失败", "err", err)
+				} else if n > 0 {
+					slog.Info("审计自动归档完成", "events", n)
+				}
+			}
+			if n, err := l.WarnExpiringCertificates(context.Background()); err != nil {
+				slog.Warn("证书到期预警检查失败", "err", err)
+			} else if n > 0 {
+				slog.Warn("存在即将到期的证书", "count", n)
+			}
+		}
+	}
+}
+
+func openInstalledLogic(cfg *config.Config) (*app.Env, *logic.Logic, error) {
+	crypto, err := cryptosvc.New(cfg.Crypto, cfg.Server.Env)
+	if err != nil {
+		return nil, nil, err
+	}
+	env, err := app.New(cfg, crypto)
+	if err != nil {
+		return nil, nil, err
+	}
+	l := logic.New(env)
+	if cfg.IsSQLite() {
+		if _, err := l.BootstrapSQLite(context.Background(), os.Getenv("GM_ADMIN_USER"), os.Getenv("GM_ADMIN_PASSWORD")); err != nil {
+			return nil, nil, err
+		}
+	} else if err := env.TryRestore(context.Background()); err != nil {
+		return nil, nil, err
+	}
+	if !env.Installed() {
+		return nil, nil, errors.New("系统尚未安装")
+	}
+	return env, l, nil
+}
+
+func auditArchive(args []string) error {
+	fs := flag.NewFlagSet("audit-archive", flag.ExitOnError)
+	before := fs.String("before", "", "截止时间（RFC3339 或 YYYY-MM-DD），留空按留存策略")
+	cfg, err := loadConfig(fs, args)
+	if err != nil {
+		return err
+	}
+	initLogger(cfg.Log.Level)
+	_, l, err := openInstalledLogic(cfg)
+	if err != nil {
+		return err
+	}
+	ctx := context.Background()
+	if *before == "" {
+		n, err := l.RunAuditRetention(ctx, "cli")
+		if err != nil {
+			return err
+		}
+		fmt.Printf("归档事件数: %d\n", n)
+		return nil
+	}
+	rec, err := l.ArchiveAudit(ctx, *before, "cli")
+	if err != nil {
+		return err
+	}
+	if rec == nil {
+		fmt.Println("没有符合条件的审计事件")
+		return nil
+	}
+	raw, _ := json.MarshalIndent(rec, "", "  ")
+	fmt.Println(string(raw))
+	return nil
+}
+
+func cryptoStatus(args []string) error {
+	fs := flag.NewFlagSet("crypto-status", flag.ExitOnError)
+	cfg, err := loadConfig(fs, args)
+	if err != nil {
+		return err
+	}
+	initLogger(cfg.Log.Level)
+	crypto, err := cryptosvc.New(cfg.Crypto, cfg.Server.Env)
+	if err != nil {
+		return err
+	}
+	raw, _ := json.MarshalIndent(crypto.Health(), "", "  ")
+	fmt.Println(string(raw))
+	return nil
+}
+
+func cryptoRotate(args []string) error {
+	fs := flag.NewFlagSet("crypto-rotate", flag.ExitOnError)
+	purpose := fs.String("purpose", "", "field_encrypt|config_secret|audit_hmac|index_hmac|audit_sign|login_transport")
+	cfg, err := loadConfig(fs, args)
+	if err != nil {
+		return err
+	}
+	initLogger(cfg.Log.Level)
+	if strings.TrimSpace(*purpose) == "" {
+		return errors.New("必须指定 -purpose")
+	}
+	_, l, err := openInstalledLogic(cfg)
+	if err != nil {
+		return err
+	}
+	info, err := l.RotateKey(context.Background(), *purpose, "cli")
+	if err != nil {
+		return err
+	}
+	raw, _ := json.MarshalIndent(info, "", "  ")
+	fmt.Println(string(raw))
+	return nil
+}
+
+func dataEncrypt(args []string) error {
+	fs := flag.NewFlagSet("data-encrypt", flag.ExitOnError)
+	cfg, err := loadConfig(fs, args)
+	if err != nil {
+		return err
+	}
+	initLogger(cfg.Log.Level)
+	_, l, err := openInstalledLogic(cfg)
+	if err != nil {
+		return err
+	}
+	stats, err := l.BackfillUserEncryption(context.Background())
+	if err != nil {
+		return err
+	}
+	raw, _ := json.MarshalIndent(stats, "", "  ")
+	fmt.Println(string(raw))
 	return nil
 }

@@ -1,9 +1,20 @@
 // Package cryptosvc is the only place in the code base that knows about
 // cryptographic algorithms, key material and key hierarchy. Business code
 // calls semantic operations only.
+//
+// M2 adds three properties on top of M1:
+//   - versioned keys with an explicit lifecycle (active → rotated → archived →
+//     destroyed) and metadata that never contains key material;
+//   - a vendor-neutral SDF (GM/T 0018) / PKCS#11 device abstraction with a
+//     connection pool, timeouts, retries and health checks;
+//   - a degradation policy: when the password service is unavailable, write
+//     operations fail fast while read operations keep working from the
+//     in-memory key cache. There is never a fallback to plaintext or to a
+//     software algorithm behind an operator's back.
 package cryptosvc
 
 import (
+	"context"
 	"crypto/cipher"
 	"crypto/ecdsa"
 	"crypto/elliptic"
@@ -17,6 +28,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -42,9 +54,44 @@ const (
 	PurposeLoginTransport Purpose = "login_transport"
 )
 
+// Key lifecycle states.
+const (
+	KeyActive    = "active"
+	KeyRotated   = "rotated"
+	KeyArchived  = "archived"
+	KeyDestroyed = "destroyed"
+)
+
 var allowedPurposes = map[Purpose]bool{
 	PurposeFieldEncrypt: true, PurposeConfigSecret: true, PurposeAuditHMAC: true,
 	PurposeIndexHMAC: true, PurposeAuditSign: true, PurposeLoginTransport: true,
+}
+
+// KeyInfo is the only key representation that may leave this package. It never
+// carries key bytes, wrapped blobs or device session handles.
+type KeyInfo struct {
+	Purpose     Purpose    `json:"purpose"`
+	Version     int        `json:"version"`
+	Algorithm   string     `json:"algorithm"`
+	Status      string     `json:"status"`
+	Provider    string     `json:"provider"`
+	CreatedAt   time.Time  `json:"createdAt"`
+	RotatedAt   *time.Time `json:"rotatedAt,omitempty"`
+	ArchivedAt  *time.Time `json:"archivedAt,omitempty"`
+	DestroyedAt *time.Time `json:"destroyedAt,omitempty"`
+	PublicKey   string     `json:"publicKey,omitempty"`
+}
+
+// Health is the externally visible state of the password service.
+type Health struct {
+	Provider   string            `json:"provider"`
+	Healthy    bool              `json:"healthy"`
+	Writable   bool              `json:"writable"`
+	Degraded   bool              `json:"degraded"`
+	Reason     string            `json:"reason,omitempty"`
+	CheckedAt  time.Time         `json:"checkedAt"`
+	Details    map[string]string `json:"details,omitempty"`
+	KeyBackend string            `json:"keyBackend"`
 }
 
 // Service is the language-neutral password service contract. It intentionally
@@ -64,14 +111,36 @@ type Service interface {
 	Verify(purpose Purpose, message, signature []byte) bool
 	SignPublicKey(purpose Purpose) ([]byte, error)
 	Provider() string
+
+	// Key lifecycle. All methods return metadata only.
+	Keys(ctx context.Context) ([]KeyInfo, error)
+	ActiveKey(p Purpose) (KeyInfo, error)
+	RotateKey(ctx context.Context, p Purpose, actor string) (KeyInfo, error)
+	ArchiveKey(ctx context.Context, p Purpose, version int, actor string) (KeyInfo, error)
+	DestroyKey(ctx context.Context, p Purpose, version int, actor string) error
+
+	// Health and degradation.
+	Health() Health
+	CheckHealth(ctx context.Context) error
+}
+
+// FaultController is implemented by development and test providers so that the
+// degradation policy can be exercised without a physical device.
+type FaultController interface {
+	SimulateFailure(reason string)
+	Recover()
 }
 
 type keyEntry struct {
-	Purpose   Purpose `json:"purpose"`
-	Version   int     `json:"version"`
-	Algorithm string  `json:"algorithm"`
-	Wrapped   string  `json:"wrapped"`
-	CreatedAt string  `json:"createdAt"`
+	Purpose     Purpose `json:"purpose"`
+	Version     int     `json:"version"`
+	Algorithm   string  `json:"algorithm"`
+	Wrapped     string  `json:"wrapped"`
+	Status      string  `json:"status"`
+	CreatedAt   string  `json:"createdAt"`
+	RotatedAt   string  `json:"rotatedAt,omitempty"`
+	ArchivedAt  string  `json:"archivedAt,omitempty"`
+	DestroyedAt string  `json:"destroyedAt,omitempty"`
 }
 
 type keyFile struct {
@@ -81,11 +150,15 @@ type keyFile struct {
 }
 
 type sm2Entry struct {
-	Purpose   Purpose `json:"purpose"`
-	Version   int     `json:"version"`
-	Private   string  `json:"privateWrapped"`
-	Public    string  `json:"public"`
-	CreatedAt string  `json:"createdAt"`
+	Purpose     Purpose `json:"purpose"`
+	Version     int     `json:"version"`
+	Private     string  `json:"privateWrapped"`
+	Public      string  `json:"public"`
+	Status      string  `json:"status"`
+	CreatedAt   string  `json:"createdAt"`
+	RotatedAt   string  `json:"rotatedAt,omitempty"`
+	ArchivedAt  string  `json:"archivedAt,omitempty"`
+	DestroyedAt string  `json:"destroyedAt,omitempty"`
 }
 
 type softService struct {
@@ -95,8 +168,15 @@ type softService struct {
 	root       []byte
 	kek        []byte
 	file       keyFile
-	dek        map[Purpose][]byte
-	sm2Keys    map[Purpose]*sm2.PrivateKey
+	deks       map[Purpose]map[int][]byte
+	sm2Keys    map[Purpose]map[int]*sm2.PrivateKey
+	active     map[Purpose]int
+	maxVersion map[Purpose]int
+
+	degraded bool
+	reason   string
+	lastErr  string
+	checked  time.Time
 }
 
 // New creates the configured password service. Production mode refuses the
@@ -110,15 +190,20 @@ func New(cfg config.CryptoConfig, env string) (Service, error) {
 		s := &softService{
 			dir:        cfg.KeyDir,
 			iterations: cfg.PasswordIter,
-			dek:        map[Purpose][]byte{},
-			sm2Keys:    map[Purpose]*sm2.PrivateKey{},
+			deks:       map[Purpose]map[int][]byte{},
+			sm2Keys:    map[Purpose]map[int]*sm2.PrivateKey{},
+			active:     map[Purpose]int{},
+			maxVersion: map[Purpose]int{},
 		}
 		if err := s.loadOrInit(); err != nil {
 			return nil, err
 		}
 		return s, nil
 	case "hsm", "sdf", "pkcs11":
-		return nil, fmt.Errorf("password provider %q is reserved for M2 (HSM integration)", cfg.Provider)
+		if env == "prod" && cfg.Device.Simulator {
+			return nil, fmt.Errorf("生产模式禁止使用模拟密码设备")
+		}
+		return newHardwareService(cfg)
 	default:
 		return nil, fmt.Errorf("unknown password provider %q", cfg.Provider)
 	}
@@ -183,31 +268,104 @@ func (s *softService) loadOrInit() error {
 	if err := json.Unmarshal(raw, &s.file); err != nil {
 		return fmt.Errorf("decode keystore: %w", err)
 	}
-	for _, k := range s.file.Keys {
+	for i := range s.file.Keys {
+		k := &s.file.Keys[i]
+		if k.Version <= 0 {
+			k.Version = 1
+		}
+		if k.Status == "" {
+			k.Status = KeyActive
+		}
+		if k.Status == KeyDestroyed {
+			s.bumpVersionLocked(k.Purpose, k.Version)
+			continue
+		}
 		plain, err := s.unwrap(k.Wrapped)
 		if err != nil {
-			return fmt.Errorf("unwrap key %s: %w", k.Purpose, err)
+			return fmt.Errorf("unwrap key %s v%d: %w", k.Purpose, k.Version, err)
 		}
-		s.dek[k.Purpose] = plain
+		if s.deks[k.Purpose] == nil {
+			s.deks[k.Purpose] = map[int][]byte{}
+		}
+		s.deks[k.Purpose][k.Version] = plain
+		s.bumpVersionLocked(k.Purpose, k.Version)
+		s.pickActiveLocked(k.Purpose, k.Version, k.Status)
 	}
-	for _, k := range s.file.SM2 {
+	for i := range s.file.SM2 {
+		k := &s.file.SM2[i]
+		if k.Version <= 0 {
+			k.Version = 1
+		}
+		if k.Status == "" {
+			k.Status = KeyActive
+		}
+		if k.Status == KeyDestroyed {
+			s.bumpVersionLocked(k.Purpose, k.Version)
+			continue
+		}
 		der, err := s.unwrap(k.Private)
 		if err != nil {
-			return fmt.Errorf("unwrap sm2 key %s: %w", k.Purpose, err)
+			return fmt.Errorf("unwrap sm2 key %s v%d: %w", k.Purpose, k.Version, err)
 		}
 		priv, err := sm2.NewPrivateKey(der)
 		if err != nil {
-			return fmt.Errorf("parse sm2 key %s: %w", k.Purpose, err)
+			return fmt.Errorf("parse sm2 key %s v%d: %w", k.Purpose, k.Version, err)
 		}
-		s.sm2Keys[k.Purpose] = priv
+		if s.sm2Keys[k.Purpose] == nil {
+			s.sm2Keys[k.Purpose] = map[int]*sm2.PrivateKey{}
+		}
+		s.sm2Keys[k.Purpose][k.Version] = priv
+		s.bumpVersionLocked(k.Purpose, k.Version)
+		s.pickActiveLocked(k.Purpose, k.Version, k.Status)
+	}
+	created := false
+	for _, p := range []Purpose{PurposeFieldEncrypt, PurposeConfigSecret, PurposeAuditHMAC, PurposeIndexHMAC} {
+		if s.active[p] == 0 {
+			if err := s.ensurePurposeLocked(p); err != nil {
+				return err
+			}
+			created = true
+		}
+	}
+	for _, p := range []Purpose{PurposeAuditSign, PurposeLoginTransport} {
+		if s.active[p] == 0 {
+			if err := s.ensureSM2Locked(p); err != nil {
+				return err
+			}
+			created = true
+		}
+	}
+	if created {
+		if err := s.persistLocked(); err != nil {
+			return err
+		}
 	}
 	return nil
 }
 
+func (s *softService) bumpVersionLocked(p Purpose, v int) {
+	if v > s.maxVersion[p] {
+		s.maxVersion[p] = v
+	}
+}
+
+func (s *softService) pickActiveLocked(p Purpose, v int, status string) {
+	if status == KeyActive && v > s.active[p] {
+		s.active[p] = v
+	}
+}
+
+func (s *softService) activeVersion(p Purpose) int {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.active[p]
+}
+
 func (s *softService) ensurePurposeLocked(p Purpose) error {
-	if _, ok := s.dek[p]; ok {
+	if s.active[p] > 0 {
 		return nil
 	}
+	v := s.maxVersion[p] + 1
 	key := make([]byte, 16)
 	if _, err := rand.Read(key); err != nil {
 		return err
@@ -216,18 +374,21 @@ func (s *softService) ensurePurposeLocked(p Purpose) error {
 	if err != nil {
 		return err
 	}
-	s.dek[p] = key
+	s.deks[p] = map[int][]byte{v: key}
+	s.active[p] = v
+	s.maxVersion[p] = v
 	s.file.Keys = append(s.file.Keys, keyEntry{
-		Purpose: p, Version: 1, Algorithm: "SM4-GCM", Wrapped: wrapped,
+		Purpose: p, Version: v, Algorithm: "SM4-GCM", Wrapped: wrapped, Status: KeyActive,
 		CreatedAt: time.Now().UTC().Format(time.RFC3339),
 	})
 	return nil
 }
 
 func (s *softService) ensureSM2Locked(p Purpose) error {
-	if _, ok := s.sm2Keys[p]; ok {
+	if s.active[p] > 0 {
 		return nil
 	}
+	v := s.maxVersion[p] + 1
 	priv, err := sm2.GenerateKey(rand.Reader)
 	if err != nil {
 		return err
@@ -238,10 +399,12 @@ func (s *softService) ensureSM2Locked(p Purpose) error {
 		return err
 	}
 	pub := elliptic.Marshal(sm2.P256(), priv.PublicKey.X, priv.PublicKey.Y)
-	s.sm2Keys[p] = priv
+	s.sm2Keys[p] = map[int]*sm2.PrivateKey{v: priv}
+	s.active[p] = v
+	s.maxVersion[p] = v
 	s.file.SM2 = append(s.file.SM2, sm2Entry{
-		Purpose: p, Version: 1, Private: wrapped, Public: base64.StdEncoding.EncodeToString(pub),
-		CreatedAt: time.Now().UTC().Format(time.RFC3339),
+		Purpose: p, Version: v, Private: wrapped, Public: base64.StdEncoding.EncodeToString(pub),
+		Status: KeyActive, CreatedAt: time.Now().UTC().Format(time.RFC3339),
 	})
 	return nil
 }
@@ -306,6 +469,9 @@ func writeFile0600(path string, data []byte) error {
 }
 
 func (s *softService) RandomBytes(n int) ([]byte, error) {
+	if !s.readable() {
+		return nil, errcode.CryptoUnavailable
+	}
 	b := make([]byte, n)
 	if _, err := rand.Read(b); err != nil {
 		return nil, errcode.CryptoUnavailable.Wrap(err)
@@ -318,15 +484,36 @@ func (s *softService) Hash(data []byte) []byte {
 	return sum[:]
 }
 
-func (s *softService) keyFor(p Purpose) ([]byte, error) {
+func (s *softService) readable() bool { return true }
+
+func (s *softService) writable() bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return !s.degraded
+}
+
+func (s *softService) unavailable() error {
+	s.mu.RLock()
+	reason := s.reason
+	s.mu.RUnlock()
+	if reason == "" {
+		return errcode.CryptoUnavailable
+	}
+	return errcode.CryptoUnavailable.WithDetails(map[string]string{"reason": reason})
+}
+
+func (s *softService) keyFor(p Purpose, version int) ([]byte, error) {
 	if !allowedPurposes[p] {
 		return nil, errcode.CryptoPurposeMismatch
 	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	k, ok := s.dek[p]
+	if version == 0 {
+		version = s.active[p]
+	}
+	k, ok := s.deks[p][version]
 	if !ok {
-		return nil, errcode.CryptoUnavailable
+		return nil, errcode.CryptoUnavailable.WithDetails(map[string]string{"reason": "密钥版本不可用或已销毁"})
 	}
 	return k, nil
 }
@@ -335,7 +522,10 @@ func (s *softService) HMAC(p Purpose, data []byte) ([]byte, error) {
 	if p != PurposeAuditHMAC && p != PurposeIndexHMAC {
 		return nil, errcode.CryptoPurposeMismatch
 	}
-	key, err := s.keyFor(p)
+	if !s.writable() {
+		return nil, s.unavailable()
+	}
+	key, err := s.keyFor(p, 0)
 	if err != nil {
 		return nil, err
 	}
@@ -348,7 +538,11 @@ func (s *softService) Encrypt(p Purpose, plaintext []byte) (string, error) {
 	if p != PurposeFieldEncrypt && p != PurposeConfigSecret {
 		return "", errcode.CryptoPurposeMismatch
 	}
-	key, err := s.keyFor(p)
+	if !s.writable() {
+		return "", s.unavailable()
+	}
+	version := s.activeVersion(p)
+	key, err := s.keyFor(p, version)
 	if err != nil {
 		return "", err
 	}
@@ -365,7 +559,7 @@ func (s *softService) Encrypt(p Purpose, plaintext []byte) (string, error) {
 		return "", errcode.CryptoUnavailable.Wrap(err)
 	}
 	ct := gcm.Seal(nil, nonce, plaintext, []byte("gmcms:"+string(p)))
-	return fmt.Sprintf("v1.%s.1.%s", p, base64.StdEncoding.EncodeToString(append(nonce, ct...))), nil
+	return fmt.Sprintf("v1.%s.%d.%s", p, version, base64.StdEncoding.EncodeToString(append(nonce, ct...))), nil
 }
 
 func (s *softService) Decrypt(p Purpose, ciphertext string) ([]byte, error) {
@@ -373,10 +567,14 @@ func (s *softService) Decrypt(p Purpose, ciphertext string) ([]byte, error) {
 	if len(parts) != 4 || parts[0] != "v1" {
 		return nil, errcode.CryptoPurposeMismatch
 	}
-	if Purpose(parts[1]) != p || parts[2] != "1" {
+	if Purpose(parts[1]) != p {
 		return nil, errcode.CryptoPurposeMismatch
 	}
-	key, err := s.keyFor(p)
+	version, err := strconv.Atoi(parts[2])
+	if err != nil || version <= 0 {
+		return nil, errcode.CryptoPurposeMismatch
+	}
+	key, err := s.keyFor(p, version)
 	if err != nil {
 		return nil, err
 	}
@@ -405,6 +603,9 @@ func (s *softService) Decrypt(p Purpose, ciphertext string) ([]byte, error) {
 
 // HashPassword uses PBKDF2-HMAC-SM3. Format: pbkdf2-sm3$iter$salt$hash.
 func (s *softService) HashPassword(plain string) (string, error) {
+	if !s.writable() {
+		return "", s.unavailable()
+	}
 	salt := make([]byte, 16)
 	if _, err := rand.Read(salt); err != nil {
 		return "", errcode.CryptoUnavailable.Wrap(err)
@@ -440,6 +641,9 @@ func (s *softService) VerifyPassword(stored, plain string) bool {
 }
 
 func (s *softService) SM2EncryptTransport(plain []byte) (string, error) {
+	if !s.writable() {
+		return "", s.unavailable()
+	}
 	pub, err := s.SM2PublicKeyObject()
 	if err != nil {
 		return "", err
@@ -452,9 +656,7 @@ func (s *softService) SM2EncryptTransport(plain []byte) (string, error) {
 }
 
 func (s *softService) SM2DecryptTransport(ciphertext []byte) ([]byte, error) {
-	s.mu.RLock()
-	priv := s.sm2Keys[PurposeLoginTransport]
-	s.mu.RUnlock()
+	priv := s.transportKey()
 	if priv == nil {
 		return nil, errcode.CryptoUnavailable
 	}
@@ -463,6 +665,12 @@ func (s *softService) SM2DecryptTransport(ciphertext []byte) ([]byte, error) {
 		return nil, errcode.SM2DecryptFailed.Wrap(err)
 	}
 	return plain, nil
+}
+
+func (s *softService) transportKey() *sm2.PrivateKey {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.sm2Keys[PurposeLoginTransport][s.active[PurposeLoginTransport]]
 }
 
 func (s *softService) SM2PublicKey() ([]byte, error) {
@@ -474,22 +682,30 @@ func (s *softService) SM2PublicKey() ([]byte, error) {
 }
 
 func (s *softService) SM2PublicKeyObject() (*ecdsa.PublicKey, error) {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	priv := s.sm2Keys[PurposeLoginTransport]
+	priv := s.transportKey()
 	if priv == nil {
 		return nil, errcode.CryptoUnavailable
 	}
 	return &priv.PublicKey, nil
 }
 
+func (s *softService) signKey(p Purpose) *sm2.PrivateKey {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if p != PurposeAuditSign {
+		return nil
+	}
+	return s.sm2Keys[p][s.active[p]]
+}
+
 func (s *softService) Sign(p Purpose, message []byte) ([]byte, error) {
 	if p != PurposeAuditSign {
 		return nil, errcode.CryptoPurposeMismatch
 	}
-	s.mu.RLock()
-	priv := s.sm2Keys[p]
-	s.mu.RUnlock()
+	if !s.writable() {
+		return nil, s.unavailable()
+	}
+	priv := s.signKey(p)
 	if priv == nil {
 		return nil, errcode.CryptoUnavailable
 	}
@@ -504,9 +720,7 @@ func (s *softService) Verify(p Purpose, message, signature []byte) bool {
 	if p != PurposeAuditSign {
 		return false
 	}
-	s.mu.RLock()
-	priv := s.sm2Keys[p]
-	s.mu.RUnlock()
+	priv := s.signKey(p)
 	if priv == nil {
 		return false
 	}
@@ -514,16 +728,310 @@ func (s *softService) Verify(p Purpose, message, signature []byte) bool {
 }
 
 func (s *softService) SignPublicKey(p Purpose) ([]byte, error) {
-	if p != PurposeAuditSign {
+	return s.PublicKeyFor(p, 0)
+}
+
+// PublicKeyFor returns the SM2 public key of a specific signing key version so
+// that archived audit anchors remain verifiable.
+func (s *softService) PublicKeyFor(p Purpose, version int) ([]byte, error) {
+	if p != PurposeAuditSign && p != PurposeLoginTransport {
 		return nil, errcode.CryptoPurposeMismatch
 	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	priv := s.sm2Keys[p]
+	if version == 0 {
+		version = s.active[p]
+	}
+	priv := s.sm2Keys[p][version]
 	if priv == nil {
 		return nil, errcode.CryptoUnavailable
 	}
 	return elliptic.Marshal(sm2.P256(), priv.PublicKey.X, priv.PublicKey.Y), nil
+}
+
+// ---- key lifecycle ----
+
+func (s *softService) Keys(ctx context.Context) ([]KeyInfo, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	out := make([]KeyInfo, 0, len(s.file.Keys)+len(s.file.SM2))
+	for _, k := range s.file.Keys {
+		out = append(out, keyInfoFromEntry(k))
+	}
+	for _, k := range s.file.SM2 {
+		out = append(out, keyInfoFromSM2(k))
+	}
+	return out, nil
+}
+
+func keyInfoFromEntry(k keyEntry) KeyInfo {
+	return KeyInfo{
+		Purpose: k.Purpose, Version: k.Version, Algorithm: k.Algorithm, Status: normalizeStatus(k.Status),
+		Provider: "soft", CreatedAt: parseKeyTime(k.CreatedAt), RotatedAt: parseKeyTimePtr(k.RotatedAt),
+		ArchivedAt: parseKeyTimePtr(k.ArchivedAt), DestroyedAt: parseKeyTimePtr(k.DestroyedAt),
+	}
+}
+
+func keyInfoFromSM2(k sm2Entry) KeyInfo {
+	return KeyInfo{
+		Purpose: k.Purpose, Version: k.Version, Algorithm: "SM2", Status: normalizeStatus(k.Status),
+		Provider: "soft", CreatedAt: parseKeyTime(k.CreatedAt), RotatedAt: parseKeyTimePtr(k.RotatedAt),
+		ArchivedAt: parseKeyTimePtr(k.ArchivedAt), DestroyedAt: parseKeyTimePtr(k.DestroyedAt),
+		PublicKey: k.Public,
+	}
+}
+
+func normalizeStatus(status string) string {
+	if status == "" {
+		return KeyActive
+	}
+	return status
+}
+
+func parseKeyTime(raw string) time.Time {
+	t, _ := time.Parse(time.RFC3339, raw)
+	return t
+}
+
+func parseKeyTimePtr(raw string) *time.Time {
+	if raw == "" {
+		return nil
+	}
+	t, err := time.Parse(time.RFC3339, raw)
+	if err != nil {
+		return nil
+	}
+	return &t
+}
+
+func (s *softService) ActiveKey(p Purpose) (KeyInfo, error) {
+	if !allowedPurposes[p] {
+		return KeyInfo{}, errcode.CryptoPurposeMismatch
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	v := s.active[p]
+	for _, k := range s.file.Keys {
+		if k.Purpose == p && k.Version == v {
+			return keyInfoFromEntry(k), nil
+		}
+	}
+	for _, k := range s.file.SM2 {
+		if k.Purpose == p && k.Version == v {
+			return keyInfoFromSM2(k), nil
+		}
+	}
+	return KeyInfo{}, errcode.NotFound
+}
+
+func (s *softService) RotateKey(ctx context.Context, p Purpose, actor string) (KeyInfo, error) {
+	if !allowedPurposes[p] {
+		return KeyInfo{}, errcode.CryptoPurposeMismatch
+	}
+	if !s.writable() {
+		return KeyInfo{}, s.unavailable()
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := time.Now().UTC().Format(time.RFC3339)
+	next := s.maxVersion[p] + 1
+	if p == PurposeAuditSign || p == PurposeLoginTransport {
+		priv, err := sm2.GenerateKey(rand.Reader)
+		if err != nil {
+			return KeyInfo{}, errcode.CryptoUnavailable.Wrap(err)
+		}
+		der := priv.D.FillBytes(make([]byte, 32))
+		wrapped, err := s.wrap(der)
+		if err != nil {
+			return KeyInfo{}, errcode.CryptoUnavailable.Wrap(err)
+		}
+		pub := elliptic.Marshal(sm2.P256(), priv.PublicKey.X, priv.PublicKey.Y)
+		s.sm2Keys[p][next] = priv
+		s.file.SM2 = append(s.file.SM2, sm2Entry{
+			Purpose: p, Version: next, Private: wrapped, Public: base64.StdEncoding.EncodeToString(pub),
+			Status: KeyActive, CreatedAt: now,
+		})
+		for i := range s.file.SM2 {
+			entry := &s.file.SM2[i]
+			if entry.Purpose == p && entry.Version < next && entry.Status == KeyActive {
+				entry.Status = KeyRotated
+				entry.RotatedAt = now
+			}
+		}
+		s.active[p] = next
+		s.maxVersion[p] = next
+		if err := s.persistLocked(); err != nil {
+			return KeyInfo{}, errcode.Internal.Wrap(err)
+		}
+		for _, k := range s.file.SM2 {
+			if k.Purpose == p && k.Version == next {
+				return keyInfoFromSM2(k), nil
+			}
+		}
+		return KeyInfo{}, errcode.Internal
+	}
+	key := make([]byte, 16)
+	if _, err := rand.Read(key); err != nil {
+		return KeyInfo{}, errcode.CryptoUnavailable.Wrap(err)
+	}
+	wrapped, err := s.wrap(key)
+	if err != nil {
+		return KeyInfo{}, errcode.CryptoUnavailable.Wrap(err)
+	}
+	if s.deks[p] == nil {
+		s.deks[p] = map[int][]byte{}
+	}
+	s.deks[p][next] = key
+	for i := range s.file.Keys {
+		entry := &s.file.Keys[i]
+		if entry.Purpose == p && entry.Status == KeyActive {
+			entry.Status = KeyRotated
+			entry.RotatedAt = now
+		}
+	}
+	info := KeyInfo{Purpose: p, Version: next, Algorithm: "SM4-GCM", Status: KeyActive, Provider: "soft",
+		CreatedAt: time.Now().UTC()}
+	s.file.Keys = append(s.file.Keys, keyEntry{
+		Purpose: p, Version: next, Algorithm: "SM4-GCM", Wrapped: wrapped, Status: KeyActive, CreatedAt: now,
+	})
+	s.active[p] = next
+	s.maxVersion[p] = next
+	if err := s.persistLocked(); err != nil {
+		return KeyInfo{}, errcode.Internal.Wrap(err)
+	}
+	return info, nil
+}
+
+func (s *softService) ArchiveKey(ctx context.Context, p Purpose, version int, actor string) (KeyInfo, error) {
+	if !allowedPurposes[p] {
+		return KeyInfo{}, errcode.CryptoPurposeMismatch
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := time.Now().UTC().Format(time.RFC3339)
+	if s.active[p] == version {
+		return KeyInfo{}, errcode.Conflict.WithDetails(map[string]string{"reason": "活动密钥不能归档，请先轮换"})
+	}
+	for i := range s.file.Keys {
+		k := &s.file.Keys[i]
+		if k.Purpose == p && k.Version == version {
+			if k.Status == KeyDestroyed {
+				return KeyInfo{}, errcode.Conflict.WithDetails(map[string]string{"reason": "密钥已销毁"})
+			}
+			k.Status = KeyArchived
+			k.ArchivedAt = now
+			if err := s.persistLocked(); err != nil {
+				return KeyInfo{}, errcode.Internal.Wrap(err)
+			}
+			return keyInfoFromEntry(*k), nil
+		}
+	}
+	for i := range s.file.SM2 {
+		k := &s.file.SM2[i]
+		if k.Purpose == p && k.Version == version {
+			if k.Status == KeyDestroyed {
+				return KeyInfo{}, errcode.Conflict.WithDetails(map[string]string{"reason": "密钥已销毁"})
+			}
+			k.Status = KeyArchived
+			k.ArchivedAt = now
+			if err := s.persistLocked(); err != nil {
+				return KeyInfo{}, errcode.Internal.Wrap(err)
+			}
+			return keyInfoFromSM2(*k), nil
+		}
+	}
+	return KeyInfo{}, errcode.NotFound
+}
+
+func (s *softService) DestroyKey(ctx context.Context, p Purpose, version int, actor string) error {
+	if !allowedPurposes[p] {
+		return errcode.CryptoPurposeMismatch
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.active[p] == version {
+		return errcode.Conflict.WithDetails(map[string]string{"reason": "活动密钥不能销毁，请先轮换"})
+	}
+	now := time.Now().UTC().Format(time.RFC3339)
+	for i := range s.file.Keys {
+		k := &s.file.Keys[i]
+		if k.Purpose == p && k.Version == version {
+			wipe(s.deks[p][version])
+			delete(s.deks[p], version)
+			k.Status = KeyDestroyed
+			k.DestroyedAt = now
+			k.Wrapped = ""
+			if err := s.persistLocked(); err != nil {
+				return errcode.Internal.Wrap(err)
+			}
+			return nil
+		}
+	}
+	for i := range s.file.SM2 {
+		k := &s.file.SM2[i]
+		if k.Purpose == p && k.Version == version {
+			if priv := s.sm2Keys[p][version]; priv != nil {
+				priv.D.SetInt64(0)
+			}
+			delete(s.sm2Keys[p], version)
+			k.Status = KeyDestroyed
+			k.DestroyedAt = now
+			k.Private = ""
+			if err := s.persistLocked(); err != nil {
+				return errcode.Internal.Wrap(err)
+			}
+			return nil
+		}
+	}
+	return errcode.NotFound
+}
+
+func wipe(b []byte) {
+	for i := range b {
+		b[i] = 0
+	}
+}
+
+// ---- health ----
+
+func (s *softService) Health() Health {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return Health{
+		Provider: "soft", Healthy: !s.degraded, Writable: !s.degraded, Degraded: s.degraded,
+		Reason: s.reason, CheckedAt: s.checked, KeyBackend: "keystore.json (SM4-GCM wrapped)",
+		Details: map[string]string{"lastError": s.lastErr},
+	}
+}
+
+func (s *softService) CheckHealth(ctx context.Context) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.checked = time.Now().UTC()
+	if s.degraded {
+		return errcode.CryptoUnavailable.WithDetails(map[string]string{"reason": s.reason})
+	}
+	return nil
+}
+
+// SimulateFailure puts the software provider into degraded mode. It exists so
+// that CRYPTO-08 fault injection can be tested without hardware.
+func (s *softService) SimulateFailure(reason string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.degraded = true
+	s.reason = reason
+	s.lastErr = reason
+	s.checked = time.Now().UTC()
+}
+
+// Recover leaves degraded mode.
+func (s *softService) Recover() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.degraded = false
+	s.reason = ""
+	s.checked = time.Now().UTC()
 }
 
 // ParsePublicKey parses an uncompressed SM2 public key.

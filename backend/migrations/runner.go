@@ -1,4 +1,4 @@
-// Package migrations embeds and applies versioned SQL migrations.
+// Package migrations embeds and applies versioned SQL migrations per dialect.
 package migrations
 
 import (
@@ -18,9 +18,10 @@ import (
 )
 
 //go:embed mysql/*.sql
+//go:embed sqlite/*.sql
 var files embed.FS
 
-const currentVersion = "0003"
+const currentVersion = "0004"
 
 // CurrentVersion is the schema version this binary expects.
 func CurrentVersion() string { return currentVersion }
@@ -43,9 +44,25 @@ func New(db gdb.DB, dsn string, d dialect.Dialect) *Runner {
 	return &Runner{db: db, dsn: dsn, dialect: d}
 }
 
-// Load reads embedded migration files in version order.
-func Load() ([]File, error) {
-	entries, err := files.ReadDir("mysql")
+func dirFor(dialectName string) (string, error) {
+	switch strings.ToLower(dialectName) {
+	case "sqlite", "sqlite3":
+		return "sqlite", nil
+	default:
+		return "mysql", nil
+	}
+}
+
+// Load reads embedded migration files in version order for MariaDB.
+func Load() ([]File, error) { return LoadFor("mariadb") }
+
+// LoadFor reads embedded migration files for a dialect.
+func LoadFor(dialectName string) ([]File, error) {
+	dir, err := dirFor(dialectName)
+	if err != nil {
+		return nil, err
+	}
+	entries, err := files.ReadDir(dir)
 	if err != nil {
 		return nil, err
 	}
@@ -61,7 +78,7 @@ func Load() ([]File, error) {
 			return nil, fmt.Errorf("invalid migration filename %q", name)
 		}
 		version, title := parts[0], parts[1]
-		raw, err := files.ReadFile("mysql/" + name)
+		raw, err := files.ReadFile(dir + "/" + name)
 		if err != nil {
 			return nil, err
 		}
@@ -90,6 +107,15 @@ func Load() ([]File, error) {
 }
 
 func (r *Runner) ensureTable(ctx context.Context) error {
+	if r.dialect.Name() == "sqlite" {
+		_, err := r.db.Exec(ctx, `CREATE TABLE IF NOT EXISTS schema_migration (
+			version TEXT NOT NULL PRIMARY KEY,
+			name TEXT NOT NULL,
+			checksum TEXT NOT NULL,
+			applied_at DATETIME NOT NULL
+		)`)
+		return err
+	}
 	_, err := r.db.Exec(ctx, `CREATE TABLE IF NOT EXISTS schema_migration (
 		version VARCHAR(32) NOT NULL,
 		name VARCHAR(128) NOT NULL,
@@ -117,6 +143,9 @@ type lockConn struct {
 }
 
 func (r *Runner) acquireLock(ctx context.Context) (*lockConn, error) {
+	if !r.dialect.SupportsAdvisoryLock() {
+		return &lockConn{}, nil
+	}
 	sqlDB, err := r.db.Master()
 	if err != nil {
 		return nil, err
@@ -156,7 +185,7 @@ func (r *Runner) Up(ctx context.Context, only map[string]bool) error {
 	}
 	defer lock.release()
 
-	all, err := Load()
+	all, err := LoadFor(r.dialect.Name())
 	if err != nil {
 		return err
 	}
@@ -196,7 +225,7 @@ func (r *Runner) Down(ctx context.Context) error {
 	}
 	defer lock.release()
 
-	all, err := Load()
+	all, err := LoadFor(r.dialect.Name())
 	if err != nil {
 		return err
 	}
@@ -227,7 +256,7 @@ func (r *Runner) Check(ctx context.Context, expected string) error {
 	if err != nil {
 		return err
 	}
-	all, err := Load()
+	all, err := LoadFor(r.dialect.Name())
 	if err != nil {
 		return err
 	}

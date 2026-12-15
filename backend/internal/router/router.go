@@ -133,6 +133,18 @@ func (rt *Router) register() {
 	rt.secured("POST", "/api/v1/audit/verify", consts.PermAuditVerify, h.VerifyAudit)
 	rt.secured("GET", "/api/v1/audit/anchors", consts.PermAuditAnchor, h.AuditAnchors)
 	rt.secured("GET", "/api/v1/audit/summary", consts.PermAuditAnchor, h.AuditSummary)
+	rt.secured("GET", "/api/v1/audit/archives", consts.PermAuditArchive, h.ListAuditArchives)
+	rt.secured("GET", "/api/v1/audit/archives/{id}/events", consts.PermAuditArchiveRead, h.QueryAuditArchive)
+
+	rt.secured("GET", "/api/v1/crypto/status", consts.PermCryptoStatus, h.CryptoStatus)
+	rt.secured("GET", "/api/v1/crypto/keys", consts.PermCryptoKeyList, h.ListCryptoKeys)
+	rt.secured("POST", "/api/v1/crypto/keys/{purpose}/rotate", consts.PermCryptoKeyRotate, h.RotateCryptoKey)
+	rt.secured("POST", "/api/v1/crypto/keys/{purpose}/{version}/archive", consts.PermCryptoKeyArch, h.ArchiveCryptoKey)
+	rt.secured("POST", "/api/v1/crypto/keys/{purpose}/{version}/destroy", consts.PermCryptoKeyDestroy, h.DestroyCryptoKey)
+	rt.secured("GET", "/api/v1/crypto/certificates", consts.PermCertList, h.ListCertificates)
+	rt.secured("GET", "/api/v1/crypto/certificates/expiring", consts.PermCertList, h.ListExpiringCertificates)
+	rt.secured("POST", "/api/v1/crypto/certificates", consts.PermCertCreate, h.ImportCertificate)
+	rt.secured("POST", "/api/v1/crypto/certificates/{id}/revoke", consts.PermCertRevoke, h.RevokeCertificate)
 }
 
 // authenticated enforces installation, session validity, password-change
