@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>国密合规后台管理系统模板 · 产品需求文档 V4.4</title>
+<title>国密合规后台管理系统模板 · 产品需求文档 V4.5</title>
 <style>
   :root{
     --navy:#0e2c47;
@@ -229,7 +229,7 @@
   </div>
 
   <h1><span>国密合规后台管理系统模板</span></h1>
-  <div class="sub">产品需求文档（PRD）V4.4 · 管理基座 · 商用密码 · 身份安全</div>
+  <div class="sub">产品需求文档（PRD）V4.5 · 管理基座 · 商用密码 · 身份安全</div>
   <div class="subline"></div>
   <div class="abstract">
     面向政务、国企、金融、能源等行业交付场景，提供前后端一体的管理系统基座与双产品线底座：商用密码产品覆盖密钥、证书与密码服务；身份安全产品覆盖账号、认证、MFA、SSO、权限与审计。内置国密算法应用、密码服务抽象、密钥全生命周期、三员分立与防篡改审计，并将等保三级（应用侧）与密评三级要求映射为可配置、可自检、可出证的产品能力。前端采用 shadcn/ui 设计体系与可配置布局，后端采用 GoFrame v2 单栈，数据库以 MariaDB 11.4 为默认并兼容 SQLite 与国产库，服务器以麒麟为主。
@@ -247,7 +247,7 @@
   </div>
 
   <div class="cover-meta">
-    <div>文档版本<strong>V4.4</strong></div>
+    <div>文档版本<strong>V4.5</strong></div>
     <div>文档状态<strong>开发冻结稿</strong></div>
     <div>编制<strong>产品经理</strong></div>
     <div>更新日期<strong>2026-12-15</strong></div>
@@ -270,6 +270,7 @@
       <colgroup><col style="width:12%"><col style="width:15%"><col style="width:16%"><col style="width:57%"></colgroup>
       <thead><tr><th>版本</th><th>日期</th><th>编制 / 修改</th><th>主要变更</th></tr></thead>
       <tbody>
+        <tr><td><strong>V4.5</strong></td><td>2026-12-15</td><td>产品经理</td><td>收敛 P-01~P-09 与安装向导步数：水印锁定范围、权限码格式、TOTP/短信、UKey 默认策略、许可枚举与计量、初始超管降权、64 项合规基线、品牌占位、角色默认布局；安装向导定为 PRD 六步 / 前端五步</td></tr>
         <tr><td><strong>V4.4</strong></td><td>2026-12-15</td><td>产品经理</td><td>UKey 口径定稿：V1.0 不强制 UKey，AUTH-03 改为“口令 + 可选证书/UKey，至少一种密码技术可配置”，仅预留策略与接口；AUTH-05 实机登录留 V1.1；同步版本说明与原型依赖口径</td></tr>
         <tr><td>V0.1</td><td>2026-12-08</td><td>产品经理</td><td>完成政策与标准梳理、竞品初筛</td></tr>
         <tr><td>V0.9</td><td>2026-12-12</td><td>产品经理</td><td>补充用户场景、需求清单与合规映射</td></tr>
@@ -314,7 +315,7 @@
     <a href="#s9"><i>09</i><span>评审决策结论</span><em>8 项已决</em></a>
     <a href="#sa"><i>A</i><span>附录 A 术语表</span><em>39 个词条</em></a>
     <a href="#sb"><i>B</i><span>附录 B 法规与标准清单</span><em>现行有效</em></a>
-    <a href="#sc"><i>C</i><span>附录 C 等保三级应用侧自检清单</span><em>可直接交付</em></a>
+    <a href="#sc"><i>C</i><span>附录 C 合规基线自检清单</span><em>64 项 · 可直接交付</em></a>
     <a href="#sd"><i>D</i><span>附录 D 信息来源与说明</span><em>公开资料</em></a>
   </div>
 </section>
@@ -519,7 +520,7 @@
       <thead><tr><th>ID</th><th>场景</th><th>主要角色</th><th>触发条件</th><th>成功标准</th><th class="c">优先级</th><th class="c">版本</th></tr></thead>
       <tbody>
         <tr><td class="mono">S01</td><td>模板初始化与基线自检</td><td>交付/开发</td><td>新项目部署完成</td><td>10 分钟内完成初始化，自检报告无高危项</td><td class="c"><span class="p0">P0</span></td><td class="c">V1.0</td></tr>
-        <tr><td class="mono">S02</td><td>国密双因子登录（可选 UKey）</td><td>业务用户</td><td>访问系统首页</td><td>口令 + 可选证书/UKey 完成认证，至少一种密码技术；V1.0 预留 UKey 策略与接口，不强制实机 UKey，全过程可审计</td><td class="c"><span class="p0">P0</span></td><td class="c">V1.0</td></tr>
+        <tr><td class="mono">S02</td><td>国密双因子登录（可选 TOTP/UKey）</td><td>业务用户</td><td>访问系统首页</td><td>口令 + 可选 TOTP/证书/UKey 完成认证，至少一种密码技术；V1.0 支持 TOTP、预留 UKey 策略与接口，短信不在 V1.0，全过程可审计</td><td class="c"><span class="p0">P0</span></td><td class="c">V1.0</td></tr>
         <tr><td class="mono">S03</td><td>HTTPS 安全接入</td><td>运维</td><td>系统对外发布</td><td>Chrome 通过标准 HTTPS 访问；登录口令与敏感字段在应用层用国密保护；客户有国密网关时可对接 TLCP</td><td class="c"><span class="p0">P0</span></td><td class="c">V1.0</td></tr>
         <tr><td class="mono">S04</td><td>敏感字段加密存储</td><td>开发</td><td>新增含身份证号的业务表</td><td>声明即加密入库，明文字段不可见</td><td class="c"><span class="p0">P0</span></td><td class="c">V1.0</td></tr>
         <tr><td class="mono">S05</td><td>加密数据等值查询</td><td>开发/业务用户</td><td>按手机号检索用户</td><td>盲索引命中，查询性能损耗可控</td><td class="c"><span class="p0">P0</span></td><td class="c">V1.0</td></tr>
@@ -801,9 +802,9 @@
       <tbody>
         <tr><td class="mono">AUTH-01</td><td>统一账号与唯一标识</td><td>账号全局唯一；支持组织机构、岗位、兼职；账号状态机（正常/锁定/停用/待激活）</td><td class="c"><span class="p0">P0</span></td><td>重复账号无法创建；停用后立即失效</td></tr>
         <tr><td class="mono">AUTH-02</td><td>口令策略</td><td>长度 ≥ 8、≥ 3 类字符、90 天强制更换、不得重复最近 5 次、弱口令库校验；策略可按组织/角色配置</td><td class="c"><span class="p0">P0</span></td><td>弱口令被拒绝；到期强制跳转改密页</td></tr>
-        <tr><td class="mono">AUTH-03</td><td>双因子认证</td><td>口令 + 可选证书/UKey，至少一种为密码技术；支持按角色/登录场景（内网/外网）配置策略；V1.0 只预留 UKey 策略与接口，不强制实机 UKey</td><td class="c"><span class="p0">P0</span></td><td>口令 + 可选证书/UKey，至少一种密码技术可配置；V1.0 只预留 UKey 策略与接口，不强制实机 UKey；实机登录由 AUTH-05 在 V1.1 交付</td></tr>
+        <tr><td class="mono">AUTH-03</td><td>双因子认证</td><td>口令 + 可选 TOTP + 可选证书/UKey，至少一种为密码技术；支持按角色/登录场景（内网/外网）配置策略；V1.0 支持 TOTP，不包含短信；V1.0 只预留 UKey 策略与接口，不强制实机 UKey</td><td class="c"><span class="p0">P0</span></td><td>口令 + 可选 TOTP/证书/UKey，至少一种密码技术可配置；V1.0 TOTP 可用、短信不在范围；UKey 只预留策略与接口，不强制实机；实机登录由 AUTH-05 在 V1.1 交付</td></tr>
         <tr><td class="mono">AUTH-04</td><td>登录失败处理与会话控制</td><td>连续 5 次失败锁定 30 分钟（可配）；空闲 30 分钟超时；单账号并发会话数限制；支持管理员强制下线</td><td class="c"><span class="p0">P0</span></td><td>锁定与超时均产生审计；强制下线立即生效</td></tr>
-        <tr><td class="mono">AUTH-05</td><td>国密 UKey / 证书登录</td><td>支持 GM/T 0016 智能密码钥匙；挑战—签名方式，不传输私钥；校验证书链、有效期与 OCSP/CRL 状态</td><td class="c"><span class="p1">P1</span></td><td>吊销证书无法登录；拔卡后会话按策略终止</td></tr>
+        <tr><td class="mono">AUTH-05</td><td>国密 UKey / 证书登录</td><td>V1.1 支持 GM/T 0016 智能密码钥匙；挑战—签名方式，不传输私钥；校验证书链、有效期与 OCSP/CRL 状态；UKey 策略默认 optional，高权限角色默认 required，仅安全管理员可配</td><td class="c"><span class="p1">P1</span></td><td>吊销证书无法登录；拔卡后会话按策略终止；策略变更审计</td></tr>
         <tr><td class="mono">AUTH-06</td><td>首次登录与重置</td><td>首次登录、管理员重置、口令过期后强制改密；改密需校验历史口令</td><td class="c"><span class="p0">P0</span></td><td>未改密前除改密接口外全部拒绝</td></tr>
         <tr><td class="mono">AUTH-07</td><td>单点登录</td><td>支持 OIDC / CAS 协议对接甲方统一身份；断言使用 SM2 签名，校验时间戳与随机数防重放</td><td class="c"><span class="p1">P1</span></td><td>与至少 1 个主流 IdP 完成联调</td></tr>
         <tr><td class="mono">AUTH-08</td><td>认证审计</td><td>记录登录成功/失败、锁定、解锁、登出、认证方式、IP、UA、时间</td><td class="c"><span class="p0">P0</span></td><td>每条认证事件可在审计中心检索到</td></tr>
@@ -817,10 +818,10 @@
       <colgroup><col style="width:11%"><col style="width:18%"><col style="width:35%"><col style="width:8%"><col style="width:28%"></colgroup>
       <thead><tr><th>编号</th><th>需求</th><th>关键规则 / 说明</th><th class="c">优先级</th><th>验收要点</th></tr></thead>
       <tbody>
-        <tr><td class="mono">AUTHZ-01</td><td>三级 RBAC</td><td>菜单、按钮、接口三级授权；角色可继承；接口鉴权在服务端强制校验，不依赖前端隐藏</td><td class="c"><span class="p0">P0</span></td><td>绕过前端直接调接口返回 403</td></tr>
+        <tr><td class="mono">AUTHZ-01</td><td>三级 RBAC</td><td>菜单、按钮、接口三级授权；权限码统一为 <code>domain:resource:action</code> 三段小写，页面/按钮/API 共用；角色可继承；接口鉴权在服务端强制校验，不依赖前端隐藏</td><td class="c"><span class="p0">P0</span></td><td>绕过前端直接调接口返回 403；权限码全局唯一且构建期校验</td></tr>
         <tr><td class="mono">AUTHZ-02</td><td>数据权限</td><td>全部 / 本部门 / 本部门及下级 / 本人 / 自定义范围；与业务查询自动拼接，避免漏配</td><td class="c"><span class="p0">P0</span></td><td>越权查询返回空集；分页总数同步过滤</td></tr>
         <tr><td class="mono">AUTHZ-03</td><td>字段级权限</td><td>按角色控制字段可见、可编辑、脱敏展示；与 DATA-04 联动</td><td class="c"><span class="p1">P1</span></td><td>无权限字段不出现在响应体中</td></tr>
-        <tr><td class="mono">AUTHZ-04</td><td>三员分立</td><td>系统管理员、安全管理员、审计员职责互斥；关键操作双人复核；初始超级管理员仅用于初始化并强制降权</td><td class="c"><span class="p0">P0</span></td><td>任一角色无法单独完成“授权 + 审计删除”</td></tr>
+        <tr><td class="mono">AUTHZ-04</td><td>三员分立</td><td>系统管理员、安全管理员、审计员职责互斥；关键操作双人复核；三员启用并成功登录后，初始超管首次登录强制降权为系统管理员，安全管理员复核，最长 24 小时</td><td class="c"><span class="p0">P0</span></td><td>任一角色无法单独完成“授权 + 审计删除”；降权后无 super_admin 绑定</td></tr>
         <tr><td class="mono">AUTHZ-05</td><td>临时授权与审批</td><td>高危权限需申请—审批—授权—到期自动回收；授权凭证含审批人与有效期</td><td class="c"><span class="p1">P1</span></td><td>到期后权限自动失效并留痕</td></tr>
         <tr><td class="mono">AUTHZ-06</td><td>默认与共享账户治理</td><td>首次启动强制修改默认口令；演示账号默认禁用；检测长期未登录、共享账号并提示处置</td><td class="c"><span class="p0">P0</span></td><td>默认口令未改则无法进入系统</td></tr>
       </tbody>
@@ -904,7 +905,7 @@
       <colgroup><col style="width:11%"><col style="width:18%"><col style="width:35%"><col style="width:8%"><col style="width:28%"></colgroup>
       <thead><tr><th>编号</th><th>需求</th><th>关键规则 / 说明</th><th class="c">优先级</th><th>验收要点</th></tr></thead>
       <tbody>
-        <tr><td class="mono">COMP-01</td><td>合规基线自检</td><td>内置 60+ 应用侧检查项，覆盖认证、权限、审计、加密、会话、配置；输出高/中/低风险与修复建议</td><td class="c"><span class="p0">P0</span></td><td>检查项可逐条查看依据条款</td></tr>
+        <tr><td class="mono">COMP-01</td><td>合规基线自检</td><td>内置 64 项 V1.0 应用侧基线（附录 C），覆盖认证、权限、审计、密码、数据、运维、管理；M 项全符合 + 加权得分 ≥ 90% 为通过；输出风险与修复建议</td><td class="c"><span class="p0">P0</span></td><td>检查项可逐条查看依据条款；M 项不符合直接失败；自检结果不等同测评通过</td></tr>
         <tr><td class="mono">COMP-02</td><td>指标映射视图</td><td>等保三级与密评三级指标 ↔ 产品功能 ↔ 配置项 ↔ 证据，四方关联可跳转</td><td class="c"><span class="p0">P0</span></td><td>任取一条控制项可看到实现位置与证据</td></tr>
         <tr><td class="mono">COMP-03</td><td>证据自动采集</td><td>配置快照、证书链、密钥清单（脱敏）、算法调用统计、审计样本、加密字段清单</td><td class="c"><span class="p0">P0</span></td><td>采集过程本身被审计</td></tr>
         <tr><td class="mono">COMP-04</td><td>证据包导出</td><td>一键导出 PDF/Excel/JSON，含采集时间、采集人、范围、SM3 校验值与 SM2 签名，可离线验真</td><td class="c"><span class="p0">P0</span></td><td>离线工具可验证签名与完整性</td></tr>
@@ -945,12 +946,12 @@
       <thead><tr><th>编号</th><th>需求</th><th>关键规则 / 说明</th><th class="c">优先级</th><th>验收要点</th></tr></thead>
       <tbody>
         <tr><td class="mono">UI-01</td><td>shadcn 设计体系与令牌</td><td>基于 shadcn/ui、Radix 与 Tailwind；颜色、圆角、间距、阴影、字号全部令牌化；支持暗色与品牌换肤；禁止业务硬编码样式</td><td class="c"><span class="p0">P0</span></td><td>换品牌只改令牌，不改业务代码</td></tr>
-        <tr><td class="mono">UI-02</td><td>布局引擎</td><td>侧边、顶部、双栏、混合四种布局；菜单宽度、页签、面包屑、页脚、内容密度可配；配置存服务端用户级，本地仅缓存；支持按角色下发默认布局</td><td class="c"><span class="p0">P0</span></td><td>切换布局不丢失页签与表单状态</td></tr>
+        <tr><td class="mono">UI-02</td><td>布局引擎</td><td>侧边、顶部、双栏、混合四种布局；菜单宽度、页签、面包屑、页脚、内容密度可配；配置存服务端用户级，本地仅缓存；按“用户偏好 &gt; 角色默认 &gt; 系统默认”合并，角色默认由服务端下发</td><td class="c"><span class="p0">P0</span></td><td>切换布局不丢失页签与表单状态；角色默认变更下一次登录生效</td></tr>
         <tr><td class="mono">UI-03</td><td>微交互与动效</td><td>统一采用 Motion + CSS 混合：复杂编排用 Motion，简单状态用 CSS；覆盖页面过渡、弹层、反馈、骨架屏；尊重 prefers-reduced-motion；设性能预算</td><td class="c"><span class="p0">P0</span></td><td>动画稳定 60fps，可一键关闭，低端机不劣化</td></tr>
         <tr><td class="mono">UI-04</td><td>页面模板</td><td>列表、表单、详情、仪表盘、结果页、异常页；自动接入权限、脱敏、审计与水印</td><td class="c"><span class="p0">P0</span></td><td>复制模板即可新增页面</td></tr>
         <tr><td class="mono">UI-05</td><td>路由与菜单配置化</td><td>路由与菜单由模块注册生成，支持外链、内嵌页、动态参数与权限码</td><td class="c"><span class="p1">P1</span></td><td>新增模块无需手改路由表</td></tr>
         <tr><td class="mono">UI-06</td><td>命令面板与快捷键</td><td>全局搜索、快捷导航、快捷键提示；可关闭</td><td class="c"><span class="p2">P2</span></td><td>键盘可完成主要导航</td></tr>
-        <tr><td class="mono">UI-07</td><td>水印、锁屏与超时</td><td>敏感页面明水印；空闲锁屏；超时倒计时提示</td><td class="c"><span class="p0">P0</span></td><td>锁屏后需重新认证</td></tr>
+        <tr><td class="mono">UI-07</td><td>水印、锁屏与超时</td><td>敏感页面强制明水印且用户不可关闭；范围按权限码配置，默认覆盖用户/组织、角色权限、审计、密钥证书、导出预览、合规证据；导出水印强制；空闲锁屏；超时倒计时提示</td><td class="c"><span class="p0">P0</span></td><td>用户设置无法关闭水印；删除水印 DOM 后 1 秒内恢复；范围变更审计；锁屏后需重新认证</td></tr>
         <tr><td class="mono">UI-08</td><td>浏览器兼容基线</td><td>以 Chrome 最近三个稳定版本为主线，同内核 Edge 同步；不设国密浏览器要求与最低内核；标准 HTTPS，国密在应用层实现；构建目标与样式降级策略明确</td><td class="c"><span class="p0">P0</span></td><td>Chrome 全功能通过；应用层国密可验证</td></tr>
         <tr><td class="mono">UI-09</td><td>错误提示与可访问性</td><td>错误提示不泄露敏感信息；键盘可达；对比度符合可读性要求</td><td class="c"><span class="p0">P0</span></td><td>账号枚举无法通过提示判断</td></tr>
         <tr><td class="mono">UI-10</td><td>高级动效组件资产</td><td>评估并引入 21st.dev、React Bits、Uiverse、EasyUI、Inspira UI 等动效组件；统一改造并纳入 packages/ui；逐个审查许可、性能与可维护性；禁止页面直接引用外部 CDN</td><td class="c"><span class="p1">P1</span></td><td>组件可离线使用，通过视觉、性能与许可审查</td></tr>
@@ -1004,7 +1005,7 @@
         <tr><td class="mono">OPS-05</td><td>可观测与告警</td><td>指标、日志、链路；审计日志可外送 SIEM；健康检查与就绪探针</td><td class="c"><span class="p1">P1</span></td><td>故障 5 分钟内定位到模块</td></tr>
         <tr><td class="mono">OPS-06</td><td>升级与回滚</td><td>版本升级、数据库变更、回滚方案；升级前自动备份与兼容性检查</td><td class="c"><span class="p1">P1</span></td><td>跨小版本升级可回滚</td></tr>
         <tr><td class="mono">OPS-07</td><td>中间件依赖与降级</td><td>Redis、MQ、对象存储定义为可选依赖；单机模式无 Redis 可运行，集群必须启用；提供降级与故障处置说明</td><td class="c"><span class="p1">P1</span></td><td>单机断开 Redis 核心功能可用；集群降级有明确告警</td></tr>
-        <tr><td class="mono">OPS-08</td><td>Web 安装初始化向导</td><td>首次启动检测未初始化则强制进入 /install；数据库配置与连接测试；版本化迁移与最小种子数据；初始管理员创建；安全基线（口令、会话、锁定、审计留存、密码服务模式）；许可信息展示与导入；完成后写 install.lock 与数据库标记并关闭安装路由。安全：一次性安装令牌（默认 30 分钟、使用即失效、仅本地文件/控制台输出，令牌文件不可通过 HTTP 读取）、默认仅回环/私网访问、安装接口限流、并发锁与防重复安装。</td><td class="c"><span class="p0">P0</span></td><td>全新环境一次完成；错误令牌、越权访问与重复安装被拒；迁移失败可回滚；重启后仍锁定；全过程审计</td></tr>
+        <tr><td class="mono">OPS-08</td><td>Web 安装初始化向导</td><td>首次启动检测未初始化则强制进入 /install 六步向导；数据库配置与连接测试；版本化迁移与最小种子数据；初始管理员创建；安全基线（口令、会话、锁定、审计留存、密码服务模式）；许可信息（OPEN_SOURCE/TRIAL/STANDARD/ENTERPRISE/OEM；按实名启用账号计量）展示与导入；完成后写 install.lock 与数据库标记并关闭安装路由。安全：一次性安装令牌（默认 30 分钟、使用即失效、仅本地文件/控制台输出，令牌文件不可通过 HTTP 读取）、默认仅回环/私网访问、安装接口限流、并发锁与防重复安装。</td><td class="c"><span class="p0">P0</span></td><td>全新环境一次完成；错误令牌、越权访问与重复安装被拒；迁移失败可回滚；重启后仍锁定；全过程审计</td></tr>
       </tbody>
     </table>
   </div>
@@ -1195,6 +1196,38 @@
         <tr><td>合规性</td><td>密码算法与产品使用符合国家规定；不引入未经认证的密码模块用于生产</td><td>密码产品清单与认证证书核验</td></tr>
       </tbody>
     </table>
+  </div>
+
+  <h3>3.7 遗留口径收敛（V4.5）</h3>
+  <p class="lead">本节把 P-01~P-09 与安装向导步数收敛为可直接开发、可直接做原型的口径。与 §3.2 冲突时，以本节为准；必须业务拍板的事项集中在 §3.7.1，并给出建议默认值。</p>
+
+  <div class="tw">
+    <table>
+      <colgroup><col style="width:8%"><col style="width:14%"><col style="width:50%"><col style="width:28%"></colgroup>
+      <thead><tr><th>编号</th><th>议题</th><th>结论（直接执行）</th><th>影响需求 / 说明</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">P-01</td><td>水印强制与范围</td><td>敏感页面明水印<strong>强制且用户不可关闭</strong>；范围按权限码配置，默认覆盖用户/组织、角色权限、审计、密钥证书、导出预览、合规证据；导出水印强制。锁屏仍按 AUTH-04 空闲 30 分钟，不另设第二套锁屏。</td><td>UI-07、DATA-05；水印字段为姓名 + 账号 + 时间，导出增加 IP + TraceId</td></tr>
+        <tr><td class="mono">P-02</td><td>权限码格式</td><td>统一 <code>domain:resource:action</code> 三段小写；action 枚举 view/create/update/delete/export/import/approve/assign/execute/manage；页面/按钮/API 共用；全局唯一、≤64 字符；禁止通配符；超管用角色标记绕过并审计。</td><td>AUTHZ-01、PLUG-01、UI-05；示例 <code>sys:user:view</code>、<code>audit:log:export</code></td></tr>
+        <tr><td class="mono">P-03</td><td>V1.0 认证因子</td><td>V1.0 支持<strong>口令 + 可选 TOTP</strong>；短信不在 V1.0；证书/UKey 策略预留，实机 V1.1。TOTP 默认关闭，可按角色要求；TOTP 不作为国密算法因子，高权限的密码技术因子仍由证书/UKey 承担。</td><td>AUTH-03、S02、5.10；短信在 V1.1 评估网关与合规后接入</td></tr>
+        <tr><td class="mono">P-04</td><td>UKey 默认策略</td><td>策略值 off/optional/required。V1.0 默认 <strong>off</strong>，仅安全管理员可见可改，系统管理员只读，普通用户不可见；V1.1 默认 optional，高权限角色默认 required；登录页入口随策略显示。</td><td>AUTH-03、AUTH-05；策略开关不等于登录入口</td></tr>
+        <tr><td class="mono">P-05</td><td>许可枚举与计量</td><td>类型 <strong>OPEN_SOURCE / TRIAL / STANDARD / ENTERPRISE / OEM</strong>；授权数按 <strong>named_user</strong> 计量：启用状态的自然人账号，服务账号、内置系统账号不计；并发数只作性能指标，不作许可计量。V1.0 在 90%/100% 软提示，不硬锁。</td><td>OPS-08；许可文件为 JSON + SM2 签名，离线导入</td></tr>
+        <tr><td class="mono">P-06</td><td>初始超管降权</td><td>三员账号全部启用并成功登录后，初始超管首次登录强制进入降权；执行人为初始超管，安全管理员复核；目标角色为<strong>系统管理员</strong>，移除 super_admin 绑定并保留账号；最长 24 小时，生产割接前必须完成。</td><td>AUTHZ-04；紧急权限使用独立 break-glass 账号，审批后启用</td></tr>
+        <tr><td class="mono">P-07</td><td>合规清单与阈值</td><td>V1.0 正式基线锁定 <strong>64 项</strong>（附录 C）；M 项必须全部符合，加权得分 ≥90% 为通过；任一 M 项不符合直接失败；N/A 需安全管理员书面审批；测评条款以测评机构确认版为准。</td><td>COMP-01~04、附录 C；自检结论是“合规就绪”，不等同测评通过</td></tr>
+        <tr><td class="mono">P-08</td><td>品牌信息</td><td>暂定产品名 <strong>国密合规管理平台</strong>，英文 <strong>Guomi Compliance Admin</strong>，简称 GuomiAdmin；Logo、ICP 备案号、版权主体先用占位，生产环境必须替换；品牌由 brand.json + UI 令牌注入，禁止硬编码。</td><td>UI-01、V1.1 品牌化；法律主体、Logo、备案号需用户提供</td></tr>
+        <tr><td class="mono">P-09</td><td>角色默认布局下发</td><td>角色默认布局存服务端 <code>sys_role_layout</code>；合并优先级 <strong>用户偏好 &gt; 角色默认 &gt; 系统默认</strong>；登录 bootstrap 接口带版本/ETag 下发；管理员可强制重置用户覆盖；变更审计。</td><td>UI-02、5.6.1；用户“恢复默认”回到角色默认，不回到系统默认</td></tr>
+        <tr><td class="mono">IW</td><td>安装向导步数</td><td>PRD 六步：<strong>许可 → 环境检测 → 数据库 → 管理员与基线 → 执行初始化 → 完成锁定</strong>；前端五步：许可与环境检测合并为第 1 步，其余四步一致；后端状态机保留六状态。OPS-03 业务初始化五步是登录后独立向导，不混用。</td><td>OPS-08、5.4.4；六步是逻辑阶段，五步是步骤条展示</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h4>3.7.1 必须用户拍板的事项（含建议默认值）</h4>
+  <div class="callout warn">
+    <div class="t">以下 5 项涉及商业/法律/测评口径，开发与原型先按建议默认值执行，拍板后只改变配置或文案，不改变架构</div>
+    <p>① <strong>品牌信息（P-08）</strong>：产品正式名称、Logo 源文件、ICP 备案号、版权主体、公网安备号。建议先用“国密合规管理平台”和占位资源，对外演示前必须替换。</p>
+    <p>② <strong>许可商业命名（P-05）</strong>：OPEN_SOURCE/TRIAL/STANDARD/ENTERPRISE/OEM 五类是否满足商业包装；授权数是否坚持 named_user。建议先按五类 + named_user 落地，销售政策另行配置。</p>
+    <p>③ <strong>水印是否全局（P-01）</strong>：建议只对敏感页面强制，非敏感页面默认关闭；若客户要求全站水印，用安全管理员全局开关实现，不改代码。</p>
+    <p>④ <strong>合规 64 项最终版（P-07）</strong>：建议以附录 C 的 64 项作为 V1.0 产品基线；测评机构可增删映射，但 M 项与阈值不变。</p>
+    <p>⑤ <strong>UKey 高权限默认策略（P-04）</strong>：建议 V1.1 高权限角色默认 required；若客户希望先 optional 过渡，按项目策略覆盖。</p>
   </div>
 </section>
 <!-- ================= 4 竞品 ================= -->
@@ -1617,10 +1650,17 @@
 
   <h4 style="break-before:page;page-break-before:always">5.4.4 Web 安装初始化</h4>
   <div class="steps">
-    <div class="step"><b>启动检测</b><p>检查 install.lock 与数据库标记；未初始化时除 /install、健康检查与静态资源外全部拒绝。生成一次性安装令牌，写入 data/install.token（0600），仅在本地控制台提示；默认只允许回环/私网访问，令牌校验 + 接口限流。</p></div>
-    <div class="step"><b>数据库与迁移</b><p>录入 MariaDB 11.4 连接，测试网络、账号权限、字符集与时区；执行版本化迁移与最小种子数据（角色、菜单、权限、字典、安全基线）；失败回滚，保持未初始化状态。</p></div>
-    <div class="step"><b>管理员与基线</b><p>创建初始管理员，禁止默认口令；配置口令策略、会话超时、登录锁定、审计留存与密码服务模式；生产模式拒绝软实现；展示版本、许可类型、授权数与到期时间，支持许可文件导入。</p></div>
-    <div class="step"><b>完成锁定</b><p>写入 install.lock 与数据库标记，关闭安装路由并记录审计；重启后仍保持锁定。重装须停机、备份、清除锁并重新生成一次性令牌，禁止在运行态重复安装。</p></div>
+    <div class="step"><b>① 许可</b><p>展示最终用户许可协议与开源许可证清单；导入许可文件或选择 OPEN_SOURCE；展示版本、许可类型、授权数、到期时间。许可文件只接受 SM2 签名 JSON，拒绝无签名或签名不符文件。</p></div>
+    <div class="step"><b>② 环境检测</b><p>检测 OS/架构、MariaDB 版本、迁移版本、磁盘、端口、时区、生产密码模式与安装状态；BLOCK 项不通过不得进入下一步，WARN 项需确认并记录。</p></div>
+    <div class="step"><b>③ 数据库</b><p>录入 MariaDB 11.4 连接，测试网络、账号权限、字符集与时区；敏感信息不落日志；连接失败给出可定位提示且不写配置。</p></div>
+    <div class="step"><b>④ 管理员与基线</b><p>创建初始管理员，禁止默认口令；配置口令、会话、锁定、审计留存、密码服务模式、TOTP 开关与 UKey 策略（默认 off）；生产模式拒绝软实现。</p></div>
+    <div class="step"><b>⑤ 执行初始化</b><p>执行版本化迁移与最小种子数据（角色、菜单、权限、字典、安全基线）；失败回滚并保持未初始化；迁移与种子过程写审计。</p></div>
+    <div class="step"><b>⑥ 完成锁定</b><p>写入 install.lock 与数据库标记，关闭安装路由；记录安装人、时间、版本、许可与配置摘要；重启后仍锁定，重装须停机、备份、清锁并重新生成令牌。</p></div>
+  </div>
+
+  <div class="callout">
+    <div class="t">步数取舍（已定）</div>
+    PRD 采用六步逻辑阶段，覆盖许可、环境、数据库、管理员、执行、锁定；前端步骤条显示五步，把“许可”和“环境检测”合并为“环境与许可”，其余四步一一对应。后端状态机仍保留六个状态，不能用前端五步反向裁剪后端校验。
   </div>
 
   <div class="callout ok">
@@ -1670,7 +1710,7 @@
   "motion": "standard",          <span class="c">// full | standard | off</span>
   "watermark": { "enabled": true, "fields": ["name", "account", "time"] }
 }</pre>
-  <p class="small">布局配置按“系统默认 → 角色默认 → 用户偏好”三级合并；令牌以 CSS 变量注入，业务样式禁止写死颜色与圆角。</p>
+  <p class="small">布局配置按“系统默认 → 角色默认 → 用户偏好”三级合并；角色默认存服务端 <code>sys_role_layout</code>，登录时由 bootstrap 接口带版本下发，用户偏好覆盖角色默认；管理员可强制重置用户覆盖并审计。令牌以 CSS 变量注入，业务样式禁止写死颜色与圆角。</p>
 
   <h4>5.6.2 微交互规范</h4>
   <div class="tw">
@@ -2135,42 +2175,87 @@ type Dialect interface {
   </div>
   <p class="small">说明：部分标准存在修订与替代情况，交付前需核对最新版本；行业（金融、能源、医疗）另有监管细则的，以行业要求为准。</p>
 </section><section id="sc">
-  <h2><span class="no">APPENDIX C</span>等保三级应用侧自检清单</h2>
-  <p class="lead">可直接交付给项目组使用。建议在测评前 30 天执行，逐项记录“符合 / 部分符合 / 不符合 / 不适用”及证据位置。</p>
+  <h2 style="break-before:page;page-break-before:always"><span class="no">APPENDIX C</span>等保 / 密评应用侧合规基线自检清单（64 项）</h2>
+  <p class="lead">V1.0 产品基线共 64 项，覆盖等保三级应用侧、密评三级应用侧与身份/数据安全。正式测评条款以测评机构确认版为准；本清单用于开发自检、原型展示与测评前预检，不替代测评结论。</p>
+
+  <div class="callout warn">
+    <div class="t">判定阈值（V1.0）</div>
+    ① 四值：<strong>符合 P / 部分符合 A / 不符合 F / 不适用 N/A</strong>；② 标注“是”的 M 项必须为 P，A 需补偿措施 + 安全管理员批准，F 直接失败；③ 总分 = P /（P + A + F），N/A 不计，<strong>≥90% 通过，80–89% 条件通过，&lt;80% 不通过</strong>；④ N/A 需书面理由与安全管理员审批，否则按 F 计；⑤ 自检结论是“合规就绪”，不等同测评通过。
+  </div>
 
   <div class="tw">
     <table>
-      <colgroup><col style="width:5%"><col style="width:36%"><col style="width:16%"><col style="width:43%"></colgroup>
-      <thead><tr><th class="c">#</th><th>检查项</th><th>对应需求</th><th>取证方式</th></tr></thead>
+      <colgroup><col style="width:5%"><col style="width:7%"><col style="width:38%"><col style="width:21%"><col style="width:21%"><col style="width:8%"></colgroup>
+      <thead><tr><th class="c">#</th><th>类别</th><th>检查项</th><th>对应需求</th><th>取证方式</th><th class="c">M</th></tr></thead>
       <tbody>
-        <tr><td class="c">1</td><td>账号唯一，无共享账号、无长期未用账号</td><td>AUTH-01 / AUTHZ-06</td><td>导出账号清单核对</td></tr>
-        <tr><td class="c">2</td><td>默认账户已改名或禁用，默认口令已修改</td><td>AUTHZ-06</td><td>现场登录验证 + 配置截图</td></tr>
-        <tr><td class="c">3</td><td>口令长度、复杂度、有效期策略已启用</td><td>AUTH-02</td><td>策略配置页 + 弱口令测试</td></tr>
-        <tr><td class="c">4</td><td>登录失败锁定、会话超时、并发会话限制已启用</td><td>AUTH-04</td><td>现场触发锁定与超时</td></tr>
-        <tr><td class="c">5</td><td>双因子认证覆盖管理用户，且含密码技术</td><td>AUTH-03 / AUTH-05 / N01 / N03 / N04</td><td>登录演示 + 认证日志</td></tr>
-        <tr><td class="c">6</td><td>远程管理通道加密，无明文口令传输</td><td>NET-05（应用层）/ NET-01（客户网关可选）</td><td>抓包 + 网关配置</td></tr>
-        <tr><td class="c">7</td><td>三员职责分离，关键操作双人复核</td><td>AUTHZ-04</td><td>角色矩阵 + 操作演示</td></tr>
-        <tr><td class="c">8</td><td>权限授予遵循最小权限，无越权访问</td><td>AUTHZ-01 / AUTHZ-02</td><td>越权测试用例</td></tr>
-        <tr><td class="c">9</td><td>审计覆盖每个用户及重要行为</td><td>AUDIT-02</td><td>抽查 10 条业务操作</td></tr>
-        <tr><td class="c">10</td><td>审计记录要素完整（时间、用户、类型、结果等）</td><td>AUDIT-01</td><td>日志样本导出</td></tr>
-        <tr><td class="c">11</td><td>审计记录不可删除、修改，且有完整性校验</td><td>AUDIT-03 / AUDIT-04</td><td>篡改验证 + 校验报告</td></tr>
-        <tr><td class="c">12</td><td>审计日志留存不少于 6 个月</td><td>AUDIT-05</td><td>留存策略 + 归档记录</td></tr>
-        <tr><td class="c">13</td><td>管理终端访问范围受限</td><td>NET-04</td><td>白名单配置 + 非授权终端测试</td></tr>
-        <tr><td class="c">14</td><td>输入校验与输出编码有效，无注入类高危漏洞</td><td>SYS-12</td><td>漏扫报告 + 手工验证</td></tr>
-        <tr><td class="c">15</td><td>敏感数据存储加密，密钥不在代码与配置中</td><td>DATA-01 / CRYPTO-06</td><td>数据库直查 + 配置检查</td></tr>
-        <tr><td class="c">16</td><td>重要数据传输与存储完整性有密码保护</td><td>DATA-01 / NET-01</td><td>校验点清单</td></tr>
-        <tr><td class="c">17</td><td>数据脱敏覆盖展示与导出场景</td><td>DATA-04 / DATA-05</td><td>不同角色对比截图</td></tr>
-        <tr><td class="c">18</td><td>敏感数据导出有审批与水印</td><td>DATA-05</td><td>导出演示 + 审批记录</td></tr>
-        <tr><td class="c">19</td><td>个人信息采集最小必要，用途可追溯</td><td>DATA-06</td><td>字段台账</td></tr>
-        <tr><td class="c">20</td><td>备份加密且可恢复，恢复需授权</td><td>DATA-08</td><td>恢复演练记录</td></tr>
-        <tr><td class="c">21</td><td>剩余信息在删除或注销时被清除</td><td>DATA-09</td><td>删除后残留检查</td></tr>
-        <tr><td class="c">22</td><td>密码算法与产品合规，证书在有效期内</td><td>CRYPTO-02 / CRYPTO-05</td><td>认证证书 + 证书链</td></tr>
-        <tr><td class="c">23</td><td>密钥有生成、轮换、销毁记录且职责分离</td><td>CRYPTO-06 / CRYPTO-07</td><td>密钥生命周期台账</td></tr>
-        <tr><td class="c">24</td><td>安全事件可告警、可追溯、可处置</td><td>AUDIT-06 / OPS-04</td><td>告警记录 + 处置工单</td></tr>
-        <tr><td class="c">25</td><td>系统补丁与组件漏洞有跟踪机制</td><td>OPS-06</td><td>漏洞台账 + 修复记录</td></tr>
+        <tr><td class="c">1</td><td>身份</td><td>账号唯一，无共享账号、无长期未用账号</td><td class="mono">AUTH-01 / AUTHZ-06</td><td>账号清单导出核对</td><td class="c"><strong>是</strong></td></tr>
+        <tr><td class="c">2</td><td>身份</td><td>默认账户已改名或禁用，默认口令已修改</td><td class="mono">AUTHZ-06</td><td>现场登录验证 + 配置截图</td><td class="c"><strong>是</strong></td></tr>
+        <tr><td class="c">3</td><td>身份</td><td>口令长度、复杂度、有效期、历史策略已启用</td><td class="mono">AUTH-02</td><td>策略页 + 弱口令测试</td><td class="c"><strong>是</strong></td></tr>
+        <tr><td class="c">4</td><td>身份</td><td>登录失败锁定、会话超时、并发会话限制已启用</td><td class="mono">AUTH-04</td><td>现场触发锁定与超时</td><td class="c"><strong>是</strong></td></tr>
+        <tr><td class="c">5</td><td>身份</td><td>双因子覆盖管理用户，且至少一种为密码技术</td><td class="mono">AUTH-03 / AUTH-05 / N01</td><td>登录演示 + 认证日志</td><td class="c"><strong>是</strong></td></tr>
+        <tr><td class="c">6</td><td>身份</td><td>认证方式、TOTP、UKey 策略可按角色配置</td><td class="mono">AUTH-03 / N03</td><td>策略配置页 + 登录验证</td><td class="c"><strong>是</strong></td></tr>
+        <tr><td class="c">7</td><td>身份</td><td>首次登录、管理员重置、口令过期强制改密</td><td class="mono">AUTH-06</td><td>改密流程演示</td><td class="c"><strong>是</strong></td></tr>
+        <tr><td class="c">8</td><td>身份</td><td>登录成功/失败、锁定、登出、认证方式完整审计</td><td class="mono">AUTH-08 / AUDIT-01</td><td>日志样本导出</td><td class="c"><strong>是</strong></td></tr>
+        <tr><td class="c">9</td><td>身份</td><td>UKey/证书登录、挑战签名与吊销校验（V1.1）</td><td class="mono">AUTH-05</td><td>签名验签记录 + 吊销测试</td><td class="c">—</td></tr>
+        <tr><td class="c">10</td><td>身份</td><td>统一认证中心会话可全局吊销</td><td class="mono">N01</td><td>吊销演示</td><td class="c">—</td></tr>
+        <tr><td class="c">11</td><td>访问</td><td>三员职责分离，关键操作双人复核</td><td class="mono">AUTHZ-04</td><td>角色矩阵 + 操作演示</td><td class="c"><strong>是</strong></td></tr>
+        <tr><td class="c">12</td><td>访问</td><td>权限授予最小化，无越权访问</td><td class="mono">AUTHZ-01 / AUTHZ-02</td><td>越权测试用例</td><td class="c"><strong>是</strong></td></tr>
+        <tr><td class="c">13</td><td>访问</td><td>数据范围按部门/本人/自定义过滤</td><td class="mono">AUTHZ-02</td><td>多角色对比 + 分页总数</td><td class="c"><strong>是</strong></td></tr>
+        <tr><td class="c">14</td><td>访问</td><td>权限码唯一，菜单/按钮/接口服务端强制校验</td><td class="mono">AUTHZ-01 / PLUG-01</td><td>权限码清单 + 403 验证</td><td class="c"><strong>是</strong></td></tr>
+        <tr><td class="c">15</td><td>访问</td><td>临时授权到期自动回收并留痕</td><td class="mono">AUTHZ-05</td><td>到期测试</td><td class="c">—</td></tr>
+        <tr><td class="c">16</td><td>访问</td><td>默认账号、演示账号、共享账号治理</td><td class="mono">AUTHZ-06</td><td>账号清单 + 登录测试</td><td class="c">—</td></tr>
+        <tr><td class="c">17</td><td>访问</td><td>权限复核与职责分离（SoD）</td><td class="mono">M08 / M09</td><td>复核任务记录</td><td class="c">—</td></tr>
+        <tr><td class="c">18</td><td>访问</td><td>授权变更全程审计</td><td class="mono">O05</td><td>审计检索</td><td class="c">—</td></tr>
+        <tr><td class="c">19</td><td>审计</td><td>审计覆盖每个用户及重要行为</td><td class="mono">AUDIT-02</td><td>抽查 10 条业务操作</td><td class="c"><strong>是</strong></td></tr>
+        <tr><td class="c">20</td><td>审计</td><td>审计字段完整（时间、主体、客体、类型、结果等）</td><td class="mono">AUDIT-01</td><td>日志样本导出</td><td class="c"><strong>是</strong></td></tr>
+        <tr><td class="c">21</td><td>审计</td><td>审计记录不可删除、不可修改</td><td class="mono">AUDIT-03 / AUDIT-04</td><td>篡改验证 + 权限验证</td><td class="c"><strong>是</strong></td></tr>
+        <tr><td class="c">22</td><td>审计</td><td>审计链完整性可校验</td><td class="mono">AUDIT-03</td><td>链校验报告</td><td class="c"><strong>是</strong></td></tr>
+        <tr><td class="c">23</td><td>审计</td><td>审计在线留存不少于 6 个月</td><td class="mono">AUDIT-05</td><td>留存策略 + 归档记录</td><td class="c"><strong>是</strong></td></tr>
+        <tr><td class="c">24</td><td>审计</td><td>审计员与系统管理员权限分离</td><td class="mono">AUTHZ-04 / AUDIT-04</td><td>角色矩阵</td><td class="c">—</td></tr>
+        <tr><td class="c">25</td><td>审计</td><td>审计查询、导出自身被审计</td><td class="mono">AUDIT-02</td><td>操作日志</td><td class="c">—</td></tr>
+        <tr><td class="c">26</td><td>审计</td><td>登录分析与异常告警可用</td><td class="mono">N08 / AUDIT-06</td><td>告警记录</td><td class="c">—</td></tr>
+        <tr><td class="c">27</td><td>密码</td><td>SM2 加解密、签名验签正确性</td><td class="mono">CRYPTO-01 / CRYPTO-02</td><td>算法测试向量</td><td class="c"><strong>是</strong></td></tr>
+        <tr><td class="c">28</td><td>密码</td><td>SM3 摘要与完整性正确性</td><td class="mono">CRYPTO-01 / CRYPTO-02</td><td>算法测试向量</td><td class="c"><strong>是</strong></td></tr>
+        <tr><td class="c">29</td><td>密码</td><td>SM4 加解密正确性</td><td class="mono">CRYPTO-01 / CRYPTO-02</td><td>算法测试向量</td><td class="c"><strong>是</strong></td></tr>
+        <tr><td class="c">30</td><td>密码</td><td>随机数来源与质量符合要求</td><td class="mono">CRYPTO-02</td><td>随机数检测报告</td><td class="c"><strong>是</strong></td></tr>
+        <tr><td class="c">31</td><td>密码</td><td>算法标识、协议与配置一致</td><td class="mono">CRYPTO-01</td><td>抓包 + 配置核对</td><td class="c"><strong>是</strong></td></tr>
+        <tr><td class="c">32</td><td>密码</td><td>密钥生成、存储、分发、轮换、销毁有记录</td><td class="mono">CRYPTO-06 / CRYPTO-07</td><td>生命周期台账</td><td class="c"><strong>是</strong></td></tr>
+        <tr><td class="c">33</td><td>密码</td><td>密钥不出现在代码、配置与日志</td><td class="mono">CRYPTO-07 / DATA-01</td><td>代码扫描 + 配置检查</td><td class="c"><strong>是</strong></td></tr>
+        <tr><td class="c">34</td><td>密码</td><td>密码机接入、连接池与健康检查有效</td><td class="mono">CRYPTO-03</td><td>设备日志 + 健康检查</td><td class="c"><strong>是</strong></td></tr>
+        <tr><td class="c">35</td><td>密码</td><td>密码设备故障时读降级、写快速失败</td><td class="mono">CRYPTO-08</td><td>故障注入演练</td><td class="c">—</td></tr>
+        <tr><td class="c">36</td><td>密码</td><td>双证书生命周期与吊销状态校验</td><td class="mono">CRYPTO-05</td><td>证书链 + OCSP/CRL</td><td class="c">—</td></tr>
+        <tr><td class="c">37</td><td>密码</td><td>登录传输加密且防重放</td><td class="mono">NET-05 / AUTH-01</td><td>抓包 + 重放测试</td><td class="c"><strong>是</strong></td></tr>
+        <tr><td class="c">38</td><td>密码</td><td>重要数据完整性有密码保护</td><td class="mono">DATA-01 / NET-05</td><td>校验点清单 + 抽样</td><td class="c"><strong>是</strong></td></tr>
+        <tr><td class="c">39</td><td>密码</td><td>签名、验签、时间戳可离线验真（V1.1）</td><td class="mono">CRYPTO-04</td><td>验签报告</td><td class="c">—</td></tr>
+        <tr><td class="c">40</td><td>密码</td><td>密码服务权限与职责分离</td><td class="mono">CRYPTO-07 / AUTHZ-04</td><td>权限矩阵</td><td class="c">—</td></tr>
+        <tr><td class="c">41</td><td>数据</td><td>敏感字段存储加密，密钥不在代码/配置</td><td class="mono">DATA-01</td><td>数据库直查 + 配置检查</td><td class="c"><strong>是</strong></td></tr>
+        <tr><td class="c">42</td><td>数据</td><td>加密字段支持盲索引查询</td><td class="mono">DATA-02</td><td>查询测试</td><td class="c">—</td></tr>
+        <tr><td class="c">43</td><td>数据</td><td>展示与导出脱敏覆盖</td><td class="mono">DATA-04 / DATA-05</td><td>不同角色对比截图</td><td class="c"><strong>是</strong></td></tr>
+        <tr><td class="c">44</td><td>数据</td><td>敏感数据导出有审批与水印</td><td class="mono">DATA-05</td><td>导出演示 + 审批记录</td><td class="c"><strong>是</strong></td></tr>
+        <tr><td class="c">45</td><td>数据</td><td>个人信息最小必要，字段台账可追溯</td><td class="mono">DATA-06</td><td>字段台账</td><td class="c">—</td></tr>
+        <tr><td class="c">46</td><td>数据</td><td>备份加密且恢复需授权</td><td class="mono">DATA-08</td><td>恢复演练记录</td><td class="c">—</td></tr>
+        <tr><td class="c">47</td><td>数据</td><td>删除/注销后剩余信息被清除</td><td class="mono">DATA-09</td><td>残留检查</td><td class="c">—</td></tr>
+        <tr><td class="c">48</td><td>数据</td><td>数据分类分级与访问控制一致</td><td class="mono">DATA-03</td><td>分类清单 + 权限矩阵</td><td class="c">—</td></tr>
+        <tr><td class="c">49</td><td>运维</td><td>输入校验、输出编码、注入防护有效</td><td class="mono">SYS-12</td><td>漏扫 + 手工验证</td><td class="c"><strong>是</strong></td></tr>
+        <tr><td class="c">50</td><td>运维</td><td>上传文件类型、大小、病毒检测有效</td><td class="mono">SYS-05</td><td>上传测试</td><td class="c">—</td></tr>
+        <tr><td class="c">51</td><td>运维</td><td>接口限流与防暴力破解有效</td><td class="mono">NET-06</td><td>压测 + 锁定测试</td><td class="c"><strong>是</strong></td></tr>
+        <tr><td class="c">52</td><td>运维</td><td>管理终端/网段访问范围受限</td><td class="mono">NET-04</td><td>白名单 + 非授权终端测试</td><td class="c"><strong>是</strong></td></tr>
+        <tr><td class="c">53</td><td>运维</td><td>依赖漏洞与 SBOM 可追踪</td><td class="mono">DX-05 / OPS-06</td><td>SCA 报告 + SBOM</td><td class="c"><strong>是</strong></td></tr>
+        <tr><td class="c">54</td><td>运维</td><td>发布包签名与完整性可校验</td><td class="mono">OPS-02</td><td>校验报告</td><td class="c"><strong>是</strong></td></tr>
+        <tr><td class="c">55</td><td>运维</td><td>配置基线与漂移检测有效</td><td class="mono">COMP-05</td><td>配置比对记录</td><td class="c">—</td></tr>
+        <tr><td class="c">56</td><td>运维</td><td>安全事件可告警、可追溯、可处置</td><td class="mono">AUDIT-06 / OPS-04</td><td>告警 + 工单</td><td class="c">—</td></tr>
+        <tr><td class="c">57</td><td>管理</td><td>64 项合规基线自检可执行</td><td class="mono">COMP-01</td><td>自检报告</td><td class="c"><strong>是</strong></td></tr>
+        <tr><td class="c">58</td><td>管理</td><td>指标—功能—配置—证据四方映射</td><td class="mono">COMP-02</td><td>映射视图</td><td class="c"><strong>是</strong></td></tr>
+        <tr><td class="c">59</td><td>管理</td><td>证据自动采集且采集过程被审计</td><td class="mono">COMP-03</td><td>采集日志</td><td class="c"><strong>是</strong></td></tr>
+        <tr><td class="c">60</td><td>管理</td><td>证据包签名、完整性与离线验真</td><td class="mono">COMP-04</td><td>验签报告</td><td class="c"><strong>是</strong></td></tr>
+        <tr><td class="c">61</td><td>管理</td><td>配置、密钥、证书变更留痕</td><td class="mono">AUDIT-02 / CRYPTO-06</td><td>变更记录</td><td class="c">—</td></tr>
+        <tr><td class="c">62</td><td>管理</td><td>安全管理制度与责任矩阵明确</td><td class="mono">AUTHZ-04</td><td>制度文件</td><td class="c">—</td></tr>
+        <tr><td class="c">63</td><td>管理</td><td>应急响应与演练记录完整</td><td class="mono">OPS-04</td><td>演练记录</td><td class="c">—</td></tr>
+        <tr><td class="c">64</td><td>管理</td><td>供应链与开源许可证合规</td><td class="mono">DX-05</td><td>许可证清单 + SBOM</td><td class="c">—</td></tr>
       </tbody>
     </table>
   </div>
+  <p class="small">清单版本 baseline-v1.0；新增、删除或调整 M 标记须走变更评审并保留版本号。测评机构增补条款时新增映射，不直接改写既有 ID。</p>
 </section><section id="sd">
   <h2><span class="no">APPENDIX D</span>信息来源与说明</h2>
   <p>本文件中的法规、标准与竞品信息来自公开渠道，主要用于产品定位与需求论证，不构成法律意见。关键结论已交叉核对，但标准修订、竞品版本迭代较快，正式立项前建议由合规顾问复核。</p>
@@ -2203,7 +2288,7 @@ type Dialect interface {
   <p class="small">竞品能力评分为基于公开资料的产品判断，未经实测；如需对外发布对比结论，应补充可复现的测试方法与证据。技术选型与版本兼容性以立项时的官方支持矩阵为准。</p>
 </section>
 <div class="foot">
-  <span>国密合规后台管理系统模板 · 产品需求文档 V4.4</span>
+  <span>国密合规后台管理系统模板 · 产品需求文档 V4.5</span>
   <span>开发冻结稿 · 已评审 · 2026-12-15</span>
 </div>
 

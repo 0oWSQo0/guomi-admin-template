@@ -1,0 +1,483 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<title>管理系统模板 · P0 开发 Backlog 与 M1/M2 迭代计划 V1.1</title>
+<style>
+@page { size:A4 landscape; margin:9mm 9mm 11mm; }
+*{box-sizing:border-box} html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{margin:0;font-family:"Microsoft YaHei","PingFang SC","Noto Sans CJK SC",Arial,sans-serif;color:#1f2937;font-size:9.5px;line-height:1.5}
+:root{--navy:#0e2c47;--navy2:#173f63;--teal:#0f766e;--gold:#a16207;--line:#dfe5ec;--soft:#f4f7fa;--mint:#eef8f3;--blue:#eef4fb;--amber:#fdf7ec;--lav:#f4f0fb;--muted:#64748b}
+.top{background:linear-gradient(120deg,#0e2c47,#173f63 60%,#0f4c5c);color:#fff;padding:16px 20px 14px;border-radius:3px}
+.brand{font-size:9px;letter-spacing:1.4px;color:#cfe3ef} h1{font-size:22px;margin:5px 0 3px}
+.sub{margin:0;color:#dbeafe;font-size:10.5px} .meta{margin-top:7px;color:#bcd6e3;font-size:8.5px}
+.summary{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:9px 0}
+.kpi{background:var(--soft);border:1px solid var(--line);border-radius:3px;padding:7px 9px}
+.kpi b{display:block;color:var(--navy);font-size:16px;line-height:1.15} .kpi span{color:var(--muted);font-size:7.8px}
+.callout{border-left:3px solid var(--teal);background:#f0f9f6;padding:8px 11px;margin:8px 0;border-radius:2px}
+.callout.warn{border-left-color:var(--gold);background:#fdf8ec} .callout.risk{border-left-color:#b91c1c;background:#fdf2f2}
+.callout .t{font-weight:700;color:var(--navy);margin-bottom:2px} .callout p{margin:2px 0}
+h2{font-size:14px;color:var(--navy);margin:13px 0 5px;padding-bottom:4px;border-bottom:1px solid var(--line)}
+h3{font-size:10.5px;color:var(--navy2);margin:9px 0 4px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.card{border:1px solid var(--line);background:#fff;border-radius:3px;padding:8px 10px}
+.card h4{margin:0 0 3px;color:var(--navy);font-size:9.5px} .card p,.card ul{margin:2px 0}
+ul{margin:3px 0 3px 16px;padding:0} li{margin:1px 0}
+table{width:100%;border-collapse:collapse;margin:5px 0 8px}
+th{background:var(--navy);color:#fff;font-weight:600;text-align:left;padding:4px;font-size:8.2px;border:1px solid #244763}
+td{border:1px solid var(--line);padding:3px 4px;vertical-align:top;font-size:8.3px;line-height:1.42}
+tr.m1 td{background:var(--mint)} tr.m1 td:first-child{border-left:3px solid var(--teal)}
+tr.m2a td{background:var(--blue)} tr.m2a td:first-child{border-left:3px solid #2563a8}
+tr.m2b td{background:var(--amber)} tr.m2b td:first-child{border-left:3px solid #b7791f}
+tr.m2c td{background:var(--lav)} tr.m2c td:first-child{border-left:3px solid #7c5cbf}
+tr.accept td{background:#f8fafc}
+.mono{font-family:Consolas,"SFMono-Regular",monospace;font-size:7.9px;white-space:nowrap}
+.req{color:var(--muted)} .mod{font-weight:700;color:var(--navy2);white-space:nowrap}
+.task{font-weight:600;color:#111827} .deps{color:#475569} .acc{color:#374151} .owner{white-space:nowrap}
+.c{text-align:center} .num{text-align:right;white-space:nowrap}
+.p0{display:inline-block;background:#fbeaea;color:#9b1c1c;border:1px solid #f3d2d2;border-radius:2px;padding:0 3px;font-size:7px;font-weight:700}
+.iter{display:inline-block;border-radius:2px;padding:0 3px;font-size:6.9px;font-weight:700;white-space:nowrap}
+.iter.s1{background:#e8f1fb;color:#1d4f91;border:1px solid #cfe0f3}
+.iter.s2{background:#fdf4e7;color:#9a4b12;border:1px solid #f0d6bd}
+.iter.s3{background:#eaf6ef;color:#0f6b45;border:1px solid #cce8d8}
+.iter.s4{background:#f1eefb;color:#5b3f9e;border:1px solid #ded5f4}
+.legend{font-size:8px;color:var(--muted);margin:3px 0 5px}
+.legend i{display:inline-block;width:10px;height:7px;margin-right:3px;vertical-align:middle}
+.note{font-size:8px;color:var(--muted)} .small{font-size:8px}
+.pagebreak{break-before:page;page-break-before:always}
+footer{margin-top:10px;padding-top:5px;border-top:1px solid var(--line);font-size:7.5px;color:var(--muted);display:flex;justify-content:space-between}
+</style></head><body>
+<div class="top">
+  <div class="brand">开发执行文档 · 基于 PRD V4.5</div>
+  <h1>P0 开发 Backlog 与 M1/M2 迭代计划</h1>
+  <p class="sub">管理系统模板 · 68 项 P0 · M1 最小骨架 → M2 完成 V1.0 RC</p>
+  <div class="meta">版本 V1.1 · 2026-12-15 · 产品经理 · 任务编号 BL-001–BL-068</div>
+</div>
+<div class="summary">
+  <div class="kpi"><b>68</b><span>P0 需求 / 任务</span></div>
+  <div class="kpi"><b>39</b><span>M1 任务</span></div>
+  <div class="kpi"><b>29</b><span>M2 任务</span></div>
+  <div class="kpi"><b>108.5</b><span>M1 人天</span></div>
+  <div class="kpi"><b>120</b><span>M2 人天</span></div>
+  <div class="kpi"><b>228.5</b><span>P0 总人天</span></div>
+</div>
+<div class="callout">
+  <div class="t">迭代结论</div>
+  <p>M1 用 39 项任务交付“可安装、可登录、用户/角色/种子菜单/审计”最小骨架；M2 用 29 项任务补齐密码设备、数据安全、身份产品、合规证据与管理增强，完成 68/68 P0，形成 V1.0 RC。M1 与 M2 各 6 周开发 + 1 周验收，合计约 14 周。</p>
+</div>
+
+<h2>1. M1 迭代计划（39 项）</h2>
+<table><colgroup><col style="width:8%"><col style="width:8%"><col style="width:17%"><col style="width:18%"><col style="width:7%"><col style="width:42%"></colgroup>
+<thead><tr><th>迭代</th><th>周期</th><th>主题</th><th>任务范围</th><th class="c">人天</th><th>退出标准</th></tr></thead>
+<tbody><tr class=""><td class="mono">M1-S1</td><td>W1–W2</td><td><strong>工程底座与部署骨架</strong></td>
+<td>BL-001–BL-012（12 项）</td><td class="num">28.5</td><td>Kylin+MariaDB 可启动；迁移/种子/契约/设计令牌/离线包就绪</td></tr><tr class=""><td class="mono">M1-S2</td><td>W3–W4</td><td><strong>安装、密码与登录</strong></td>
+<td>BL-013–BL-024（12 项）</td><td class="num">37</td><td>Web 安装完成并锁定；管理员登录；SM2/SM3 与登录限流可用</td></tr><tr class=""><td class="mono">M1-S3</td><td>W5–W6</td><td><strong>RBAC、用户角色菜单与审计</strong></td>
+<td>BL-025–BL-039（15 项）</td><td class="num">43</td><td>用户/角色/种子菜单可用；权限生效；审计链可校验</td></tr><tr class="accept"><td class="mono">M1-A</td><td>W7</td><td><strong>集成验收与修复</strong></td><td>不新增范围</td><td class="num">—</td><td>M1 出口全部通过，无 P0 阻断</td></tr></tbody></table>
+
+<h2>2. M2 迭代计划（29 项剩余 P0）</h2>
+<table><colgroup><col style="width:8%"><col style="width:8%"><col style="width:17%"><col style="width:18%"><col style="width:7%"><col style="width:42%"></colgroup>
+<thead><tr><th>迭代</th><th>周期</th><th>主题</th><th>任务范围</th><th class="c">人天</th><th>退出标准</th></tr></thead>
+<tbody><tr class=""><td class="mono">M2-S1</td><td>W8–W9</td><td><strong>密码设备、数据安全与多库</strong></td>
+<td>BL-040–BL-048（9 项）</td><td class="num">40</td><td>HSM 接入与降级、字段加密/盲索引/脱敏、审计归档、SQLite 兼容通过</td></tr><tr class=""><td class="mono">M2-S2</td><td>W10–W11</td><td><strong>身份安全与合规证据</strong></td>
+<td>BL-049–BL-057（9 项）</td><td class="num">44</td><td>TOTP、数据权限、N01/O01、64 项自检与证据包可用</td></tr><tr class=""><td class="mono">M2-S3</td><td>W12–W13</td><td><strong>管理增强与交付体验</strong></td>
+<td>BL-058–BL-068（11 项）</td><td class="num">36</td><td>字典/文件/导入导出、动效/水印/布局、业务初始化、DX 模板与示例通过</td></tr><tr class="accept"><td class="mono">M2-A</td><td>W14</td><td><strong>V1.0 RC 验收</strong></td><td>回归 + 修复，不新增范围</td><td class="num">—</td><td>68/68 P0 通过；V1.0 RC 可发布</td></tr></tbody></table>
+
+<div class="grid2">
+  <div class="card"><h4>M2 交付边界</h4>
+    <ul>
+      <li>M2-S1：HSM/SDF/PKCS#11、双证书、密钥生命周期、密码服务降级、字段加密/盲索引/脱敏、审计归档、SQLite 兼容。</li>
+      <li>M2-S2：TOTP、数据权限、默认/共享账户治理、统一认证/授权中心、64 项合规自检与证据包。</li>
+      <li>M2-S3：字典参数、文件、导入导出、导出审批水印、动效/水印/布局、业务初始化向导、模块模板与示例。</li>
+    </ul>
+  </div>
+  <div class="card"><h4>M2 退出标准</h4>
+    <ul>
+      <li>68/68 P0 验收通过，M2 范围内无未关闭 P0 阻断。</li>
+      <li>标准生产拓扑（麒麟 + MariaDB 11.4 + HSM）完成一次端到端部署。</li>
+      <li>64 项合规自检 ≥90%，M 项全部符合；证据包可离线验真。</li>
+      <li>V1.0 RC 可交付试点；验收测评事项仍按 PRD 9.1 后置。</li>
+    </ul>
+  </div>
+</div>
+
+<h3>2.1 M2 前后端归属与容量</h3>
+<table><colgroup><col style="width:12%"><col style="width:12%"><col style="width:12%"><col style="width:12%"><col style="width:12%"><col style="width:40%"></colgroup>
+<thead><tr><th>迭代</th><th>任务数</th><th>后端人天</th><th>前端人天</th><th>合计</th><th>关键路径</th></tr></thead>
+<tbody>
+<tr><td>M2-S1</td><td>9</td><td>40</td><td>0</td><td class="num">40</td><td>CRYPTO-03 → CRYPTO-08；DATA-01 → DATA-02/04</td></tr>
+<tr><td>M2-S2</td><td>9</td><td>40</td><td>4</td><td class="num">44</td><td>AUTH-03 → N01；AUTHZ-02 → O01；COMP-01 → COMP-02/03/04</td></tr>
+<tr><td>M2-S3</td><td>11</td><td>28</td><td>8</td><td class="num">36</td><td>UI-01/02 → UI-03/07；DX-01 → DX-02；OPS-03 依赖 M1 安装向导</td></tr>
+<tr><td><strong>合计</strong></td><td><strong>29</strong></td><td><strong>108</strong></td><td><strong>12</strong></td><td class="num"><strong>120</strong></td><td>建议 2 前端 + 3 后端 + 1 测试 + 1 DevOps，预留 20% 缓冲</td></tr>
+</tbody></table>
+
+<h3>2.2 M2 主要风险与应对</h3>
+<table><colgroup><col style="width:20%"><col style="width:10%"><col style="width:38%"><col style="width:32%"></colgroup>
+<thead><tr><th>风险</th><th class="c">等级</th><th>影响</th><th>应对</th></tr></thead>
+<tbody>
+<tr><td>CRYPTO-03 密码机厂商/数量待定</td><td class="c">高</td><td>M2-S1 关键路径；无设备无法完成生产验收</td><td>W8 启动选型与借测；先冻结 SDF/PKCS#11 抽象与模拟器；设备到位后只替换 Provider</td></tr>
+<tr><td>64 项基线与测评机构口径差异</td><td class="c">中</td><td>自检通过但测评不符合，返工映射</td><td>基线冻结为 baseline-v1.0；新增条款只增映射不改 ID；测评前预检</td></tr>
+<tr><td>N01/O01 同迭代依赖 AUTH-03/AUTHZ-02</td><td class="c">中</td><td>M2-S2 后段集成拥塞</td><td>先冻结认证/授权接口，前后端并行；N01/O01 只做编排与页面，不重写底层</td></tr>
+<tr><td>字段加密改造影响查询与迁移</td><td class="c">高</td><td>存量数据迁移失败、盲索引查询变慢</td><td>双读/双写 + 回滚脚本；盲索引命中率与分页性能压测；灰度项目验证</td></tr>
+<tr><td>品牌/许可信息未拍板（P-08/P-05）</td><td class="c">中</td><td>原型与交付页面返工</td><td>先用占位品牌与五类许可枚举；配置驱动，拍板后只改 brand.json/文案</td></tr>
+<tr><td>动效与低端机性能</td><td class="c">低</td><td>UI-03/12 影响首屏与表格滚动</td><td>Motion + CSS 混合；只动画 transform/opacity；性能预算与 reduced-motion 降级</td></tr>
+</tbody></table>
+
+<h2 class="pagebreak">3. 全量 P0 Backlog（68 项）</h2>
+<div class="legend"><i style="background:#eef8f3;border-left:2px solid #0f766e"></i>M1 &nbsp; <i style="background:#eef4fb;border-left:2px solid #2563a8"></i>M2-S1 &nbsp; <i style="background:#fdf7ec;border-left:2px solid #b7791f"></i>M2-S2 &nbsp; <i style="background:#f4f0fb;border-left:2px solid #7c5cbf"></i>M2-S3。优先级均为 P0；“预估”为粗略人天，不含评审、联调与返工。</div>
+<table><colgroup><col style="width:7%"><col style="width:7%"><col style="width:5%"><col style="width:15%"><col style="width:10%"><col style="width:33%"><col style="width:6%"><col style="width:4%"><col style="width:5%"><col style="width:8%"></colgroup>
+<thead><tr><th>任务编号</th><th>需求编号</th><th>模块</th><th>任务名称</th><th>依赖</th><th>验收标准</th><th>建议归属</th><th class="c">优先级</th><th class="c">预估</th><th class="c">迭代</th></tr></thead>
+<tbody><tr class="m1">
+<td class="mono">BL-001</td><td class="mono req">UI-01</td>
+<td class="mod">UI</td><td class="task">建立 shadcn 设计体系与令牌</td>
+<td class="deps">—</td><td class="acc">换品牌只改令牌，不改业务代码</td>
+<td class="owner">前端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">3</td><td class="c"><span class="iter s1">M1-S1</span></td></tr><tr class="m1">
+<td class="mono">BL-002</td><td class="mono req">UI-11</td>
+<td class="mod">UI</td><td class="task">制定前端代码规范</td>
+<td class="deps">—</td><td class="acc">静态检查零错误；跨模块直接引用为零</td>
+<td class="owner">前端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">2</td><td class="c"><span class="iter s1">M1-S1</span></td></tr><tr class="m1">
+<td class="mono">BL-003</td><td class="mono req">PLUG-06</td>
+<td class="mod">PLUG</td><td class="task">落地 GoFrame 工程规范</td>
+<td class="deps">—</td><td class="acc">代码评审与静态检查通过，生成代码符合规范</td>
+<td class="owner">后端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">2</td><td class="c"><span class="iter s1">M1-S1</span></td></tr><tr class="m1">
+<td class="mono">BL-004</td><td class="mono req">PLUG-02</td>
+<td class="mod">PLUG</td><td class="task">实现后端模块与插件</td>
+<td class="deps">PLUG-06</td><td class="acc">模块可独立裁剪且编译通过</td>
+<td class="owner">后端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">3</td><td class="c"><span class="iter s1">M1-S1</span></td></tr><tr class="m1">
+<td class="mono">BL-005</td><td class="mono req">PLUG-03</td>
+<td class="mod">PLUG</td><td class="task">建立 API 契约与错误码</td>
+<td class="deps">PLUG-06</td><td class="acc">OpenAPI 生成的客户端与契约一致</td>
+<td class="owner">后端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">3</td><td class="c"><span class="iter s1">M1-S1</span></td></tr><tr class="m1">
+<td class="mono">BL-006</td><td class="mono req">DB-01</td>
+<td class="mod">DB</td><td class="task">支持 MariaDB 11.4 并验证 10.11 兼容</td>
+<td class="deps">—</td><td class="acc">全部用例在 MariaDB 通过</td>
+<td class="owner">后端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">3</td><td class="c"><span class="iter s1">M1-S1</span></td></tr><tr class="m1">
+<td class="mono">BL-007</td><td class="mono req">DB-04</td>
+<td class="mod">DB</td><td class="task">建立方言与 SQL 规范</td>
+<td class="deps">DB-01</td><td class="acc">业务 SQL 无方言硬编码</td>
+<td class="owner">后端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">2</td><td class="c"><span class="iter s1">M1-S1</span></td></tr><tr class="m1">
+<td class="mono">BL-008</td><td class="mono req">DB-05</td>
+<td class="mod">DB</td><td class="task">建立迁移与版本管理</td>
+<td class="deps">DB-01、DB-04</td><td class="acc">空库与存量库均可升级</td>
+<td class="owner">后端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">3</td><td class="c"><span class="iter s1">M1-S1</span></td></tr><tr class="m1">
+<td class="mono">BL-009</td><td class="mono req">DB-06</td>
+<td class="mod">DB</td><td class="task">建立种子数据与初始化</td>
+<td class="deps">DB-05</td><td class="acc">初始化完成即可投产</td>
+<td class="owner">后端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">1</td><td class="c"><span class="iter s1">M1-S1</span></td></tr><tr class="m1">
+<td class="mono">BL-010</td><td class="mono req">OPS-01</td>
+<td class="mod">OPS</td><td class="task">完成麒麟 OS 与国产芯片适配</td>
+<td class="deps">—</td><td class="acc">两种架构部署均通过</td>
+<td class="owner">DevOps</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">3</td><td class="c"><span class="iter s1">M1-S1</span></td></tr><tr class="m1">
+<td class="mono">BL-011</td><td class="mono req">OPS-02</td>
+<td class="mod">OPS</td><td class="task">实现一键部署与离线包</td>
+<td class="deps">OPS-01、DB-01</td><td class="acc">内网 1 小时内完成部署</td>
+<td class="owner">DevOps</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">3</td><td class="c"><span class="iter s1">M1-S1</span></td></tr><tr class="m1">
+<td class="mono">BL-012</td><td class="mono req">DX-05</td>
+<td class="mod">DX</td><td class="task">建立依赖准入与复用审查</td>
+<td class="deps">—</td><td class="acc">新增依赖均有准入卡；无重复造轮子</td>
+<td class="owner">DevOps</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">0.5</td><td class="c"><span class="iter s1">M1-S1</span></td></tr><tr class="m1">
+<td class="mono">BL-013</td><td class="mono req">AUTH-01</td>
+<td class="mod">AUTH</td><td class="task">实现统一账号与唯一标识</td>
+<td class="deps">DB-05、DB-06、PLUG-06</td><td class="acc">重复账号无法创建；停用后立即失效</td>
+<td class="owner">后端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">3</td><td class="c"><span class="iter s2">M1-S2</span></td></tr><tr class="m1">
+<td class="mono">BL-014</td><td class="mono req">AUTH-02</td>
+<td class="mod">AUTH</td><td class="task">实现口令策略与强度校验</td>
+<td class="deps">AUTH-01</td><td class="acc">弱口令被拒绝；到期强制跳转改密页</td>
+<td class="owner">后端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">2</td><td class="c"><span class="iter s2">M1-S2</span></td></tr><tr class="m1">
+<td class="mono">BL-015</td><td class="mono req">AUTH-04</td>
+<td class="mod">AUTH</td><td class="task">实现登录失败处理与会话控制</td>
+<td class="deps">AUTH-01</td><td class="acc">锁定与超时均产生审计；强制下线立即生效</td>
+<td class="owner">后端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">3</td><td class="c"><span class="iter s2">M1-S2</span></td></tr><tr class="m1">
+<td class="mono">BL-016</td><td class="mono req">CRYPTO-01</td>
+<td class="mod">CRYPTO</td><td class="task">建设统一密码服务接口</td>
+<td class="deps">PLUG-06</td><td class="acc">业务代码不出现算法常量与密钥</td>
+<td class="owner">后端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">3</td><td class="c"><span class="iter s2">M1-S2</span></td></tr><tr class="m1">
+<td class="mono">BL-017</td><td class="mono req">CRYPTO-02</td>
+<td class="mod">CRYPTO</td><td class="task">实现软件密码模块（仅开发/测试）</td>
+<td class="deps">CRYPTO-01</td><td class="acc">生产配置下软实现无法启动</td>
+<td class="owner">后端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">2</td><td class="c"><span class="iter s2">M1-S2</span></td></tr><tr class="m1">
+<td class="mono">BL-018</td><td class="mono req">CRYPTO-07</td>
+<td class="mod">CRYPTO</td><td class="task">实现密钥分层与用途隔离</td>
+<td class="deps">CRYPTO-01</td><td class="acc">用途不匹配的调用被拒绝</td>
+<td class="owner">后端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">3</td><td class="c"><span class="iter s2">M1-S2</span></td></tr><tr class="m1">
+<td class="mono">BL-019</td><td class="mono req">NET-06</td>
+<td class="mod">NET</td><td class="task">实现限流与防暴力破解</td>
+<td class="deps">AUTH-04</td><td class="acc">压测下正常用户不受影响，攻击源被阻断</td>
+<td class="owner">后端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">2</td><td class="c"><span class="iter s2">M1-S2</span></td></tr><tr class="m1">
+<td class="mono">BL-020</td><td class="mono req">UI-04</td>
+<td class="mod">UI</td><td class="task">建设页面模板</td>
+<td class="deps">UI-01</td><td class="acc">复制模板即可新增页面</td>
+<td class="owner">前端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">4</td><td class="c"><span class="iter s2">M1-S2</span></td></tr><tr class="m1">
+<td class="mono">BL-021</td><td class="mono req">NET-05</td>
+<td class="mod">NET</td><td class="task">实现前端敏感字段加密</td>
+<td class="deps">CRYPTO-01、UI-04</td><td class="acc">请求体与日志中均无明文口令</td>
+<td class="owner">前端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">2</td><td class="c"><span class="iter s2">M1-S2</span></td></tr><tr class="m1">
+<td class="mono">BL-022</td><td class="mono req">UI-09</td>
+<td class="mod">UI</td><td class="task">实现错误提示与可访问性</td>
+<td class="deps">UI-01</td><td class="acc">账号枚举无法通过提示判断</td>
+<td class="owner">前端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">2</td><td class="c"><span class="iter s2">M1-S2</span></td></tr><tr class="m1">
+<td class="mono">BL-023</td><td class="mono req">PLUG-01</td>
+<td class="mod">PLUG</td><td class="task">实现前端模块注册</td>
+<td class="deps">UI-01</td><td class="acc">新增业务模块零改核心代码</td>
+<td class="owner">前端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">3</td><td class="c"><span class="iter s2">M1-S2</span></td></tr><tr class="m1">
+<td class="mono">BL-024</td><td class="mono req">OPS-08</td>
+<td class="mod">OPS</td><td class="task">实现 Web 安装初始化六步向导</td>
+<td class="deps">DB-05、DB-06、AUTH-01、UI-04</td><td class="acc">全新环境一次完成；错误令牌、越权访问与重复安装被拒；迁移失败可回滚；重启后仍锁定；全过程审计</td>
+<td class="owner">后端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">8</td><td class="c"><span class="iter s2">M1-S2</span></td></tr><tr class="m1">
+<td class="mono">BL-025</td><td class="mono req">AUTH-06</td>
+<td class="mod">AUTH</td><td class="task">实现首次登录与口令重置</td>
+<td class="deps">AUTH-01、AUTH-02</td><td class="acc">未改密前除改密接口外全部拒绝</td>
+<td class="owner">后端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">2</td><td class="c"><span class="iter s3">M1-S3</span></td></tr><tr class="m1">
+<td class="mono">BL-026</td><td class="mono req">AUTHZ-01</td>
+<td class="mod">AUTHZ</td><td class="task">实现三级 RBAC</td>
+<td class="deps">AUTH-01、PLUG-02</td><td class="acc">绕过前端直接调接口返回 403；权限码全局唯一且构建期校验</td>
+<td class="owner">后端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">3</td><td class="c"><span class="iter s3">M1-S3</span></td></tr><tr class="m1">
+<td class="mono">BL-027</td><td class="mono req">AUTHZ-04</td>
+<td class="mod">AUTHZ</td><td class="task">实现三员分立</td>
+<td class="deps">AUTHZ-01</td><td class="acc">任一角色无法单独完成“授权 + 审计删除”；降权后无 super_admin 绑定</td>
+<td class="owner">后端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">3</td><td class="c"><span class="iter s3">M1-S3</span></td></tr><tr class="m1">
+<td class="mono">BL-028</td><td class="mono req">AUDIT-01</td>
+<td class="mod">AUDIT</td><td class="task">建立审计事件模型</td>
+<td class="deps">PLUG-06、DB-05</td><td class="acc">任一日志可定位到具体请求链路</td>
+<td class="owner">后端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">3</td><td class="c"><span class="iter s3">M1-S3</span></td></tr><tr class="m1">
+<td class="mono">BL-029</td><td class="mono req">AUDIT-02</td>
+<td class="mod">AUDIT</td><td class="task">实现审计覆盖范围</td>
+<td class="deps">AUDIT-01</td><td class="acc">高风险操作 100% 覆盖，抽样核对无遗漏</td>
+<td class="owner">后端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">2</td><td class="c"><span class="iter s3">M1-S3</span></td></tr><tr class="m1">
+<td class="mono">BL-030</td><td class="mono req">AUTH-08</td>
+<td class="mod">AUTH</td><td class="task">实现认证审计</td>
+<td class="deps">AUDIT-01、AUDIT-02、AUTH-01</td><td class="acc">每条认证事件可在审计中心检索到</td>
+<td class="owner">后端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">2</td><td class="c"><span class="iter s3">M1-S3</span></td></tr><tr class="m1">
+<td class="mono">BL-031</td><td class="mono req">AUDIT-03</td>
+<td class="mod">AUDIT</td><td class="task">实现审计防篡改</td>
+<td class="deps">AUDIT-01</td><td class="acc">篡改任一条记录后校验失败并可定位</td>
+<td class="owner">后端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">4</td><td class="c"><span class="iter s3">M1-S3</span></td></tr><tr class="m1">
+<td class="mono">BL-032</td><td class="mono req">AUDIT-04</td>
+<td class="mod">AUDIT</td><td class="task">实现审计存储与访问保护</td>
+<td class="deps">AUDIT-01</td><td class="acc">任何界面无“删除审计”入口</td>
+<td class="owner">后端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">3</td><td class="c"><span class="iter s3">M1-S3</span></td></tr><tr class="m1">
+<td class="mono">BL-033</td><td class="mono req">SYS-01</td>
+<td class="mod">SYS</td><td class="task">实现组织架构与岗位</td>
+<td class="deps">DB-06</td><td class="acc">组织调整后权限自动收敛</td>
+<td class="owner">后端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">3</td><td class="c"><span class="iter s3">M1-S3</span></td></tr><tr class="m1">
+<td class="mono">BL-034</td><td class="mono req">SYS-02</td>
+<td class="mod">SYS</td><td class="task">实现用户管理</td>
+<td class="deps">SYS-01、AUTH-01</td><td class="acc">离职账号当日失效</td>
+<td class="owner">后端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">4</td><td class="c"><span class="iter s3">M1-S3</span></td></tr><tr class="m1">
+<td class="mono">BL-035</td><td class="mono req">SYS-08</td>
+<td class="mod">SYS</td><td class="task">实现通用列表能力</td>
+<td class="deps">UI-04、PLUG-03</td><td class="acc">用户可保存个人视图</td>
+<td class="owner">前端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">3</td><td class="c"><span class="iter s3">M1-S3</span></td></tr><tr class="m1">
+<td class="mono">BL-036</td><td class="mono req">SYS-09</td>
+<td class="mod">SYS</td><td class="task">实现通用表单与详情</td>
+<td class="deps">UI-04、PLUG-03</td><td class="acc">新表单仅靠 schema 完成</td>
+<td class="owner">前端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">3</td><td class="c"><span class="iter s3">M1-S3</span></td></tr><tr class="m1">
+<td class="mono">BL-037</td><td class="mono req">SYS-12</td>
+<td class="mod">SYS</td><td class="task">实现输入校验与输出编码</td>
+<td class="deps">PLUG-03</td><td class="acc">安全扫描无高危注入类漏洞</td>
+<td class="owner">后端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">2</td><td class="c"><span class="iter s3">M1-S3</span></td></tr><tr class="m1">
+<td class="mono">BL-038</td><td class="mono req">UI-02</td>
+<td class="mod">UI</td><td class="task">实现布局引擎</td>
+<td class="deps">UI-01、PLUG-01</td><td class="acc">切换布局不丢失页签与表单状态；角色默认变更下一次登录生效</td>
+<td class="owner">前端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">4</td><td class="c"><span class="iter s3">M1-S3</span></td></tr><tr class="m1">
+<td class="mono">BL-039</td><td class="mono req">UI-08</td>
+<td class="mod">UI</td><td class="task">建立浏览器兼容基线</td>
+<td class="deps">UI-01、UI-04</td><td class="acc">Chrome 全功能通过；应用层国密可验证</td>
+<td class="owner">测试</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">2</td><td class="c"><span class="iter s3">M1-S3</span></td></tr><tr class="m2a">
+<td class="mono">BL-040</td><td class="mono req">CRYPTO-03</td>
+<td class="mod">CRYPTO</td><td class="task">接入硬件密码设备</td>
+<td class="deps">CRYPTO-01、OPS-01</td><td class="acc">厂商与适配数量待定（启动会决策），以启动会结论验收</td>
+<td class="owner">后端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">8</td><td class="c"><span class="iter s4">M2-S1</span></td></tr><tr class="m2a">
+<td class="mono">BL-041</td><td class="mono req">CRYPTO-05</td>
+<td class="mod">CRYPTO</td><td class="task">实现双证书管理</td>
+<td class="deps">CRYPTO-01</td><td class="acc">证书过期前触发告警；吊销后拒绝握手</td>
+<td class="owner">后端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">5</td><td class="c"><span class="iter s4">M2-S1</span></td></tr><tr class="m2a">
+<td class="mono">BL-042</td><td class="mono req">CRYPTO-06</td>
+<td class="mod">CRYPTO</td><td class="task">实现密钥全生命周期</td>
+<td class="deps">CRYPTO-01、CRYPTO-07</td><td class="acc">任何界面与接口均无法取出密钥明文</td>
+<td class="owner">后端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">5</td><td class="c"><span class="iter s4">M2-S1</span></td></tr><tr class="m2a">
+<td class="mono">BL-043</td><td class="mono req">CRYPTO-08</td>
+<td class="mod">CRYPTO</td><td class="task">实现密码服务高可用与降级</td>
+<td class="deps">CRYPTO-01、CRYPTO-03</td><td class="acc">断连测试中无明文落库</td>
+<td class="owner">后端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">4</td><td class="c"><span class="iter s4">M2-S1</span></td></tr><tr class="m2a">
+<td class="mono">BL-044</td><td class="mono req">DATA-01</td>
+<td class="mod">DATA</td><td class="task">实现字段级加密</td>
+<td class="deps">CRYPTO-01、DB-04</td><td class="acc">数据库直查为密文；业务查询结果自动解密</td>
+<td class="owner">后端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">4</td><td class="c"><span class="iter s4">M2-S1</span></td></tr><tr class="m2a">
+<td class="mono">BL-045</td><td class="mono req">DATA-02</td>
+<td class="mod">DATA</td><td class="task">实现加密盲索引</td>
+<td class="deps">DATA-01</td><td class="acc">按手机号精确查询可命中，模糊查询明确不支持</td>
+<td class="owner">后端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">4</td><td class="c"><span class="iter s4">M2-S1</span></td></tr><tr class="m2a">
+<td class="mono">BL-046</td><td class="mono req">DATA-04</td>
+<td class="mod">DATA</td><td class="task">实现数据脱敏</td>
+<td class="deps">DATA-01</td><td class="acc">低权限用户响应体中即为脱敏值</td>
+<td class="owner">后端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">2</td><td class="c"><span class="iter s4">M2-S1</span></td></tr><tr class="m2a">
+<td class="mono">BL-047</td><td class="mono req">AUDIT-05</td>
+<td class="mod">AUDIT</td><td class="task">实现审计留存与归档</td>
+<td class="deps">AUDIT-04</td><td class="acc">超期日志自动归档且可恢复查询</td>
+<td class="owner">后端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">3</td><td class="c"><span class="iter s4">M2-S1</span></td></tr><tr class="m2a">
+<td class="mono">BL-048</td><td class="mono req">DB-02</td>
+<td class="mod">DB</td><td class="task">支持 SQLite 兼容</td>
+<td class="deps">DB-01、DB-04</td><td class="acc">单机模式可完整运行；开发、测试、生产统一 MariaDB</td>
+<td class="owner">后端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">5</td><td class="c"><span class="iter s4">M2-S1</span></td></tr><tr class="m2b">
+<td class="mono">BL-049</td><td class="mono req">AUTH-03</td>
+<td class="mod">AUTH</td><td class="task">实现双因子认证（TOTP/策略）</td>
+<td class="deps">AUTH-02、CRYPTO-01</td><td class="acc">口令 + 可选 TOTP/证书/UKey，至少一种密码技术可配置；V1.0 TOTP 可用、短信不在范围；UKey 只预留策略与接口，不强制实机；实机登录由 AUTH-05 在 V1.1 交付</td>
+<td class="owner">后端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">5</td><td class="c"><span class="iter s4">M2-S2</span></td></tr><tr class="m2b">
+<td class="mono">BL-050</td><td class="mono req">AUTHZ-02</td>
+<td class="mod">AUTHZ</td><td class="task">实现数据权限</td>
+<td class="deps">AUTHZ-01</td><td class="acc">越权查询返回空集；分页总数同步过滤</td>
+<td class="owner">后端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">4</td><td class="c"><span class="iter s4">M2-S2</span></td></tr><tr class="m2b">
+<td class="mono">BL-051</td><td class="mono req">AUTHZ-06</td>
+<td class="mod">AUTHZ</td><td class="task">实现默认与共享账户治理</td>
+<td class="deps">AUTHZ-01</td><td class="acc">默认口令未改则无法进入系统</td>
+<td class="owner">后端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">3</td><td class="c"><span class="iter s4">M2-S2</span></td></tr><tr class="m2b">
+<td class="mono">BL-052</td><td class="mono req">COMP-01</td>
+<td class="mod">COMP</td><td class="task">实现合规基线自检</td>
+<td class="deps">AUDIT-02、AUTHZ-01</td><td class="acc">检查项可逐条查看依据条款；M 项不符合直接失败；自检结果不等同测评通过</td>
+<td class="owner">后端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">5</td><td class="c"><span class="iter s4">M2-S2</span></td></tr><tr class="m2b">
+<td class="mono">BL-053</td><td class="mono req">COMP-02</td>
+<td class="mod">COMP</td><td class="task">实现指标映射视图</td>
+<td class="deps">COMP-01</td><td class="acc">任取一条控制项可看到实现位置与证据</td>
+<td class="owner">前端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">4</td><td class="c"><span class="iter s4">M2-S2</span></td></tr><tr class="m2b">
+<td class="mono">BL-054</td><td class="mono req">COMP-03</td>
+<td class="mod">COMP</td><td class="task">实现证据自动采集</td>
+<td class="deps">COMP-01</td><td class="acc">采集过程本身被审计</td>
+<td class="owner">后端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">4</td><td class="c"><span class="iter s4">M2-S2</span></td></tr><tr class="m2b">
+<td class="mono">BL-055</td><td class="mono req">COMP-04</td>
+<td class="mod">COMP</td><td class="task">实现证据包导出</td>
+<td class="deps">COMP-02、COMP-03</td><td class="acc">离线工具可验证签名与完整性</td>
+<td class="owner">后端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">3</td><td class="c"><span class="iter s4">M2-S2</span></td></tr><tr class="m2b">
+<td class="mono">BL-056</td><td class="mono req">N01</td>
+<td class="mod">IS</td><td class="task">建设统一认证中心</td>
+<td class="deps">AUTH-01、AUTH-02、AUTH-03、AUTH-04、CRYPTO-01、CRYPTO-05、NET-05、NET-06、UI-04</td><td class="acc">多因子可配置；会话可全局吊销</td>
+<td class="owner">后端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">8</td><td class="c"><span class="iter s4">M2-S2</span></td></tr><tr class="m2b">
+<td class="mono">BL-057</td><td class="mono req">O01</td>
+<td class="mod">IS</td><td class="task">建设统一授权中心</td>
+<td class="deps">AUTHZ-01、AUTHZ-02、SYS-02、UI-04</td><td class="acc">授权关系可查；越权访问被拒绝</td>
+<td class="owner">后端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">8</td><td class="c"><span class="iter s4">M2-S2</span></td></tr><tr class="m2c">
+<td class="mono">BL-058</td><td class="mono req">DATA-05</td>
+<td class="mod">DATA</td><td class="task">实现导出审批与水印</td>
+<td class="deps">DATA-04、AUDIT-02</td><td class="acc">未审批导出被拒绝；水印不可通过简单编辑去除</td>
+<td class="owner">后端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">3</td><td class="c"><span class="iter s4">M2-S3</span></td></tr><tr class="m2c">
+<td class="mono">BL-059</td><td class="mono req">SYS-03</td>
+<td class="mod">SYS</td><td class="task">实现字典与参数</td>
+<td class="deps">DB-05</td><td class="acc">参数变更可追溯</td>
+<td class="owner">后端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">3</td><td class="c"><span class="iter s4">M2-S3</span></td></tr><tr class="m2c">
+<td class="mono">BL-060</td><td class="mono req">SYS-05</td>
+<td class="mod">SYS</td><td class="task">实现文件与附件</td>
+<td class="deps">DB-05、SYS-12</td><td class="acc">可执行文件上传被拒绝</td>
+<td class="owner">后端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">4</td><td class="c"><span class="iter s4">M2-S3</span></td></tr><tr class="m2c">
+<td class="mono">BL-061</td><td class="mono req">SYS-07</td>
+<td class="mod">SYS</td><td class="task">实现数据导入导出</td>
+<td class="deps">SYS-08、SYS-09</td><td class="acc">10 万行导入可完成并给出失败清单</td>
+<td class="owner">后端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">4</td><td class="c"><span class="iter s4">M2-S3</span></td></tr><tr class="m2c">
+<td class="mono">BL-062</td><td class="mono req">UI-03</td>
+<td class="mod">UI</td><td class="task">实现微交互与动效</td>
+<td class="deps">UI-01、UI-02</td><td class="acc">动画稳定 60fps，可一键关闭，低端机不劣化</td>
+<td class="owner">前端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">3</td><td class="c"><span class="iter s4">M2-S3</span></td></tr><tr class="m2c">
+<td class="mono">BL-063</td><td class="mono req">UI-07</td>
+<td class="mod">UI</td><td class="task">实现水印、锁屏与超时</td>
+<td class="deps">AUTH-04、UI-02</td><td class="acc">用户设置无法关闭水印；删除水印 DOM 后 1 秒内恢复；范围变更审计；锁屏后需重新认证</td>
+<td class="owner">前端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">3</td><td class="c"><span class="iter s4">M2-S3</span></td></tr><tr class="m2c">
+<td class="mono">BL-064</td><td class="mono req">UI-12</td>
+<td class="mod">UI</td><td class="task">建立动效图标体系</td>
+<td class="deps">UI-01</td><td class="acc">图标可离线、可换色，关闭动效后仍语义清晰</td>
+<td class="owner">前端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">2</td><td class="c"><span class="iter s4">M2-S3</span></td></tr><tr class="m2c">
+<td class="mono">BL-065</td><td class="mono req">OPS-03</td>
+<td class="mod">OPS</td><td class="task">实现业务初始化向导</td>
+<td class="deps">OPS-08、AUTH-01、SYS-01</td><td class="acc">未完成时业务功能受限，管理员可继续完成</td>
+<td class="owner">后端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">5</td><td class="c"><span class="iter s4">M2-S3</span></td></tr><tr class="m2c">
+<td class="mono">BL-066</td><td class="mono req">DX-01</td>
+<td class="mod">DX</td><td class="task">建设模块开发模板</td>
+<td class="deps">PLUG-01、PLUG-02、PLUG-06</td><td class="acc">复制模板即可跑通，不依赖生成器</td>
+<td class="owner">后端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">4</td><td class="c"><span class="iter s4">M2-S3</span></td></tr><tr class="m2c">
+<td class="mono">BL-067</td><td class="mono req">DX-02</td>
+<td class="mod">DX</td><td class="task">建设示例业务模块</td>
+<td class="deps">DX-01</td><td class="acc">示例即文档，可复制改造</td>
+<td class="owner">后端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">3</td><td class="c"><span class="iter s4">M2-S3</span></td></tr><tr class="m2c">
+<td class="mono">BL-068</td><td class="mono req">DX-03</td>
+<td class="mod">DX</td><td class="task">建设 API 文档与调试</td>
+<td class="deps">PLUG-03</td><td class="acc">契约变更自动同步类型</td>
+<td class="owner">后端</td><td class="c"><span class="p0">P0</span></td>
+<td class="num">2</td><td class="c"><span class="iter s4">M2-S3</span></td></tr></tbody></table>
+
+<h2>4. 执行说明</h2>
+<div class="grid2">
+  <div class="card"><h4>依赖顺序</h4><ul>
+    <li>M2-S1 的 CRYPTO-05 是 N01 的前置；DATA-04 是 DATA-05 的前置，不能跨迭代并行。</li>
+    <li>M2-S2 先做 AUTH-03/AUTHZ-02，再做 N01/O01 编排；COMP-01 先冻结 64 项基线。</li>
+    <li>M2-S3 的 OPS-03 依赖 M1 的 OPS-08、AUTH-01、SYS-01；DX-01 依赖 M1 的 PLUG-01/02/06。</li>
+  </ul></div>
+  <div class="card"><h4>口径提醒</h4><ul>
+    <li>M2 仍只做 P0；P1/P2 不进入本轮，避免范围膨胀。</li>
+    <li>M2 生产验收必须使用 HSM；软件密码仅开发/测试。</li>
+    <li>P-01~P-09 的最终口径见 PRD V4.5 §3.7；原型先按建议默认值执行。</li>
+    <li>验收测评、等保定级、试点验收仍为开发完成后确认。</li>
+  </ul></div>
+</div>
+<footer><span>管理系统模板 · P0 开发 Backlog 与 M1/M2 迭代计划 V1.1</span><span>PRD V4.5 · 68 P0 / M1 39 + M2 29 / 228.5 人天</span></footer>
+</body></html>
