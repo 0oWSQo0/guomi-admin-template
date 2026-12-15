@@ -7,10 +7,19 @@ import {
   DEMO_PASSWORD,
   ROLE_PERMISSIONS,
   anchors,
+  archivePolicy,
+  auditArchives,
   audits,
   configs,
+  cryptoAlerts,
+  cryptoCertificates,
+  cryptoDevices,
+  cryptoKeys,
+  dataFieldPolicies,
+  databases,
   departments,
   license,
+  maskingRules,
   menus,
   permissions,
   positions,
@@ -22,6 +31,17 @@ import {
   type MockSession,
   type MockUser,
 } from './data.ts'
+import type {
+  ArchiveDestination,
+  CryptoAlert,
+  CryptoCertificate,
+  CryptoDevice,
+  CryptoKey,
+  DataFieldPolicy,
+  DatabaseEngine,
+  DatabaseInstance,
+  MaskingRule,
+} from '../src/lib/api/types.ts'
 
 const require = createRequire(import.meta.url)
 const { sm2 } = require('sm-crypto') as {
@@ -55,10 +75,27 @@ type State = {
   departments: typeof departments
   positions: typeof positions
   menus: typeof menus
+  cryptoDevices: CryptoDevice[]
+  cryptoCertificates: CryptoCertificate[]
+  cryptoKeys: CryptoKey[]
+  cryptoAlerts: CryptoAlert[]
+  dataFieldPolicies: DataFieldPolicy[]
+  maskingRules: MaskingRule[]
+  databases: DatabaseInstance[]
+  archivePolicy: typeof archivePolicy
+  auditArchives: typeof auditArchives
   nextUserId: number
   nextSessionId: number
   nextRoleId: number
   nextAuditSeq: number
+  nextCryptoDeviceId: number
+  nextCertificateId: number
+  nextKeyId: number
+  nextAlertId: number
+  nextFieldId: number
+  nextMaskingId: number
+  nextDatabaseId: number
+  nextArchiveId: number
 }
 
 function initialState(): State {
@@ -79,10 +116,27 @@ function initialState(): State {
     departments: structuredClone(departments),
     positions: structuredClone(positions),
     menus: structuredClone(menus),
+    cryptoDevices: structuredClone(cryptoDevices),
+    cryptoCertificates: structuredClone(cryptoCertificates),
+    cryptoKeys: structuredClone(cryptoKeys),
+    cryptoAlerts: structuredClone(cryptoAlerts),
+    dataFieldPolicies: structuredClone(dataFieldPolicies),
+    maskingRules: structuredClone(maskingRules),
+    databases: structuredClone(databases),
+    archivePolicy: structuredClone(archivePolicy),
+    auditArchives: structuredClone(auditArchives),
     nextUserId: 100,
     nextSessionId: 100,
     nextRoleId: 100,
     nextAuditSeq: 1000,
+    nextCryptoDeviceId: 100,
+    nextCertificateId: 100,
+    nextKeyId: 100,
+    nextAlertId: 100,
+    nextFieldId: 100,
+    nextMaskingId: 100,
+    nextDatabaseId: 100,
+    nextArchiveId: 100,
   }
 }
 
@@ -139,6 +193,20 @@ function decryptSecret(cipher?: string, plain?: string): string {
     }
   }
   return plain ?? ''
+}
+
+function daysUntil(value?: string) {
+  if (!value) return 0
+  const time = new Date(value).getTime()
+  if (Number.isNaN(time)) return 0
+  return Math.ceil((time - Date.now()) / 86_400_000)
+}
+
+function certificateStatus(daysLeft: number, revoked: boolean): CryptoCertificate['status'] {
+  if (revoked) return 'revoked'
+  if (daysLeft < 0) return 'expired'
+  if (daysLeft <= 30) return 'expiring'
+  return 'valid'
 }
 
 const WEAK = new Set([
@@ -1368,6 +1436,850 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, path: string
     res.setHeader('Content-Type', 'application/x-ndjson')
     res.setHeader('Content-Disposition', 'attachment; filename="audit-sample.jsonl"')
     res.end(lines)
+    return true
+  }
+
+  // ---- crypto devices ----
+  if (path === '/api/v1/crypto/devices' && method === 'GET') {
+    if (!requirePerm(req, res, 'crypto:device:view')) return true
+    ok(res, state.cryptoDevices)
+    return true
+  }
+
+  if (path === '/api/v1/crypto/devices' && method === 'POST') {
+    const principal = requirePerm(req, res, 'crypto:device:create')
+    if (!principal) return true
+    const body = await readBody(req)
+    const name = str(body.name).trim()
+    const endpoint = str(body.endpoint).trim()
+    const protocol = str(body.protocol) as CryptoDevice['protocol']
+    if (!name || !endpoint || !['SDF', 'PKCS11'].includes(protocol)) {
+      fail(res, 400, 'INVALID_ARGUMENT', '请求参数不合法', {
+        name: '设备名称、接入地址与协议不能为空',
+      })
+      return true
+    }
+    if (state.cryptoDevices.some((device) => device.name === name)) {
+      fail(res, 409, 'CONFLICT', '设备名称已存在')
+      return true
+    }
+    const nowIso = new Date().toISOString()
+    const device: CryptoDevice = {
+      id: state.nextCryptoDeviceId++,
+      name,
+      vendor: str(body.vendor, '未填写'),
+      model: str(body.model, '—'),
+      protocol,
+      endpoint,
+      slotId: str(body.slotId, '0'),
+      enabled: body.enabled !== false,
+      status: 'disconnected',
+      health: { lastHeartbeatAt: nowIso, latencyMs: 0, consecutiveFailures: 0 },
+      cluster: { mode: str(body.clusterMode, 'standalone') as CryptoDevice['cluster']['mode'], nodes: [] },
+      quota: {
+        sessionsUsed: 0,
+        sessionsMax: num(body.sessionsMax, 128),
+        keysUsed: 0,
+        keysMax: num(body.keysMax, 1024),
+      },
+      pool: {
+        size: num(body.poolSize, 4),
+        timeoutMs: num(body.timeoutMs, 3000),
+        retry: num(body.retry, 2),
+      },
+      versions: {
+        firmware: str(body.firmware, '—'),
+        driver: str(body.driver, '—'),
+        sdk: str(body.sdk, '—'),
+      },
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    }
+    state.cryptoDevices.push(device)
+    addAudit(principal.user, 'CRYPTO_DEVICE_REGISTERED', 'crypto_device', String(device.id), {
+      risk: 'high',
+      detail: { name, protocol, endpoint },
+    })
+    ok(res, device, 201)
+    return true
+  }
+
+  const deviceMatch = /^\/api\/v1\/crypto\/devices\/(\d+)(\/test)?$/.exec(path)
+  if (deviceMatch) {
+    const id = Number(deviceMatch[1])
+    const action = deviceMatch[2] ?? ''
+    const device = state.cryptoDevices.find((item) => item.id === id)
+    if (!device) {
+      fail(res, 404, 'NOT_FOUND', '设备不存在')
+      return true
+    }
+    if (!action && method === 'GET') {
+      if (!requirePerm(req, res, 'crypto:device:view')) return true
+      ok(res, device)
+      return true
+    }
+    if (!action && method === 'PUT') {
+      const principal = requirePerm(req, res, 'crypto:device:update')
+      if (!principal) return true
+      const body = await readBody(req)
+      device.name = str(body.name, device.name)
+      device.vendor = str(body.vendor, device.vendor)
+      device.model = str(body.model, device.model)
+      device.endpoint = str(body.endpoint, device.endpoint)
+      device.slotId = str(body.slotId, device.slotId)
+      if (body.protocol === 'SDF' || body.protocol === 'PKCS11') device.protocol = body.protocol
+      if (typeof body.enabled === 'boolean') device.enabled = body.enabled
+      device.pool = {
+        size: num(body.poolSize, device.pool.size),
+        timeoutMs: num(body.timeoutMs, device.pool.timeoutMs),
+        retry: num(body.retry, device.pool.retry),
+      }
+      device.quota = {
+        ...device.quota,
+        sessionsMax: num(body.sessionsMax, device.quota.sessionsMax),
+        keysMax: num(body.keysMax, device.quota.keysMax),
+      }
+      device.updatedAt = new Date().toISOString()
+      addAudit(principal.user, 'CRYPTO_DEVICE_UPDATED', 'crypto_device', String(device.id), {
+        risk: 'high',
+        detail: { name: device.name },
+      })
+      ok(res, device)
+      return true
+    }
+    if (action === '/test' && method === 'POST') {
+      const principal = requirePerm(req, res, 'crypto:device:execute')
+      if (!principal) return true
+      const reachable = !device.endpoint.includes('31.13') && !device.endpoint.includes('fail')
+      const nowIso = new Date().toISOString()
+      device.status = reachable ? 'connected' : 'disconnected'
+      device.health = {
+        lastHeartbeatAt: nowIso,
+        latencyMs: reachable ? 8 + Math.floor(Math.random() * 30) : 0,
+        consecutiveFailures: reachable ? 0 : device.health.consecutiveFailures + 1,
+        message: reachable ? undefined : '连接被拒绝，写操作快速失败',
+      }
+      device.updatedAt = nowIso
+      addAudit(principal.user, 'CRYPTO_DEVICE_TESTED', 'crypto_device', String(device.id), {
+        result: reachable ? 'success' : 'failure',
+        risk: reachable ? 'low' : 'high',
+        detail: { endpoint: device.endpoint },
+      })
+      ok(res, {
+        reachable,
+        latencyMs: device.health.latencyMs,
+        testedAt: nowIso,
+        message: reachable ? '连接正常，设备会话可用' : '连接失败：网络不可达或设备未启动',
+      })
+      return true
+    }
+  }
+
+  // ---- crypto certificates ----
+  if (path === '/api/v1/crypto/certificates' && method === 'GET') {
+    if (!requirePerm(req, res, 'crypto:certificate:view')) return true
+    ok(res, state.cryptoCertificates)
+    return true
+  }
+
+  if (path === '/api/v1/crypto/certificates' && method === 'POST') {
+    const principal = requirePerm(req, res, 'crypto:certificate:import')
+    if (!principal) return true
+    const body = await readBody(req)
+    const name = str(body.name).trim()
+    const usage = str(body.usage) as CryptoCertificate['usage']
+    const subjectCN = str(body.subjectCN).trim()
+    const validTo = str(body.validTo)
+    if (!name || !subjectCN || !validTo || !['sign', 'encrypt'].includes(usage)) {
+      fail(res, 400, 'INVALID_ARGUMENT', '请求参数不合法', {
+        name: '名称、主体、用途与有效期不能为空',
+      })
+      return true
+    }
+    const daysLeft = daysUntil(validTo)
+    if (daysLeft < 0) {
+      fail(res, 400, 'INVALID_ARGUMENT', '请求参数不合法', { validTo: '证书有效期不得早于当前时间' })
+      return true
+    }
+    const issuerCN = str(body.issuerCN, 'CN=Guomi SM2 Issuing CA,O=Guomi,C=CN')
+    const nowIso = new Date().toISOString()
+    const serial = Math.random().toString(16).slice(2, 18).toUpperCase().match(/.{2}/g)?.join(':') ?? '00'
+    const certificate: CryptoCertificate = {
+      id: state.nextCertificateId++,
+      name,
+      usage,
+      subjectCN,
+      issuerCN,
+      serial,
+      algorithm: 'SM2',
+      keyAlias: str(body.keyAlias, '—'),
+      validFrom: str(body.validFrom, nowIso),
+      validTo,
+      daysLeft,
+      status: certificateStatus(daysLeft, false),
+      fingerprint: `SM3:${Math.random().toString(16).slice(2, 10)}:mock`,
+      chain: [
+        {
+          subject: 'CN=Guomi SM2 Root CA,O=Guomi,C=CN',
+          issuer: 'CN=Guomi SM2 Root CA,O=Guomi,C=CN',
+          serial: '01',
+          validTo: new Date(Date.now() + 3200 * 86_400_000).toISOString(),
+          type: 'root',
+        },
+        {
+          subject: issuerCN,
+          issuer: 'CN=Guomi SM2 Root CA,O=Guomi,C=CN',
+          serial: '1F:20:33',
+          validTo: new Date(Date.now() + 1100 * 86_400_000).toISOString(),
+          type: 'intermediate',
+        },
+        { subject: subjectCN, issuer: issuerCN, serial, validTo, type: 'leaf' },
+      ],
+      updatedAt: nowIso,
+    }
+    state.cryptoCertificates.push(certificate)
+    addAudit(principal.user, 'CRYPTO_CERTIFICATE_IMPORTED', 'crypto_certificate', String(certificate.id), {
+      risk: 'high',
+      detail: { name, usage },
+    })
+    ok(res, certificate, 201)
+    return true
+  }
+
+  const certificateMatch = /^\/api\/v1\/crypto\/certificates\/(\d+)\/(renew|revoke)$/.exec(path)
+  if (certificateMatch && method === 'POST') {
+    const id = Number(certificateMatch[1])
+    const action = certificateMatch[2]
+    const certificate = state.cryptoCertificates.find((item) => item.id === id)
+    if (!certificate) {
+      fail(res, 404, 'NOT_FOUND', '证书不存在')
+      return true
+    }
+    if (action === 'renew') {
+      const principal = requirePerm(req, res, 'crypto:certificate:update')
+      if (!principal) return true
+      if (certificate.status === 'revoked') {
+        fail(res, 409, 'CONFLICT', '已吊销证书不可续期，请重新导入')
+        return true
+      }
+      const body = await readBody(req)
+      const validTo = str(body.validTo)
+      const daysLeft = daysUntil(validTo)
+      if (!validTo || daysLeft <= 0) {
+        fail(res, 400, 'INVALID_ARGUMENT', '请求参数不合法', { validTo: '请填写晚于当前时间的有效期' })
+        return true
+      }
+      certificate.validFrom = new Date().toISOString()
+      certificate.validTo = validTo
+      certificate.daysLeft = daysLeft
+      certificate.status = certificateStatus(daysLeft, false)
+      certificate.updatedAt = new Date().toISOString()
+      addAudit(principal.user, 'CRYPTO_CERTIFICATE_RENEWED', 'crypto_certificate', String(certificate.id), {
+        risk: 'high',
+        detail: { validTo },
+      })
+      ok(res, certificate)
+      return true
+    }
+    const principal = requirePerm(req, res, 'crypto:certificate:delete')
+    if (!principal) return true
+    const body = await readBody(req)
+    const reason = str(body.reason).trim()
+    if (!reason) {
+      fail(res, 400, 'INVALID_ARGUMENT', '请求参数不合法', { reason: '请填写吊销原因' })
+      return true
+    }
+    if (certificate.status === 'revoked') {
+      ok(res, certificate)
+      return true
+    }
+    certificate.status = 'revoked'
+    certificate.revokedAt = new Date().toISOString()
+    certificate.revokeReason = reason
+    certificate.updatedAt = certificate.revokedAt
+    addAudit(principal.user, 'CRYPTO_CERTIFICATE_REVOKED', 'crypto_certificate', String(certificate.id), {
+      risk: 'critical',
+      detail: { reason },
+    })
+    ok(res, certificate)
+    return true
+  }
+
+  // ---- crypto keys ----
+  if (path === '/api/v1/crypto/keys' && method === 'GET') {
+    if (!requirePerm(req, res, 'crypto:key:view')) return true
+    ok(res, state.cryptoKeys)
+    return true
+  }
+
+  if (path === '/api/v1/crypto/keys' && method === 'POST') {
+    const principal = requirePerm(req, res, 'crypto:key:create')
+    if (!principal) return true
+    const body = await readBody(req)
+    const alias = str(body.alias).trim()
+    const layer = str(body.layer) as CryptoKey['layer']
+    const purpose = str(body.purpose) as CryptoKey['purpose']
+    const algorithm = str(body.algorithm) as CryptoKey['algorithm']
+    if (!/^[A-Za-z][A-Za-z0-9_-]{2,47}$/.test(alias)) {
+      fail(res, 400, 'INVALID_ARGUMENT', '请求参数不合法', { alias: '3-48 位，以字母开头' })
+      return true
+    }
+    if (state.cryptoKeys.some((key) => key.alias === alias && key.status !== 'destroyed')) {
+      fail(res, 409, 'CONFLICT', '密钥别名已存在')
+      return true
+    }
+    if (layer === 'RK' && state.cryptoKeys.some((key) => key.layer === 'RK' && key.status !== 'destroyed')) {
+      fail(res, 409, 'CONFLICT', '根密钥已存在且不轮换')
+      return true
+    }
+    const allowedAlgorithm: Record<CryptoKey['purpose'], CryptoKey['algorithm']> = {
+      encrypt: 'SM4',
+      index: 'SM3-HMAC',
+      hmac: 'SM3-HMAC',
+      sign: 'SM2',
+      transport: 'SM2',
+    }
+    if (allowedAlgorithm[purpose] && allowedAlgorithm[purpose] !== algorithm) {
+      fail(res, 400, 'PURPOSE_MISMATCH', '密钥用途与算法不匹配，禁止一钥多用', {
+        algorithm: `${purpose} 用途仅允许 ${allowedAlgorithm[purpose]}`,
+      })
+      return true
+    }
+    const deviceId = num(body.deviceId, 0)
+    const device = state.cryptoDevices.find((item) => item.id === deviceId)
+    if (!device || !device.enabled || device.status === 'disconnected') {
+      fail(res, 400, 'CRYPTO_UNAVAILABLE', '密码设备不可用，写操作快速失败')
+      return true
+    }
+    const nowIso = new Date().toISOString()
+    const rotateDays = layer === 'KEK' ? 1095 : layer === 'SIGN' ? 730 : layer === 'RK' ? 0 : 365
+    const key: CryptoKey = {
+      id: state.nextKeyId++,
+      alias,
+      layer,
+      purpose,
+      algorithm,
+      version: 1,
+      status: 'active',
+      deviceId: device.id,
+      deviceName: device.name,
+      createdAt: nowIso,
+      activatedAt: nowIso,
+      nextRotateAt: rotateDays ? new Date(Date.now() + rotateDays * 86_400_000).toISOString() : undefined,
+      rotationDue: false,
+    }
+    state.cryptoKeys.push(key)
+    addAudit(principal.user, 'CRYPTO_KEY_GENERATED', 'crypto_key', String(key.id), {
+      risk: 'high',
+      detail: { alias, layer, purpose, algorithm, device: device.name },
+    })
+    ok(res, key, 201)
+    return true
+  }
+
+  const keyMatch = /^\/api\/v1\/crypto\/keys\/(\d+)\/(rotate|archive|destroy)$/.exec(path)
+  if (keyMatch && method === 'POST') {
+    const id = Number(keyMatch[1])
+    const action = keyMatch[2]
+    const key = state.cryptoKeys.find((item) => item.id === id)
+    if (!key) {
+      fail(res, 404, 'NOT_FOUND', '密钥不存在')
+      return true
+    }
+    if (action === 'rotate') {
+      const principal = requirePerm(req, res, 'crypto:key:update')
+      if (!principal) return true
+      const body = await readBody(req)
+      const reviewer = str(body.reviewer).trim()
+      if (key.layer === 'RK') {
+        fail(res, 409, 'CONFLICT', '根密钥随设备生命周期，不参与轮换')
+        return true
+      }
+      if (key.status !== 'active') {
+        fail(res, 409, 'CONFLICT', '仅启用中的密钥可轮换')
+        return true
+      }
+      if (!reviewer) {
+        fail(res, 400, 'INVALID_ARGUMENT', '请求参数不合法', { reviewer: '双人复核需填写复核人账号' })
+        return true
+      }
+      if (reviewer === principal.user.username) {
+        fail(res, 403, 'SOD_VIOLATION', '复核人不得与操作人相同')
+        return true
+      }
+      const rotateDays = key.layer === 'KEK' ? 1095 : key.layer === 'SIGN' ? 730 : 365
+      key.version += 1
+      key.activatedAt = new Date().toISOString()
+      key.nextRotateAt = new Date(Date.now() + rotateDays * 86_400_000).toISOString()
+      key.rotationDue = false
+      addAudit(principal.user, 'CRYPTO_KEY_ROTATED', 'crypto_key', String(key.id), {
+        risk: 'critical',
+        detail: { alias: key.alias, version: key.version, reviewer },
+      })
+      ok(res, key)
+      return true
+    }
+    if (action === 'archive') {
+      const principal = requirePerm(req, res, 'crypto:key:update')
+      if (!principal) return true
+      if (key.status === 'destroyed') {
+        fail(res, 409, 'CONFLICT', '已销毁密钥不可归档')
+        return true
+      }
+      key.status = 'archived'
+      key.archivedAt = new Date().toISOString()
+      addAudit(principal.user, 'CRYPTO_KEY_ARCHIVED', 'crypto_key', String(key.id), {
+        risk: 'high',
+        detail: { alias: key.alias },
+      })
+      ok(res, key)
+      return true
+    }
+    const principal = requirePerm(req, res, 'crypto:key:delete')
+    if (!principal) return true
+    if (key.status !== 'archived') {
+      fail(res, 409, 'CONFLICT', '仅归档密钥可销毁')
+      return true
+    }
+    key.status = 'destroyed'
+    key.destroyedAt = new Date().toISOString()
+    addAudit(principal.user, 'CRYPTO_KEY_DESTROYED', 'crypto_key', String(key.id), {
+      risk: 'critical',
+      detail: { alias: key.alias },
+    })
+    ok(res, key)
+    return true
+  }
+
+  // ---- crypto alerts ----
+  if (path === '/api/v1/crypto/alerts' && method === 'GET') {
+    if (!requirePerm(req, res, 'crypto:alert:view')) return true
+    ok(res, state.cryptoAlerts)
+    return true
+  }
+
+  const alertMatch = /^\/api\/v1\/crypto\/alerts\/(\d+)\/(ack|close)$/.exec(path)
+  if (alertMatch && method === 'POST') {
+    const principal = requirePerm(req, res, 'crypto:alert:update')
+    if (!principal) return true
+    const alert = state.cryptoAlerts.find((item) => item.id === Number(alertMatch[1]))
+    if (!alert) {
+      fail(res, 404, 'NOT_FOUND', '告警不存在')
+      return true
+    }
+    alert.status = alertMatch[2] === 'ack' ? 'acknowledged' : 'closed'
+    alert.acknowledgedBy = principal.user.username
+    alert.acknowledgedAt = new Date().toISOString()
+    addAudit(principal.user, 'CRYPTO_ALERT_HANDLED', 'crypto_alert', String(alert.id), {
+      risk: 'medium',
+      detail: { action: alertMatch[2], type: alert.type },
+    })
+    ok(res, alert)
+    return true
+  }
+
+  // ---- data field policies / masking ----
+  if (path === '/api/v1/data/fields' && method === 'GET') {
+    if (!requirePerm(req, res, 'data:field:view')) return true
+    ok(res, state.dataFieldPolicies)
+    return true
+  }
+
+  if (path === '/api/v1/data/fields' && method === 'POST') {
+    const principal = requirePerm(req, res, 'data:field:create')
+    if (!principal) return true
+    const body = await readBody(req)
+    const tableName = str(body.tableName).trim()
+    const columnName = str(body.columnName).trim()
+    const label = str(body.label).trim()
+    if (!/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(tableName) || !/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(columnName)) {
+      fail(res, 400, 'INVALID_ARGUMENT', '请求参数不合法', { columnName: '表名与字段名须为合法标识符' })
+      return true
+    }
+    if (state.dataFieldPolicies.some((item) => item.tableName === tableName && item.columnName === columnName)) {
+      fail(res, 409, 'CONFLICT', '该字段已登记')
+      return true
+    }
+    const policy: DataFieldPolicy = {
+      id: state.nextFieldId++,
+      tableName,
+      columnName,
+      label: label || columnName,
+      level: str(body.level, 'internal') as DataFieldPolicy['level'],
+      encrypted: body.encrypted === true,
+      algorithm: str(body.algorithm, 'SM4-CBC') as DataFieldPolicy['algorithm'],
+      keyAlias: str(body.keyAlias, '—'),
+      keyVersion: num(body.keyVersion, 0),
+      blindIndex: body.blindIndex === true,
+      indexKeyAlias: str(body.indexKeyAlias) || undefined,
+      maskingMode: str(body.maskingMode, 'server') as DataFieldPolicy['maskingMode'],
+      status: 'disabled',
+      updatedBy: principal.user.username,
+      updatedAt: new Date().toISOString(),
+    }
+    state.dataFieldPolicies.push(policy)
+    addAudit(principal.user, 'DATA_FIELD_REGISTERED', 'data_field', String(policy.id), {
+      risk: 'medium',
+      detail: { table: tableName, column: columnName },
+    })
+    ok(res, policy, 201)
+    return true
+  }
+
+  const fieldMatch = /^\/api\/v1\/data\/fields\/(\d+)$/.exec(path)
+  if (fieldMatch && method === 'PUT') {
+    const principal = requirePerm(req, res, 'data:field:update')
+    if (!principal) return true
+    const policy = state.dataFieldPolicies.find((item) => item.id === Number(fieldMatch[1]))
+    if (!policy) {
+      fail(res, 404, 'NOT_FOUND', '字段策略不存在')
+      return true
+    }
+    const body = await readBody(req)
+    const encrypted = typeof body.encrypted === 'boolean' ? body.encrypted : policy.encrypted
+    const blindIndex = typeof body.blindIndex === 'boolean' ? body.blindIndex : policy.blindIndex
+    if (blindIndex && !encrypted) {
+      fail(res, 400, 'INVALID_ARGUMENT', '请求参数不合法', { blindIndex: '盲索引仅可用于已加密字段' })
+      return true
+    }
+    policy.encrypted = encrypted
+    policy.blindIndex = blindIndex
+    policy.algorithm = str(body.algorithm, policy.algorithm) as DataFieldPolicy['algorithm']
+    policy.keyAlias = str(body.keyAlias, policy.keyAlias)
+    policy.keyVersion = num(body.keyVersion, policy.keyVersion)
+    policy.indexKeyAlias = str(body.indexKeyAlias, policy.indexKeyAlias ?? '') || undefined
+    const maskRuleId = num(body.maskRuleId, policy.maskRuleId ?? 0)
+    policy.maskRuleId = maskRuleId || undefined
+    policy.maskRuleName = maskRuleId
+      ? state.maskingRules.find((rule) => rule.id === maskRuleId)?.name
+      : undefined
+    policy.maskingMode = str(body.maskingMode, policy.maskingMode) as DataFieldPolicy['maskingMode']
+    policy.status = str(body.status, policy.status) as DataFieldPolicy['status']
+    policy.updatedBy = principal.user.username
+    policy.updatedAt = new Date().toISOString()
+    addAudit(principal.user, 'DATA_FIELD_UPDATED', 'data_field', String(policy.id), {
+      risk: 'high',
+      detail: {
+        table: policy.tableName,
+        column: policy.columnName,
+        encrypted: policy.encrypted,
+        blindIndex: policy.blindIndex,
+      },
+    })
+    ok(res, policy)
+    return true
+  }
+
+  if (path === '/api/v1/data/masking-rules' && method === 'GET') {
+    if (!requirePerm(req, res, 'data:masking:view')) return true
+    ok(res, state.maskingRules)
+    return true
+  }
+
+  if (path === '/api/v1/data/masking-rules' && method === 'POST') {
+    const principal = requirePerm(req, res, 'data:masking:create')
+    if (!principal) return true
+    const body = await readBody(req)
+    const name = str(body.name).trim()
+    const pattern = str(body.pattern).trim()
+    const maskExpr = str(body.maskExpr).trim()
+    if (!name || !pattern || !maskExpr) {
+      fail(res, 400, 'INVALID_ARGUMENT', '请求参数不合法', { name: '规则名称、匹配模式与脱敏表达式不能为空' })
+      return true
+    }
+    try {
+      new RegExp(pattern)
+    } catch {
+      fail(res, 400, 'INVALID_ARGUMENT', '请求参数不合法', { pattern: '匹配模式不是合法正则' })
+      return true
+    }
+    const rule: MaskingRule = {
+      id: state.nextMaskingId++,
+      name,
+      target: str(body.target, 'custom') as MaskingRule['target'],
+      pattern,
+      maskExpr,
+      exampleBefore: str(body.exampleBefore, ''),
+      exampleAfter: str(body.exampleAfter, ''),
+      appliesToRoles: Array.isArray(body.appliesToRoles) ? (body.appliesToRoles as string[]) : [],
+      mode: str(body.mode, 'server') as MaskingRule['mode'],
+      builtin: false,
+      enabled: body.enabled !== false,
+      updatedAt: new Date().toISOString(),
+    }
+    state.maskingRules.push(rule)
+    addAudit(principal.user, 'DATA_MASKING_RULE_CREATED', 'masking_rule', String(rule.id), {
+      risk: 'medium',
+      detail: { name, target: rule.target, mode: rule.mode },
+    })
+    ok(res, rule, 201)
+    return true
+  }
+
+  const maskingMatch = /^\/api\/v1\/data\/masking-rules\/(\d+)$/.exec(path)
+  if (maskingMatch && method === 'PUT') {
+    const principal = requirePerm(req, res, 'data:masking:update')
+    if (!principal) return true
+    const rule = state.maskingRules.find((item) => item.id === Number(maskingMatch[1]))
+    if (!rule) {
+      fail(res, 404, 'NOT_FOUND', '脱敏规则不存在')
+      return true
+    }
+    const body = await readBody(req)
+    if (body.pattern !== undefined) {
+      try {
+        new RegExp(str(body.pattern))
+      } catch {
+        fail(res, 400, 'INVALID_ARGUMENT', '请求参数不合法', { pattern: '匹配模式不是合法正则' })
+        return true
+      }
+      rule.pattern = str(body.pattern)
+    }
+    rule.name = str(body.name, rule.name)
+    rule.maskExpr = str(body.maskExpr, rule.maskExpr)
+    rule.mode = str(body.mode, rule.mode) as MaskingRule['mode']
+    if (typeof body.enabled === 'boolean') rule.enabled = body.enabled
+    rule.appliesToRoles = Array.isArray(body.appliesToRoles)
+      ? (body.appliesToRoles as string[])
+      : rule.appliesToRoles
+    rule.exampleBefore = str(body.exampleBefore, rule.exampleBefore)
+    rule.exampleAfter = str(body.exampleAfter, rule.exampleAfter)
+    rule.updatedAt = new Date().toISOString()
+    addAudit(principal.user, 'DATA_MASKING_RULE_UPDATED', 'masking_rule', String(rule.id), {
+      risk: 'high',
+      detail: { name: rule.name, enabled: rule.enabled, mode: rule.mode },
+    })
+    ok(res, rule)
+    return true
+  }
+
+  // ---- databases ----
+  if (path === '/api/v1/databases' && method === 'GET') {
+    if (!requirePerm(req, res, 'system:database:view')) return true
+    ok(res, state.databases)
+    return true
+  }
+
+  if (path === '/api/v1/databases' && method === 'POST') {
+    const principal = requirePerm(req, res, 'system:database:create')
+    if (!principal) return true
+    const body = await readBody(req)
+    const engine = str(body.engine) as DatabaseEngine
+    const name = str(body.name).trim()
+    const host = str(body.host).trim()
+    const database = str(body.database).trim()
+    if (!name || !host || !database || !['mariadb', 'sqlite', 'dameng', 'kingbase', 'opengauss'].includes(engine)) {
+      fail(res, 400, 'INVALID_ARGUMENT', '请求参数不合法', {
+        name: '名称、地址、库名与数据库类型不能为空',
+      })
+      return true
+    }
+    const dialectMap: Record<DatabaseEngine, string> = {
+      mariadb: 'mysql',
+      sqlite: 'sqlite',
+      dameng: 'dm',
+      kingbase: 'kingbase',
+      opengauss: 'opengauss',
+    }
+    const nowIso = new Date().toISOString()
+    const instance: DatabaseInstance = {
+      id: state.nextDatabaseId++,
+      name,
+      engine,
+      version: str(body.version, '—'),
+      role: str(body.role, 'primary') as DatabaseInstance['role'],
+      dialect: dialectMap[engine],
+      host,
+      port: num(body.port, 0) || undefined,
+      database,
+      user: str(body.user, '—'),
+      status: 'degraded',
+      schemaVersion: str(body.schemaVersion, '—'),
+      pool: { maxOpen: num(body.maxOpen, 20), maxIdle: num(body.maxIdle, 5) },
+      readonly: body.readonly === true,
+      encrypted: body.encrypted !== false,
+      isDefault: false,
+      lastCheckedAt: nowIso,
+      updatedAt: nowIso,
+    }
+    state.databases.push(instance)
+    addAudit(principal.user, 'SYS_DATABASE_REGISTERED', 'database', String(instance.id), {
+      risk: 'high',
+      detail: { name, engine, host, database },
+    })
+    ok(res, instance, 201)
+    return true
+  }
+
+  const databaseMatch = /^\/api\/v1\/databases\/(\d+)(\/test)?$/.exec(path)
+  if (databaseMatch) {
+    const id = Number(databaseMatch[1])
+    const action = databaseMatch[2] ?? ''
+    const instance = state.databases.find((item) => item.id === id)
+    if (!instance) {
+      fail(res, 404, 'NOT_FOUND', '数据库实例不存在')
+      return true
+    }
+    if (!action && method === 'PUT') {
+      const principal = requirePerm(req, res, 'system:database:update')
+      if (!principal) return true
+      const body = await readBody(req)
+      instance.name = str(body.name, instance.name)
+      instance.host = str(body.host, instance.host)
+      instance.port = num(body.port, instance.port ?? 0) || undefined
+      instance.database = str(body.database, instance.database)
+      instance.user = str(body.user, instance.user)
+      instance.pool = {
+        maxOpen: num(body.maxOpen, instance.pool.maxOpen),
+        maxIdle: num(body.maxIdle, instance.pool.maxIdle),
+      }
+      instance.readonly = typeof body.readonly === 'boolean' ? body.readonly : instance.readonly
+      instance.encrypted = typeof body.encrypted === 'boolean' ? body.encrypted : instance.encrypted
+      instance.updatedAt = new Date().toISOString()
+      addAudit(principal.user, 'SYS_DATABASE_UPDATED', 'database', String(instance.id), {
+        risk: 'high',
+        detail: { name: instance.name },
+      })
+      ok(res, instance)
+      return true
+    }
+    if (action === '/test' && method === 'POST') {
+      const principal = requirePerm(req, res, 'system:database:execute')
+      if (!principal) return true
+      const reachable =
+        !instance.lastError && !instance.host.includes('fail') && instance.status !== 'unavailable'
+      const nowIso = new Date().toISOString()
+      instance.status = reachable ? 'connected' : 'unavailable'
+      instance.lastCheckedAt = nowIso
+      instance.lastError = reachable ? undefined : instance.lastError ?? '连接超时，请检查网络与白名单'
+      addAudit(principal.user, 'SYS_DATABASE_TESTED', 'database', String(instance.id), {
+        result: reachable ? 'success' : 'failure',
+        risk: reachable ? 'low' : 'medium',
+        detail: { engine: instance.engine, host: instance.host },
+      })
+      ok(res, {
+        reachable,
+        latencyMs: reachable ? 6 + Math.floor(Math.random() * 20) : 0,
+        serverVersion: instance.version,
+        charset: instance.engine === 'mariadb' ? 'utf8mb4' : 'UTF8',
+        testedAt: nowIso,
+        message: reachable ? '连接成功，账号权限与字符集校验通过' : instance.lastError,
+      })
+      return true
+    }
+  }
+
+  // ---- audit archive ----
+  if (path === '/api/v1/audit/archive/policy' && method === 'GET') {
+    if (!requirePerm(req, res, 'audit:archive:view')) return true
+    ok(res, state.archivePolicy)
+    return true
+  }
+
+  if (path === '/api/v1/audit/archive/policy' && method === 'PUT') {
+    const principal = requirePerm(req, res, 'audit:archive:update')
+    if (!principal) return true
+    const body = await readBody(req)
+    const retentionDays = num(body.retentionDays, state.archivePolicy.retentionDays)
+    if (!Number.isInteger(retentionDays) || retentionDays < 180 || retentionDays > 3650) {
+      fail(res, 400, 'INVALID_ARGUMENT', '请求参数不合法', { retentionDays: '在线留存不得低于 180 天' })
+      return true
+    }
+    const destination = str(body.destination, state.archivePolicy.destination) as ArchiveDestination
+    if (!['local_worm', 'object_storage', 'nas'].includes(destination)) {
+      fail(res, 400, 'INVALID_ARGUMENT', '请求参数不合法', { destination: '不支持的归档目标' })
+      return true
+    }
+    state.archivePolicy = {
+      ...state.archivePolicy,
+      retentionDays,
+      destination,
+      schedule: str(body.schedule, state.archivePolicy.schedule),
+      enabled: typeof body.enabled === 'boolean' ? body.enabled : state.archivePolicy.enabled,
+      encrypted: typeof body.encrypted === 'boolean' ? body.encrypted : state.archivePolicy.encrypted,
+      updatedBy: principal.user.username,
+      updatedAt: new Date().toISOString(),
+    }
+    const retentionConfig = state.configs.find((item) => item.key === 'audit.retention_days')
+    if (retentionConfig) retentionConfig.value = String(retentionDays)
+    addAudit(principal.user, 'AUDIT_ARCHIVE_POLICY_UPDATED', 'audit_archive', 'policy', {
+      risk: 'high',
+      detail: { retentionDays, destination },
+    })
+    ok(res, state.archivePolicy)
+    return true
+  }
+
+  if (path === '/api/v1/audit/archives' && method === 'GET') {
+    if (!requirePerm(req, res, 'audit:archive:view')) return true
+    ok(res, state.auditArchives)
+    return true
+  }
+
+  if (path === '/api/v1/audit/archives' && method === 'POST') {
+    const principal = requirePerm(req, res, 'audit:archive:execute')
+    if (!principal) return true
+    if (!state.archivePolicy.enabled) {
+      fail(res, 409, 'CONFLICT', '归档策略未启用')
+      return true
+    }
+    const latest = state.audits[0]
+    if (!latest) {
+      fail(res, 400, 'INVALID_ARGUMENT', '暂无可归档的审计记录')
+      return true
+    }
+    const id = state.nextArchiveId++
+    const batch: (typeof auditArchives)[number] = {
+      id,
+      batchNo: `ARC-${new Date().getFullYear()}-${String(id).padStart(4, '0')}`,
+      fromSeq: Math.max(1, latest.seq - 499),
+      toSeq: latest.seq,
+      fromAt: new Date(Date.now() - 6 * 3_600_000).toISOString(),
+      toAt: new Date().toISOString(),
+      eventCount: Math.min(500, latest.seq),
+      sizeBytes: 2_621_440,
+      destination: state.archivePolicy.destination,
+      hash: '9'.repeat(64),
+      signature: 'MEUCIQD...archive...',
+      status: 'archived',
+      verified: true,
+      archivedAt: new Date().toISOString(),
+    }
+    state.auditArchives.unshift(batch)
+    state.archivePolicy.lastRunAt = new Date().toISOString()
+    addAudit(principal.user, 'AUDIT_ARCHIVED', 'audit_archive', batch.batchNo, {
+      risk: 'high',
+      detail: { fromSeq: batch.fromSeq, toSeq: batch.toSeq, destination: batch.destination },
+    })
+    ok(res, batch, 201)
+    return true
+  }
+
+  const archiveMatch = /^\/api\/v1\/audit\/archives\/(\d+)\/(verify|restore)$/.exec(path)
+  if (archiveMatch && method === 'POST') {
+    const principal = requirePerm(req, res, 'audit:archive:execute')
+    if (!principal) return true
+    const batch = state.auditArchives.find((item) => item.id === Number(archiveMatch[1]))
+    if (!batch) {
+      fail(res, 404, 'NOT_FOUND', '归档批次不存在')
+      return true
+    }
+    if (archiveMatch[2] === 'verify') {
+      batch.verified = true
+      addAudit(principal.user, 'AUDIT_ARCHIVE_VERIFIED', 'audit_archive', batch.batchNo, {
+        risk: 'medium',
+        detail: { fromSeq: batch.fromSeq, toSeq: batch.toSeq },
+      })
+      ok(res, { valid: true, checked: batch.eventCount, verifiedAt: new Date().toISOString() })
+      return true
+    }
+    batch.status = 'restored'
+    batch.restoredAt = new Date().toISOString()
+    addAudit(principal.user, 'AUDIT_ARCHIVE_RESTORED', 'audit_archive', batch.batchNo, {
+      risk: 'high',
+      detail: { fromSeq: batch.fromSeq, toSeq: batch.toSeq },
+    })
+    ok(res, batch)
     return true
   }
 

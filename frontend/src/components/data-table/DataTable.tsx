@@ -433,7 +433,11 @@ export function DataTable<T>({
                       </TableCell>
                     ))}
                     {hasActions && (
-                      <TableCell className="text-right">
+                      <TableCell
+                        className="text-right"
+                        onClick={(event) => event.stopPropagation()}
+                        onKeyDown={(event) => event.stopPropagation()}
+                      >
                         {renderRowActions ? renderRowActions(row) : null}
                         {!renderRowActions && actions ? <RowActions row={row} actions={actions} /> : null}
                       </TableCell>

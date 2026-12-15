@@ -44,6 +44,30 @@ const AuditPage = lazy(() => import('@/pages/Audit').then((module) => ({ default
 const AuditVerifyPage = lazy(() =>
   import('@/pages/AuditVerify').then((module) => ({ default: module.AuditVerifyPage })),
 )
+const AuditArchivePage = lazy(() =>
+  import('@/pages/AuditArchive').then((module) => ({ default: module.AuditArchivePage })),
+)
+const CryptoDevicesPage = lazy(() =>
+  import('@/pages/CryptoDevices').then((module) => ({ default: module.CryptoDevicesPage })),
+)
+const CryptoCertificatesPage = lazy(() =>
+  import('@/pages/CryptoCertificates').then((module) => ({ default: module.CryptoCertificatesPage })),
+)
+const CryptoKeysPage = lazy(() =>
+  import('@/pages/CryptoKeys').then((module) => ({ default: module.CryptoKeysPage })),
+)
+const CryptoAlertsPage = lazy(() =>
+  import('@/pages/CryptoAlerts').then((module) => ({ default: module.CryptoAlertsPage })),
+)
+const DataFieldsPage = lazy(() =>
+  import('@/pages/DataFields').then((module) => ({ default: module.DataFieldsPage })),
+)
+const DataMaskingPage = lazy(() =>
+  import('@/pages/DataMasking').then((module) => ({ default: module.DataMaskingPage })),
+)
+const DatabaseSettingsPage = lazy(() =>
+  import('@/pages/DatabaseSettings').then((module) => ({ default: module.DatabaseSettingsPage })),
+)
 const ProfilePage = lazy(() => import('@/pages/Profile').then((module) => ({ default: module.ProfilePage })))
 const NotFoundPage = lazy(() =>
   import('@/pages/NotFound').then((module) => ({ default: module.NotFoundPage })),
@@ -187,9 +211,17 @@ function AppRoutes() {
               <Route path="/system/positions" element={<PositionsPage />} />
               <Route path="/system/sessions" element={<SessionsPage />} />
               <Route path="/system/config" element={<ConfigPage />} />
+              <Route path="/system/database" element={<DatabaseSettingsPage />} />
               <Route path="/system/license" element={<LicensePage />} />
               <Route path="/audit/events" element={<AuditPage />} />
               <Route path="/audit/verify" element={<AuditVerifyPage />} />
+              <Route path="/audit/archive" element={<AuditArchivePage />} />
+              <Route path="/crypto/devices" element={<CryptoDevicesPage />} />
+              <Route path="/crypto/certificates" element={<CryptoCertificatesPage />} />
+              <Route path="/crypto/keys" element={<CryptoKeysPage />} />
+              <Route path="/crypto/alerts" element={<CryptoAlertsPage />} />
+              <Route path="/data/fields" element={<DataFieldsPage />} />
+              <Route path="/data/masking" element={<DataMaskingPage />} />
               <Route path="/profile" element={<ProfilePage />} />
             </Route>
           </Route>
