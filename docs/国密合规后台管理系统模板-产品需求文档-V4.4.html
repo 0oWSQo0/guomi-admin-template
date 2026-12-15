@@ -1,0 +1,2216 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>国密合规后台管理系统模板 · 产品需求文档 V4.4</title>
+<style>
+  :root{
+    --navy:#0e2c47;
+    --navy2:#173f63;
+    --navy3:#24537f;
+    --red:#a32126;
+    --teal:#0c6b60;
+    --amber:#9a6208;
+    --ink:#1b2432;
+    --muted:#5d6a7a;
+    --line:#dde3ea;
+    --line2:#eef1f5;
+    --bg:#f6f7f9;
+    --soft:#f9fafb;
+  }
+  *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+  html{scroll-behavior:smooth;}
+  body{
+    margin:0;padding:0;color:var(--ink);background:#eceef1;
+    font-family:"Noto Sans CJK SC","Source Han Sans SC","PingFang SC","Microsoft YaHei",sans-serif;
+    font-size:14px;line-height:1.78;
+    -webkit-font-smoothing:antialiased;
+  }
+  .page{max-width:1080px;margin:0 auto;background:#fff;box-shadow:0 0 24px rgba(14,44,71,.10);}
+  .wrap{padding:0 56px 72px;}
+
+  /* ============ 封面 ============ */
+  .cover{
+    position:relative;color:#fff;padding:64px 56px 48px;overflow:hidden;
+    min-height:830px;display:flex;flex-direction:column;
+    background:
+      radial-gradient(1200px 500px at 85% -10%, rgba(35,92,140,.55), transparent 60%),
+      linear-gradient(160deg,#0b2438 0%, #0e2c47 45%, #123a5b 100%);
+  }
+  .cover:after{
+    content:"";position:absolute;right:-120px;bottom:-160px;width:520px;height:520px;border-radius:50%;
+    border:1px solid rgba(255,255,255,.14);
+    box-shadow:0 0 0 60px rgba(255,255,255,.03), 0 0 0 140px rgba(255,255,255,.02);
+  }
+  .cover-top{display:flex;justify-content:space-between;align-items:center;font-size:12px;letter-spacing:.16em;color:rgba(255,255,255,.62);}
+  .brandline{display:flex;align-items:center;gap:10px;}
+  .seal{
+    width:26px;height:26px;border:1px solid rgba(255,255,255,.6);border-radius:4px;
+    display:flex;align-items:center;justify-content:center;font-size:12px;letter-spacing:0;
+    color:#fff;background:rgba(163,33,38,.75);border-color:rgba(255,255,255,.28);
+  }
+  .cover h1{
+    font-family:"Noto Serif CJK SC","Songti SC",serif;
+    font-size:44px;line-height:1.28;margin:76px 0 10px;font-weight:700;letter-spacing:.02em;
+  }
+  .cover h1 span{display:block;font-size:44px;}
+  .cover .sub{
+    font-size:17px;color:rgba(255,255,255,.80);letter-spacing:.06em;margin-bottom:30px;font-weight:400;
+  }
+  .cover .subline{width:64px;height:3px;background:var(--red);margin:0 0 26px;}
+  .cover .abstract{
+    max-width:640px;font-size:13.5px;line-height:1.9;color:rgba(255,255,255,.76);
+    border-left:2px solid rgba(255,255,255,.22);padding-left:16px;
+  }
+  .cover-tags{display:flex;gap:8px;flex-wrap:wrap;margin-top:28px;}
+  .cover-tags span{
+    font-size:11.5px;padding:4px 10px;border:1px solid rgba(255,255,255,.30);
+    border-radius:2px;color:rgba(255,255,255,.88);letter-spacing:.05em;
+  }
+  .cover-meta{
+    margin-top:auto;padding-top:20px;border-top:1px solid rgba(255,255,255,.16);
+    display:grid;grid-template-columns:repeat(4,1fr);gap:18px;position:relative;z-index:2;
+  }
+  .cover-meta div{font-size:11.5px;color:rgba(255,255,255,.55);letter-spacing:.05em;}
+  .cover-meta strong{display:block;margin-top:4px;font-size:14px;color:#fff;font-weight:500;letter-spacing:.02em;}
+
+  /* ============ 文档信息 ============ */
+  .docinfo{padding:34px 56px 8px;}
+  .docinfo h2{border:none;margin:0 0 14px;padding:0;font-size:17px;}
+  .strip{display:flex;gap:0;border:1px solid var(--line);margin:22px 0 4px;}
+  .strip div{flex:1;padding:10px 14px;border-right:1px solid var(--line);background:var(--soft);}
+  .strip div:last-child{border-right:none;}
+  .strip em{display:block;font-style:normal;font-size:11px;color:var(--muted);letter-spacing:.08em;}
+  .strip b{font-size:13px;font-weight:500;}
+
+  /* ============ 排版 ============ */
+  h2{
+    font-family:"Noto Serif CJK SC","Songti SC",serif;
+    font-size:24px;line-height:1.4;color:var(--navy);margin:52px 0 6px;padding-bottom:10px;
+    border-bottom:2px solid var(--navy);position:relative;
+  }
+  h2 .no{font-family:"Noto Sans CJK SC",sans-serif;font-size:13px;color:var(--red);letter-spacing:.18em;display:block;margin-bottom:4px;font-weight:600;}
+  h3{font-size:16.5px;color:var(--navy2);margin:30px 0 10px;font-weight:600;line-height:1.5;}
+  h4{font-size:14px;color:var(--ink);margin:20px 0 8px;font-weight:600;}
+  p{margin:0 0 10px;}
+  ul,ol{margin:8px 0 14px;padding-left:22px;}
+  li{margin:4px 0;}
+  strong{font-weight:600;color:#111a29;}
+  a{color:var(--navy3);text-decoration:none;border-bottom:1px dotted rgba(36,83,127,.4);}
+  .lead{font-size:14.5px;color:#374151;background:var(--soft);border-left:3px solid var(--navy3);padding:12px 16px;margin:14px 0 18px;}
+
+  /* ============ 表格 ============ */
+  .tw{width:100%;overflow-x:auto;margin:14px 0 18px;}
+  table{width:100%;border-collapse:collapse;font-size:12.5px;line-height:1.65;background:#fff;}
+  thead{display:table-header-group;}
+  caption{caption-side:top;text-align:left;font-size:11.5px;color:var(--muted);padding:0 0 6px;letter-spacing:.04em;}
+  th{
+    background:#eef2f7;color:var(--navy);font-weight:600;text-align:left;
+    padding:9px 10px;border:1px solid var(--line);vertical-align:middle;font-size:12px;
+  }
+  td{padding:8px 10px;border:1px solid var(--line);vertical-align:top;}
+  tbody tr:nth-child(even) td{background:#fbfcfd;}
+  td.c,th.c{text-align:center;}
+  .mono{font-family:"JetBrains Mono","SFMono-Regular",Consolas,monospace;font-size:11.5px;letter-spacing:.02em;}
+  .small{font-size:11.5px;color:var(--muted);}
+
+  /* ============ 标记 ============ */
+  .p0,.p1,.p2{
+    display:inline-block;font-size:10.5px;line-height:1.6;padding:0 6px;border-radius:2px;
+    font-weight:600;letter-spacing:.04em;white-space:nowrap;
+  }
+  .p0{background:#fbeaea;color:#9b1c1c;border:1px solid #f3d2d2;}
+  .p1{background:#fdf3e2;color:#8a5a09;border:1px solid #f2e0c4;}
+  .p2{background:#eef1f4;color:#4b5563;border:1px solid #e2e7ec;}
+  .tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:2px;background:#eaf2f0;color:var(--teal);border:1px solid #cfe2de;margin-right:4px;}
+  .tag.red{background:#fbeeee;color:var(--red);border-color:#f0d5d5;}
+  .tag.gray{background:#f2f4f7;color:#55606e;border-color:#e4e8ee;}
+  .dot{font-size:14px;line-height:1;}
+
+  /* ============ 卡片/提示 ============ */
+  .callout{border:1px solid var(--line);border-left:3px solid var(--navy3);background:var(--soft);padding:12px 16px;margin:14px 0;font-size:13px;}
+  .callout .t{font-weight:600;color:var(--navy);margin-bottom:4px;font-size:13px;}
+  .callout.warn{border-left-color:var(--amber);background:#fdf8ee;}
+  .callout.risk{border-left-color:var(--red);background:#fcf5f5;}
+  .callout.ok{border-left-color:var(--teal);background:#f3f9f8;}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;}
+  .card{border:1px solid var(--line);padding:14px 16px;background:#fff;}
+  .card h4{margin:0 0 6px;color:var(--navy);font-size:13.5px;}
+  .card p{margin:0;font-size:12.5px;color:#3d4857;line-height:1.7;}
+  .kpi{border-top:2px solid var(--navy);background:var(--soft);padding:12px 14px;}
+  .kpi b{display:block;font-family:"Noto Serif CJK SC",serif;font-size:22px;color:var(--navy);line-height:1.3;}
+  .kpi span{font-size:11.5px;color:var(--muted);}
+
+  /* ============ 步骤 ============ */
+  .steps{counter-reset:s;margin:14px 0 18px;border-left:1px solid var(--line);padding-left:0;}
+  .step{position:relative;padding:0 0 16px 34px;margin-left:12px;}
+  .step:before{
+    counter-increment:s;content:counter(s);
+    position:absolute;left:-13px;top:1px;width:24px;height:24px;border-radius:50%;
+    background:#fff;border:1px solid var(--navy3);color:var(--navy3);
+    font-size:11px;display:flex;align-items:center;justify-content:center;font-weight:600;
+  }
+  .step b{font-size:13px;color:var(--navy);}
+  .step p{font-size:12.5px;color:#4a5563;margin:2px 0 0;}
+
+  /* ============ 目录 ============ */
+  .toc{padding:8px 56px 10px;}
+  .toc-grid{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(7,auto);grid-auto-flow:column;gap:0 40px;margin-top:10px;}
+  .toc a{
+    display:flex;align-items:baseline;gap:6px;border:none;
+    padding:6px 0;border-bottom:1px solid var(--line2);font-size:13px;color:#2b3644;
+  }
+  .toc a i{font-style:normal;color:var(--red);font-weight:600;min-width:26px;font-size:11.5px;}
+  .toc a span{flex:1;}
+  .toc a em{font-style:normal;font-size:11px;color:#9aa4b1;}
+
+  /* ============ 图 ============ */
+  figure{margin:16px 0 20px;border:1px solid var(--line);padding:14px 14px 8px;background:#fff;}
+  figcaption{font-size:11.5px;color:var(--muted);text-align:center;margin-top:8px;}
+  svg{display:block;width:100%;height:auto;}
+  .svg-text{font-family:"Noto Sans CJK SC","PingFang SC",sans-serif;}
+
+  /* ============ 页脚 ============ */
+  .foot{margin-top:56px;padding-top:16px;border-top:1px solid var(--line);font-size:11px;color:#9aa4b1;display:flex;justify-content:space-between;}
+
+  .printbtn{
+    position:fixed;right:24px;bottom:24px;z-index:99;
+    background:var(--navy);color:#fff;border:none;padding:10px 16px;border-radius:3px;
+    font-size:12.5px;letter-spacing:.06em;cursor:pointer;box-shadow:0 6px 18px rgba(14,44,71,.3);
+    font-family:inherit;
+  }
+  .printbtn:hover{background:var(--navy2);}
+
+  /* ============ 打印 ============ */
+  @page{size:A4;margin:15mm 13mm 16mm;}
+  @media print{
+    body{background:#fff;font-size:10.5pt;line-height:1.65;}
+    .page{max-width:none;box-shadow:none;margin:0;}
+    .wrap{padding:0 0 8mm;}
+    .docinfo,.toc{padding-left:0;padding-right:0;}
+    .cover{min-height:255mm;padding:32mm 16mm 16mm;page-break-after:always;}
+    .cover h1,.cover h1 span{font-size:32pt;}
+    .cover-meta{margin-top:34mm;}
+    .printbtn{display:none;}
+    h2{page-break-after:avoid;font-size:16pt;margin-top:10mm;}
+    h3{page-break-after:avoid;font-size:12pt;}
+    h4{page-break-after:avoid;}
+    table{font-size:8.6pt;}
+    th{padding:4px 5px;}
+    td{padding:4px 5px;}
+    tr{page-break-inside:avoid;}
+    figure,.callout,.card,pre.code{page-break-inside:avoid;}
+    pre.code{font-size:8pt;}
+    .toc{page-break-after:always;}
+    a{color:inherit;border:none;}
+    .cover-tags span{border-color:rgba(255,255,255,.4);}
+  }
+  pre.code{
+    background:#0d1b2a;color:#d7e3f1;border-left:3px solid #2f6f9f;padding:12px 14px;margin:12px 0;
+    overflow-x:auto;font-family:"JetBrains Mono","SFMono-Regular",Consolas,monospace;
+    font-size:11px;line-height:1.75;white-space:pre;border-radius:2px;
+  }
+  pre.code .c{color:#7f9bb5;}
+  pre.code .s{color:#9fd6b4;}
+  .stack{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 14px;}
+  .stack span{font-size:11.5px;padding:3px 9px;border:1px solid var(--line);background:var(--soft);color:#3c4858;border-radius:2px;}
+</style>
+</head>
+<body>
+<div class="page">
+
+<!-- ================= 封面 ================= -->
+<header class="cover">
+  <div class="cover-top">
+    <div class="brandline"><span class="seal">密</span><span>合规产品线 / 平台基座</span></div>
+    <div>开发冻结稿 · 已评审</div>
+  </div>
+
+  <h1><span>国密合规后台管理系统模板</span></h1>
+  <div class="sub">产品需求文档（PRD）V4.4 · 管理基座 · 商用密码 · 身份安全</div>
+  <div class="subline"></div>
+  <div class="abstract">
+    面向政务、国企、金融、能源等行业交付场景，提供前后端一体的管理系统基座与双产品线底座：商用密码产品覆盖密钥、证书与密码服务；身份安全产品覆盖账号、认证、MFA、SSO、权限与审计。内置国密算法应用、密码服务抽象、密钥全生命周期、三员分立与防篡改审计，并将等保三级（应用侧）与密评三级要求映射为可配置、可自检、可出证的产品能力。前端采用 shadcn/ui 设计体系与可配置布局，后端采用 GoFrame v2 单栈，数据库以 MariaDB 11.4 为默认并兼容 SQLite 与国产库，服务器以麒麟为主。
+  </div>
+  <div class="cover-tags">
+    <span>GB/T 22239-2019 等保三级</span>
+    <span>GB/T 39786-2021 密评三级</span>
+    <span>shadcn/ui · React 19</span>
+    <span>GoFrame v2</span>
+    <span>MariaDB 11.4 / SQLite</span>
+    <span>麒麟 V10 · x86 / ARM</span>
+    <span>身份安全（MFA / SSO）</span>
+    <span>Chrome 主基线</span>
+    <span>Go 单栈</span>
+  </div>
+
+  <div class="cover-meta">
+    <div>文档版本<strong>V4.4</strong></div>
+    <div>文档状态<strong>开发冻结稿</strong></div>
+    <div>编制<strong>产品经理</strong></div>
+    <div>更新日期<strong>2026-12-15</strong></div>
+  </div>
+</header>
+
+<!-- ================= 文档信息 ================= -->
+<section class="docinfo">
+  <h2 style="font-size:17px;"><span class="no">DOCUMENT CONTROL</span>文档信息与评审说明</h2>
+
+  <div class="strip">
+    <div><em>适用对象</em><b>政务 / 国企 / 金融 / 能源</b></div>
+    <div><em>合规目标</em><b>等保三级 + 密评三级</b></div>
+    <div><em>技术基座</em><b>React + GoFrame v2</b></div>
+    <div><em>评审结论</em><b>☑ 通过（8 项决策已决）</b></div>
+  </div>
+
+  <div class="tw">
+    <table>
+      <colgroup><col style="width:12%"><col style="width:15%"><col style="width:16%"><col style="width:57%"></colgroup>
+      <thead><tr><th>版本</th><th>日期</th><th>编制 / 修改</th><th>主要变更</th></tr></thead>
+      <tbody>
+        <tr><td><strong>V4.4</strong></td><td>2026-12-15</td><td>产品经理</td><td>UKey 口径定稿：V1.0 不强制 UKey，AUTH-03 改为“口令 + 可选证书/UKey，至少一种密码技术可配置”，仅预留策略与接口；AUTH-05 实机登录留 V1.1；同步版本说明与原型依赖口径</td></tr>
+        <tr><td>V0.1</td><td>2026-12-08</td><td>产品经理</td><td>完成政策与标准梳理、竞品初筛</td></tr>
+        <tr><td>V0.9</td><td>2026-12-12</td><td>产品经理</td><td>补充用户场景、需求清单与合规映射</td></tr>
+        <tr><td>V1.0</td><td>2026-12-15</td><td>产品经理</td><td>形成首版可评审文档：竞品矩阵、产品方案、版本规划与待决事项</td></tr>
+        <tr><td><strong>V2.0</strong></td><td>2026-12-15</td><td>产品经理</td><td>按技术约束重构：基础管理功能全覆盖；前端改为 shadcn/ui + 微交互 + 可配置布局；后端 GoFrame v2 先行、Java 对齐；MariaDB 为主并适配 SQLite/国产库；麒麟为主；版本规划改为双栈路线</td></tr>
+        <tr><td><strong>V4.3</strong></td><td>2026-12-15</td><td>产品经理</td><td>新增 V1.0 Web 安装初始化向导 P0 需求：首次启动检测、数据库配置与连接测试、迁移与种子、管理员初始化、安全基线、许可信息、完成后锁定；补充一次性令牌、访问范围限制与防重复安装</td></tr>
+        <tr><td><strong>V4.2</strong></td><td>2026-12-15</td><td>产品经理</td><td>验收测评事项（等保定级、测评机构、试点项目验收、首次测评基线）统一标记为“开发完成后确认”，从当前开发启动门槛移出；仓库、团队、环境、排期等启动输入不变</td></tr>
+        <tr><td><strong>V4.1</strong></td><td>2026-12-15</td><td>产品经理</td><td>口径修正：不设国密浏览器要求，Chrome 最近三个稳定版本为基线；MariaDB 11.4 为主、10.11 兼容验证；密码机适配数量待启动会决策；国密网关移出 V1.0 标准生产，改为客户可选对接</td></tr>
+        <tr><td><strong>V4.0</strong></td><td>2026-12-15</td><td>产品经理</td><td>开发冻结稿：D1–D8 全部定稿；D5 调整为 Go 单栈，Java 版待模板功能开发完成后再评估；移除 V1.2 Java 对齐计划及双栈契约冻结要求；同步风险、指标与版本矩阵</td></tr>
+        <tr><td><strong>V3.2</strong></td><td>2026-12-15</td><td>产品经理</td><td>并入身份安全 22 项功能清单（M01–M09、N01–N08、O01–O05），按原编号、名称、优先级与归属纳入需求、模块与版本规划；补充编码映射与 IDM 合并说明</td></tr>
+        <tr><td><strong>V3.1</strong></td><td>2026-12-15</td><td>产品经理</td><td>新增开源优先与依赖治理规范：明确选型顺序、准入指标、自研例外、封装边界与评审门禁；新增 DX-05 与通用能力复用率指标</td></tr>
+        <tr><td><strong>V3.0</strong></td><td>2026-12-15</td><td>产品经理</td><td>修正数据库定位：SQLite 改为兼容库，开发/测试/生产统一 MariaDB；浏览器改为 Chrome 为主、国密浏览器可选；补充高级动效组件、前端代码规范、动效图标、GoFrame 工程规范与中间件评估；新增身份安全产品线（IDM）；明确排除多租户、微服务/微前端、代码生成与移动端</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="grid3">
+    <div class="card"><h4>评审关注点 ① 定位</h4><p>“管理基座 + 合规底座”是否成立？能否支撑后续密码类产品直接在其上做业务开发（第 1、4 章）。</p></div>
+    <div class="card"><h4>评审关注点 ② 范围</h4><p>V1.0 是否覆盖管理类系统全部基础功能，同时只做等保三级 + 密评三级的应用侧能力（1.5、3.2 节）。</p></div>
+    <div class="card"><h4>评审关注点 ③ 决策</h4><p>8 项决策（D1–D8）已全部定稿，本文作为开发冻结基线（第 9 章）。</p></div>
+  </div>
+
+  <div class="callout">
+    <div class="t">阅读指引</div>
+    第 1–2 章回答“为什么做、给谁做”；第 3 章是可开发、可测试的需求规格与合规映射；第 4 章回答“凭什么打得过”；第 5 章是 shadcn 前端、GoFrame 后端、多数据库与单栈方案；第 6–7 章是版本与度量；第 8–9 章是风险与决策结论。附录 C 可直接作为交付侧自检清单使用。
+  </div>
+</section>
+
+<!-- ================= 目录 ================= -->
+<section class="toc">
+  <h2 style="font-size:17px;"><span class="no">CONTENTS</span>目录</h2>
+  <div class="toc-grid">
+    <a href="#s0"><i>00</i><span>评审摘要</span><em>一页看懂</em></a>
+    <a href="#s1"><i>01</i><span>背景与机会</span><em>政策 · 痛点 · 目标</em></a>
+    <a href="#s2"><i>02</i><span>用户角色与使用场景</span><em>角色 · 旅程 · 24 个场景</em></a>
+    <a href="#s3"><i>03</i><span>需求规格与合规映射</span><em>120 项需求 · 双矩阵</em></a>
+    <a href="#s4"><i>04</i><span>竞品分析</span><em>6 类玩家 · 定位图</em></a>
+    <a href="#s5"><i>05</i><span>产品方案</span><em>shadcn · GoFrame · 单栈</em></a>
+    <a href="#s6"><i>06</i><span>版本规划</span><em>Go 单栈 → 平台化</em></a>
+    <a href="#s7"><i>07</i><span>成功指标</span><em>北极星与护栏</em></a>
+    <a href="#s8"><i>08</i><span>风险与依赖</span><em>兼容 · 单栈 · 供应链</em></a>
+    <a href="#s9"><i>09</i><span>评审决策结论</span><em>8 项已决</em></a>
+    <a href="#sa"><i>A</i><span>附录 A 术语表</span><em>39 个词条</em></a>
+    <a href="#sb"><i>B</i><span>附录 B 法规与标准清单</span><em>现行有效</em></a>
+    <a href="#sc"><i>C</i><span>附录 C 等保三级应用侧自检清单</span><em>可直接交付</em></a>
+    <a href="#sd"><i>D</i><span>附录 D 信息来源与说明</span><em>公开资料</em></a>
+  </div>
+</section>
+
+<div class="wrap">
+<!-- ================= 0 摘要 ================= -->
+<section id="s0">
+  <h2><span class="no">EXECUTIVE SUMMARY</span>评审摘要</h2>
+
+  <p class="lead">一句话：把“每个管理系统都要重做一遍的基础功能、国密改造与等保证据工作”，做成一套可配置、可扩展、可出证、可持续演进的管理基座。</p>
+
+  <div class="grid3" style="margin:16px 0 8px;">
+    <div class="kpi"><b>120 项</b><span>V1.0 需求条目，其中 P0 68 项</span></div>
+    <div class="kpi"><b>2 条产品线</b><span>商用密码 + 身份安全，共用基座与证据链</span></div>
+    <div class="kpi"><b>14 个模块</b><span>管理基座 + 双产品线 + 扩展 + 数据 + 交付</span></div>
+  </div>
+
+  <h3>三个核心判断</h3>
+  <ol>
+    <li><strong>合规仍是刚需，且必须内建。</strong>《密码法》《商用密码管理条例》与 2025 年 8 月施行的《关键信息基础设施商用密码使用管理规定》把密评变成“运行前置 + 年度义务”；等保 2.0 已把密码技术写入身份鉴别、数据完整性与保密性条款。合规模块不能靠项目现场补。</li>
+    <li><strong>管理模板的竞争焦点已从“功能覆盖”转向“可演进性”。</strong>基础 CRUD 高度同质化，真正决定复用率的是：前端体验与品牌适配、布局与模块的可配置、后端扩展边界、数据库与操作系统的适配成本，以及业务团队能否在其上连续开发 3–5 个产品。</li>
+    <li><strong>技术约束带来三组明确取舍。</strong>① shadcn/React 的设计与动效上限高，浏览器以 Chrome 为主、标准 HTTPS 接入；国密在应用层实现，不设国密浏览器要求；② GoFrame 单二进制在麒麟环境部署优势明显，但 Go 国密生态与密码机 cgo 适配需自建；③ 当前只做 Go 单栈，契约、错误码与模块边界必须稳定，避免未来多语言评估时返工。</li>
+  </ol>
+
+  <h3>本期结论与建议</h3>
+  <div class="tw">
+    <table>
+      <colgroup><col style="width:16%"><col style="width:58%"><col style="width:26%"></colgroup>
+      <thead><tr><th>维度</th><th>结论</th><th>建议</th></tr></thead>
+      <tbody>
+        <tr><td>产品定位</td><td>“管理基座 + 合规底座 + 密码产品孵化基座”，以交付商与产品研发团队为首要客户，不做行业业务应用</td><td>Open Core；社区版建立事实标准</td></tr>
+        <tr><td>产品线</td><td>商用密码产品（密钥、证书、密码服务）与身份安全产品（认证、MFA、SSO、权限、审计）并列，共用管理基座、密码服务与证据链</td><td>两条线独立排期、共享模块，避免重复建设</td></tr>
+        <tr><td>V1.0 范围</td><td>管理类系统全部基础功能 + 等保三级应用侧 + 密评三级应用与数据安全；Go 后端；MariaDB 11.4/SQLite；麒麟</td><td>范围冻结，新增需求进入 V1.1</td></tr>
+        <tr><td>前端路线</td><td>React 19 + shadcn/ui + Tailwind + Motion；设计令牌、布局引擎、模块注册、微交互规范</td><td>先做兼容性验证，再冻结组件规范</td></tr>
+        <tr><td>后端路线</td><td>GoFrame v2 模块化单体单栈交付；Java 版暂不启动，待模板功能开发完成后再评估</td><td>OpenAPI 契约与金样本作为长期资产，不构成双端承诺</td></tr>
+        <tr><td>数据与运行环境</td><td>MariaDB 11.4 为默认（开发、测试、生产一致），10.11 做兼容验证；SQLite 作为单机/边缘兼容项；适配达梦/金仓/openGauss；麒麟 V10（x86/ARM）为主</td><td>方言层与迁移脚本纳入 CI</td></tr>
+        <tr><td>合规边界</td><td>产品不承诺“买了就过等保”，只承诺“应用侧控制项可配置、可验证、可出证”</td><td>对外话术与合同条款需明确边界（见 8.1）</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="callout warn">
+    <div class="t">评审结论（已定稿）</div>
+    ① Open Core：核心框架开源、企业版收费；② 生产环境禁用软密码模块；③ 当前只做 Go 单栈，Java 版待模板完成后再评估。8 项决策均已定稿（第 9 章）。
+  </div>
+</section>
+
+<!-- ================= 1 背景 ================= -->
+<section id="s1">
+  <h2><span class="no">CHAPTER 01</span>背景与机会</h2>
+
+  <h3>1.1 合规环境：三个不可逆的变化</h3>
+  <p>过去十年，政企信息系统的安全建设主线从“边界防护”转向“内生安全 + 密码应用”。对后台管理系统这类承载账号、权限、审计与业务数据的系统而言，变化体现在三处：</p>
+
+  <div class="tw">
+    <table>
+      <colgroup><col style="width:18%"><col style="width:47%"><col style="width:35%"></colgroup>
+      <thead><tr><th>变化</th><th>表现</th><th>对产品的含义</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><strong>从“选配”到“准入”</strong></td>
+          <td>《密码法》确立商用密码应用安全性评估制度；《商用密码管理条例》（2023 修订）要求关基“通过密评方可投入运行，运行后每年至少一次”；《关键信息基础设施商用密码使用管理规定》自 2025-08-01 施行，进一步明确规划、建设、运行三同步。</td>
+          <td>密评能力必须是产品默认能力，而不是项目现场补丁</td>
+        </tr>
+        <tr>
+          <td><strong>从“设备合规”到“应用合规”</strong></td>
+          <td>GB/T 22239-2019 将密码技术写入身份鉴别（两种以上组合、至少一种密码技术）、数据完整性与保密性条款；GB/T 39786-2021 按物理、网络、设备、应用四个层面逐项判定，应用系统自身就是测评对象。</td>
+          <td>只买密码机不等于合规，应用侧必须真正调用密码服务并留下记录</td>
+        </tr>
+        <tr>
+          <td><strong>从“一次性测评”到“持续运营”</strong></td>
+          <td>关基密评每年至少一次；等保测评周期化；密钥轮换、证书到期、配置漂移成为日常运维事件。</td>
+          <td>需要“可运营”的密钥与证据能力，而不是一次性截图</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>1.2 交付侧的真实痛点</h3>
+  <p>以下问题来自交付型项目的共性观察，数值为经验估计，需在第 2 章用户访谈中校准：</p>
+
+  <div class="tw">
+    <table>
+      <colgroup><col style="width:6%"><col style="width:19%"><col style="width:45%"><col style="width:30%"></colgroup>
+      <thead><tr><th class="c">#</th><th>痛点</th><th>典型表现</th><th>代价</th></tr></thead>
+      <tbody>
+        <tr><td class="c">P1</td><td>重复造轮子</td><td>组织、用户、字典、文件、任务、导入导出每个项目重写一遍，实现风格各异</td><td>单项目 15–30 人天重复投入</td></tr>
+        <tr><td class="c">P2</td><td>形似神不似</td><td>只在登录页做了 SM2 加密，敏感数据仍明文入库，密钥写在配置文件里</td><td>测评不通过，整改返工甚至影响验收</td></tr>
+        <tr><td class="c">P3</td><td>密钥失控</td><td>密钥硬编码、多人共用、无轮换、无使用审计，离职后密钥仍有效</td><td>密评“密钥管理”项直接失分，存在重大风险</td></tr>
+        <tr><td class="c">P4</td><td>证据靠人</td><td>测评前手工截图、导出配置、整理日志，版本之间对不上</td><td>每次测评 3–5 人天，且证据可信度低</td></tr>
+        <tr><td class="c">P5</td><td>信创反复踩坑</td><td>达梦/金仓 SQL 兼容、麒麟 ARM 依赖缺失、旧版浏览器与国产内核兼容成本高</td><td>每个项目重新适配，工期不可控</td></tr>
+        <tr><td class="c">P6</td><td>前端体验拖后腿</td><td>组件陈旧、无动效、布局固定，客户演示效果差，换品牌要改大量代码</td><td>投标演示失分，UI 定制成本高</td></tr>
+        <tr><td class="c">P7</td><td>技术栈单一</td><td>模板绑定 Java 或绑定 Vue，团队技能不匹配时无法复用</td><td>交付资源受限，模板复用率低</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="callout">
+    <div class="t">机会点</div>
+    上述痛点具有高度共性，且都发生在“项目交付”与“产品复用”阶段。谁先把这些工作产品化，谁就掌握了交付侧的复用入口——这也是本产品选择“管理基座 + 合规基线 + 可扩展框架”而非“行业应用”的原因。
+  </div>
+
+  <h3>1.3 产品定位</h3>
+  <p>一句话定位：<strong>可持续演进的管理系统基座 + 国密合规底座</strong>。三层价值依次递进，并指向一个长期目标：</p>
+
+  <div class="grid3" style="margin:12px 0 14px;">
+    <div class="card">
+      <h4>① 管理基座：功能齐全</h4>
+      <p>组织、用户、角色、菜单、字典、参数、公告、文件、任务、导入导出、通用列表与表单等基础能力开箱即用，覆盖管理类系统 80% 的共性需求。</p>
+    </div>
+    <div class="card">
+      <h4>② 合规底座：默认就对</h4>
+      <p>国密算法、应用层国密、双因子、三员分立、字段加密、脱敏、防篡改审计默认开启，参数可配置且有安全默认值。</p>
+    </div>
+    <div class="card">
+      <h4>③ 演进基座：能长业务</h4>
+      <p>前端模块注册、布局与主题令牌、后端模块与插件、OpenAPI 契约与模块模板，让业务团队在其上连续开发而不推倒重来。</p>
+    </div>
+  </div>
+
+  <div class="callout ok">
+    <div class="t">长期目标：商用密码 + 身份安全两条产品线的统一底座</div>
+    <strong>商用密码产品线</strong>覆盖密钥管理、证书生命周期、签名验签、时间戳、密码机/云密码服务接入与密评证据；<strong>身份安全产品线</strong>覆盖统一账号、认证编排、MFA、SSO/联邦、权限治理与身份审计。两条线复用同一套组织用户、三员权限、密码服务、审计链与证据包，只需开发各自业务域模块。这是本产品区别于“普通后台模板”的根本点。
+  </div>
+
+  <h3>1.4 产品目标</h3>
+  <div class="tw">
+    <table>
+      <colgroup><col style="width:14%"><col style="width:50%"><col style="width:36%"></colgroup>
+      <thead><tr><th>层级</th><th>目标</th><th>衡量方式</th></tr></thead>
+      <tbody>
+        <tr><td>业务目标</td><td>标准项目中基础功能与合规工作从“按人天开发”变为“按配置启用”，首次测评应用侧不符合项 ≤ 3 项</td><td>交付项目复盘；测评报告不符合项统计</td></tr>
+        <tr><td>用户目标</td><td>前端开发者 30 分钟内完成页面开发；Go 开发者基于统一 API 契约与错误码开发；运维在麒麟离线环境通过 Web 向导一次部署成功</td><td>上手任务完成率与耗时；部署成功率</td></tr>
+        <tr><td>技术目标</td><td>数据库方言可切换（MariaDB（默认）/ SQLite / 国产库）；前端布局与主题可配置；后端模块可插拔；Go 单栈交付且契约稳定</td><td>方言切换改造量；契约测试通过率；模块接入工时</td></tr>
+        <tr><td>长期目标</td><td>成为商用密码与身份安全两条产品线的统一底座，新产品复用率 ≥ 60%</td><td>产品线复用模块统计</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>1.5 不做什么（范围边界）</h3>
+  <ul>
+    <li><strong>不做密码硬件与基础设施</strong>：不生产密码机、UKey、CA/RA 系统，通过标准接口（SDF、PKCS#11、OCSP/CRL）对接。</li>
+    <li><strong>国密网关不随产品交付</strong>：客户已有国密网关时按其 TLCP 能力对接；没有则使用标准 HTTPS，国密能力在应用层实现（SM2 登录加密、SM4 字段加密、SM3 完整性）。</li>
+    <li><strong>不做等保一体机或安全设备</strong>：边界防护、WAF、IDS、堡垒机由客户既有安全体系承担，产品只做应用侧。</li>
+    <li><strong>不做完整 IAM/4A/IGA 套件</strong>：身份安全产品聚焦认证、MFA、SSO、权限与审计；复杂人事主数据、业务流程与客户既有 4A 的深度集成由项目层承担。</li>
+    <li><strong>不做行业业务应用</strong>：审批、CRM、ERP、工单等由项目在其上开发，产品提供示例与扩展点。</li>
+    <li><strong>当前只做 Go 单栈</strong>：不交付 Java 后端，也不冻结双端工期；待模板功能开发完成后再评估 Java 版。</li>
+    <li><strong>不做多租户</strong>：当前版本为单租户交付，不提供租户隔离、租户级密钥与租户运营能力；如未来产品线需要，再单独立项。</li>
+    <li><strong>不做微服务与微前端</strong>：采用模块化单体与构建期模块注册，不引入注册中心、服务拆分、qiankun/Module Federation 运行时。</li>
+    <li><strong>不做产品化代码生成</strong>：不提供表驱动 CRUD 生成器；以模块模板 + 手工开发为主，开发期框架工具（如 gen dao）不作为产品功能。</li>
+    <li><strong>暂不做移动端</strong>：当前只交付 Web 管理端；待模板开发完成、能力稳定后再评估 H5、小程序或 App。</li>
+    <li><strong>不自研密码算法与密码模块</strong>：算法实现使用合规密码库/认证产品，避免“自研算法”的合规风险。</li>
+    <li><strong>不承诺“买了就过等保”</strong>：合规结论由“系统 + 制度 + 运维 + 测评”共同决定，产品只对应用侧控制项负责。</li>
+  </ul>
+</section>
+<!-- ================= 2 用户与场景 ================= -->
+<section id="s2">
+  <h2><span class="no">CHAPTER 02</span>用户角色与使用场景</h2>
+
+  <h3>2.1 角色画像</h3>
+  <p>产品的直接买单方是集成商/交付团队，最终使用方是甲方单位；长期用户还包括公司内部的密码产品研发团队。三类主体的诉求不同，产品必须同时满足“交付效率”“合规可解释”与“可持续开发”。</p>
+
+  <div class="tw">
+    <table>
+      <colgroup><col style="width:13%"><col style="width:23%"><col style="width:31%"><col style="width:10%"><col style="width:23%"></colgroup>
+      <thead><tr><th>角色</th><th>典型画像</th><th>核心诉求</th><th>使用频率</th><th>成功定义</th></tr></thead>
+      <tbody>
+        <tr><td><strong>交付项目经理</strong><br><span class="small">首要客户</span></td><td>张涛，系统集成商项目经理，同时管 3–5 个项目，熟悉等保流程但不懂密码细节</td><td>按期交付、测评一次通过、少投入人力；需要清单、话术、整改说明</td><td>高</td><td>项目验收不被合规卡住</td></tr>
+        <tr><td><strong>前端开发工程师</strong><br><span class="small">首要用户</span></td><td>陈工，React 技术栈，关注设计还原、交互与工程化</td><td>组件齐全、布局可配、动效有规范、主题可换；不想重复写列表与表单</td><td>极高</td><td>30 分钟完成一个业务页面</td></tr>
+        <tr><td><strong>Go 后端开发</strong><br><span class="small">V1.0 主力</span></td><td>李工，熟悉 Go 与云原生，偏好轻量部署</td><td>模块边界清晰、ORM 与方言透明、密码服务一行调用、可本地起服务</td><td>极高</td><td>半天内跑通并新增一个业务模块</td></tr>
+        <tr><td><strong>甲方安全负责人</strong><br><span class="small">合规责任人</span></td><td>王主任，负责单位网络安全与密码应用，需对测评结论签字</td><td>可解释的合规映射、可核验的证据、可追踪的整改</td><td>中</td><td>测评现场快速取证，年度检查无重大不符合</td></tr>
+        <tr><td><strong>三员</strong><br><span class="small">系统/安全/审计管理员</span></td><td>运维人员兼任，职责必须分离，操作需留痕</td><td>权限边界清晰、误操作可恢复、敏感操作有审计</td><td>高</td><td>职责不越界，审计可追溯</td></tr>
+        <tr><td><strong>测评/密评工程师</strong><br><span class="small">间接用户</span></td><td>第三方机构工程师，按标准逐项核查</td><td>配置可见、证据可核验、算法与密钥合规可证明</td><td>低但影响大</td><td>现场取证时间显著缩短</td></tr>
+        <tr><td><strong>商用密码产品团队</strong><br><span class="small">长期用户</span></td><td>公司内部研发，在基座上开发签名验签、密钥管理、证书管理、密评工具等产品</td><td>账号、权限、密钥、审计、证据可直接复用；业务域可独立演进</td><td>持续</td><td>密码类新产品复用率 ≥ 60%</td></tr>
+        <tr><td><strong>身份安全产品团队</strong><br><span class="small">长期用户</span></td><td>公司内部研发，在基座上开发统一认证、MFA、SSO、身份治理等产品</td><td>认证、权限、审计、策略引擎可直接复用；可对接客户 AD/LDAP/4A</td><td>持续</td><td>身份类新产品复用率 ≥ 60%</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>2.2 用户旅程：从投标到年检</h3>
+  <div class="tw">
+    <table>
+      <colgroup><col style="width:12%"><col style="width:30%"><col style="width:32%"><col style="width:26%"></colgroup>
+      <thead><tr><th>阶段</th><th>用户行为</th><th>典型障碍</th><th>产品机会</th></tr></thead>
+      <tbody>
+        <tr><td>① 投标立项</td><td>研读招标文件中的等保、密评、信创条款，评估工作量</td><td>条款笼统，报价缺依据；技术栈被指定</td><td>合规工作分解表 + 信创兼容矩阵</td></tr>
+        <tr><td>② 部署初始化</td><td>在麒麟服务器装环境、建库、初始化管理员</td><td>离线依赖缺失、ARM 包不兼容</td><td>单二进制 + 离线包 + 初始化向导</td></tr>
+        <tr><td>③ 合规配置</td><td>接密码机、装证书、配双因子与审计策略</td><td>密码机型号多、接口不一</td><td>密码服务 SPI + 配置化接入 + 连通性自检</td></tr>
+        <tr><td>④ 业务开发</td><td>用模块注册与模块模板开发业务模块，处理敏感字段</td><td>不知道怎么加密、加密后无法查询</td><td>注解/声明式加密 + 盲索引 + 脱敏组件</td></tr>
+        <tr><td>⑤ 测评整改</td><td>配合等保测评与密评，逐项提供证据</td><td>证据散落、口径不一</td><td>指标映射视图 + 一键证据包</td></tr>
+        <tr><td>⑥ 上线运维</td><td>密钥轮换、证书续期、日志归档、版本升级、年检</td><td>轮换影响业务、到期无提醒</td><td>轮换编排 + 到期预警 + 配置漂移检测</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>2.3 场景清单</h3>
+  <p>按“角色 × 触发条件”整理 24 个场景，覆盖合规、基础管理、业务开发、技术栈、运行环境与身份安全六类。优先级用于版本排期，不代表技术难度。</p>
+
+  <div class="tw">
+    <table>
+      <colgroup><col style="width:6%"><col style="width:18%"><col style="width:11%"><col style="width:23%"><col style="width:30%"><col style="width:6%"><col style="width:6%"></colgroup>
+      <thead><tr><th>ID</th><th>场景</th><th>主要角色</th><th>触发条件</th><th>成功标准</th><th class="c">优先级</th><th class="c">版本</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">S01</td><td>模板初始化与基线自检</td><td>交付/开发</td><td>新项目部署完成</td><td>10 分钟内完成初始化，自检报告无高危项</td><td class="c"><span class="p0">P0</span></td><td class="c">V1.0</td></tr>
+        <tr><td class="mono">S02</td><td>国密双因子登录（可选 UKey）</td><td>业务用户</td><td>访问系统首页</td><td>口令 + 可选证书/UKey 完成认证，至少一种密码技术；V1.0 预留 UKey 策略与接口，不强制实机 UKey，全过程可审计</td><td class="c"><span class="p0">P0</span></td><td class="c">V1.0</td></tr>
+        <tr><td class="mono">S03</td><td>HTTPS 安全接入</td><td>运维</td><td>系统对外发布</td><td>Chrome 通过标准 HTTPS 访问；登录口令与敏感字段在应用层用国密保护；客户有国密网关时可对接 TLCP</td><td class="c"><span class="p0">P0</span></td><td class="c">V1.0</td></tr>
+        <tr><td class="mono">S04</td><td>敏感字段加密存储</td><td>开发</td><td>新增含身份证号的业务表</td><td>声明即加密入库，明文字段不可见</td><td class="c"><span class="p0">P0</span></td><td class="c">V1.0</td></tr>
+        <tr><td class="mono">S05</td><td>加密数据等值查询</td><td>开发/业务用户</td><td>按手机号检索用户</td><td>盲索引命中，查询性能损耗可控</td><td class="c"><span class="p0">P0</span></td><td class="c">V1.0</td></tr>
+        <tr><td class="mono">S06</td><td>列表与导出脱敏</td><td>业务用户</td><td>查看/导出人员名单</td><td>按角色自动脱敏，导出带水印与审批记录</td><td class="c"><span class="p0">P0</span></td><td class="c">V1.0</td></tr>
+        <tr><td class="mono">S07</td><td>密钥轮换</td><td>安全管理员</td><td>到达轮换周期或密钥泄露</td><td>在线轮换，业务无感，旧数据可解</td><td class="c"><span class="p0">P0</span></td><td class="c">V1.0</td></tr>
+        <tr><td class="mono">S08</td><td>三员分立运维</td><td>三员</td><td>日常人员与权限调整</td><td>任一角色无法越权，敏感操作双人复核</td><td class="c"><span class="p0">P0</span></td><td class="c">V1.0</td></tr>
+        <tr><td class="mono">S09</td><td>审计追溯</td><td>审计员/测评方</td><td>发生数据泄露疑点</td><td>5 分钟内定位到人、时间、操作与结果，日志未被篡改</td><td class="c"><span class="p0">P0</span></td><td class="c">V1.0</td></tr>
+        <tr><td class="mono">S10</td><td>重要操作电子签名</td><td>审批人</td><td>授权、导出、删除等高风险操作</td><td>SM2 签名 + 时间戳，事后可验证不可否认</td><td class="c"><span class="p1">P1</span></td><td class="c">V1.1</td></tr>
+        <tr><td class="mono">S11</td><td>测评证据导出</td><td>安全负责人</td><td>等保/密评现场</td><td>30 分钟内导出结构化证据包并被采信</td><td class="c"><span class="p0">P0</span></td><td class="c">V1.0</td></tr>
+        <tr><td class="mono">S12</td><td>信创环境部署</td><td>运维</td><td>客户指定麒麟 + 达梦</td><td>按矩阵部署成功，无 SQL/依赖阻断问题</td><td class="c"><span class="p1">P1</span></td><td class="c">V1.1</td></tr>
+        <tr><td class="mono">S13</td><td>异常登录告警</td><td>安全管理员</td><td>异地/深夜/连续失败</td><td>触发告警并推送，可一键阻断</td><td class="c"><span class="p1">P1</span></td><td class="c">V1.1</td></tr>
+        <tr><td class="mono">S14</td><td>个人信息合规治理</td><td>安全负责人</td><td>上线前个人信息合规自查</td><td>字段级分类分级标签完整，超范围采集可发现</td><td class="c"><span class="p1">P1</span></td><td class="c">V2.0</td></tr>
+        <tr><td class="mono">S15</td><td>基础管理开箱即用</td><td>交付/管理员</td><td>新系统初始化完成</td><td>组织、用户、角色、字典、公告、文件、任务、导入导出均可直接使用</td><td class="c"><span class="p0">P0</span></td><td class="c">V1.0</td></tr>
+        <tr><td class="mono">S16</td><td>业务模块快速搭建</td><td>前后端开发</td><td>新增一个业务域</td><td>复制模块模板，手工开发 Go CRUD、前端页面、菜单权限与迁移脚本，半天内可联调</td><td class="c"><span class="p0">P0</span></td><td class="c">V1.0</td></tr>
+        <tr><td class="mono">S17</td><td>品牌与布局配置</td><td>前端/交付</td><td>客户要求换品牌、换布局</td><td>通过令牌与布局配置完成，不改业务代码</td><td class="c"><span class="p1">P1</span></td><td class="c">V1.1</td></tr>
+        <tr><td class="mono">S18</td><td>数据库切换</td><td>开发/运维</td><td>开发、测试、生产统一 MariaDB；客户要求 SQLite 或国产库</td><td>切换连接与方言即可运行，迁移脚本通过</td><td class="c"><span class="p0">P0</span></td><td class="c">V1.0</td></tr>
+        <tr><td class="mono">S19</td><td>麒麟离线部署</td><td>运维</td><td>客户内网无外网、ARM 服务器</td><td>使用离线包一次部署成功，服务开机自启</td><td class="c"><span class="p0">P0</span></td><td class="c">V1.0</td></tr>
+        <tr><td class="mono">S20</td><td>Java 版评估（暂不启动）</td><td>架构师</td><td>模板功能开发完成、客户提出 Java 需求</td><td>评估契约复用、数据模型与维护成本，形成立项建议，不进入排期</td><td class="c"><span class="p2">P2</span></td><td class="c">待评估</td></tr>
+        <tr><td class="mono">S21</td><td>统一身份目录同步</td><td>身份产品团队</td><td>客户已有 AD/LDAP/HR</td><td>账号自动同步、离职联动停用、孤儿账号可发现</td><td class="c"><span class="p1">P1</span></td><td class="c">V1.1</td></tr>
+        <tr><td class="mono">S22</td><td>MFA 与 SSO 产品化</td><td>身份产品团队</td><td>客户要求统一登录与多因子</td><td>按应用配置认证链，支持 OIDC/SAML/CAS 接入与单点登出</td><td class="c"><span class="p1">P1</span></td><td class="c">V1.1</td></tr>
+        <tr><td class="mono">S23</td><td>权限复核与职责分离</td><td>安全负责人</td><td>季度权限复核或审计整改</td><td>自动生成复核任务，识别越权与职责冲突并留痕</td><td class="c"><span class="p1">P1</span></td><td class="c">V1.1</td></tr>
+        <tr><td class="mono">S24</td><td>首次部署初始化</td><td>运维</td><td>全新环境首次启动、数据库为空</td><td>通过 Web 向导完成数据库、迁移、管理员与安全基线；安装完成后入口锁定，重复安装被拒</td><td class="c"><span class="p0">P0</span></td><td class="c">V1.0</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>2.4 关键场景详述</h3>
+
+  <h4>场景 A：交付团队在 3 天内完成一个合规基线可交付的系统</h4>
+  <p><strong>用户故事：</strong>作为交付项目经理，我希望新项目部署后既能拿到完整的管理功能，又能自动获得一套符合等保三级应用侧要求的基线配置，这样我不需要再向客户解释“为什么这里没做加密”。</p>
+  <div class="steps">
+    <div class="step"><b>部署与初始化</b><p>在麒麟服务器执行离线部署包，进入初始化向导：创建组织、设置三员账号、导入或签发双证书、配置密码机地址、选择数据库方言。</p></div>
+    <div class="step"><b>基础功能就绪</b><p>组织、用户、角色、字典、公告、文件、任务、导入导出等模块直接可用，无需二次开发。</p></div>
+    <div class="step"><b>基线自检</b><p>系统自动执行 60+ 项检查（默认口令、审计开关、会话超时、加密字段覆盖、证书有效期等），输出分级报告。</p></div>
+    <div class="step"><b>业务开发</b><p>开发者通过模块注册与模块模板新增业务域，敏感字段声明加密，前端使用统一列表/表单模板。</p></div>
+    <div class="step"><b>出具基线报告</b><p>导出 PDF 基线报告，作为内部交付物提交甲方。</p></div>
+  </div>
+  <div class="callout ok">
+    <div class="t">验收标准</div>
+    Given 一套全新麒麟环境，When 按向导完成初始化并执行自检，Then 基础管理模块全部可用、高危项为 0、中危项 ≤ 3 且均有处置建议，报告可在 1 分钟内导出。
+  </div>
+
+  <h4>场景 B：安全管理员完成密钥轮换且业务无感</h4>
+  <p><strong>用户故事：</strong>作为安全管理员，我希望在不停止业务的情况下轮换数据加密密钥，并且能证明轮换过程合规、可回滚。</p>
+  <div class="steps">
+    <div class="step"><b>发起轮换</b><p>选择密钥范围（字段/应用/全局），系统生成新版本密钥并由 HSM 内 KEK 保护。</p></div>
+    <div class="step"><b>双人复核</b><p>按策略要求第二人审批，审批动作本身被签名并审计。</p></div>
+    <div class="step"><b>渐进式重加密</b><p>后台任务分批重加密历史数据，记录进度与失败明细；新旧版本并存，读取时按版本解密。</p></div>
+    <div class="step"><b>验证与归档</b><p>抽样校验一致性，旧密钥进入归档状态（仅解密），到期后销毁并留存销毁记录。</p></div>
+  </div>
+  <div class="callout ok">
+    <div class="t">验收标准</div>
+    Given 存量 100 万条加密记录，When 执行轮换，Then 业务读写不中断、无解密失败；轮换全过程在审计中可还原，且可一键回滚到上一版本。
+  </div>
+
+  <h4>场景 C：业务团队在模板上连续开发第二个产品</h4>
+  <p><strong>用户故事：</strong>作为密码产品团队，我希望新产品的账号、权限、密钥、审计直接复用基座，只开发业务域，而不是复制一套后台再改。</p>
+  <div class="grid2" style="margin:10px 0 6px;">
+    <div class="card"><h4>复用部分</h4><p>登录与双因子、三员权限、组织用户、字典参数、文件、审计链、密钥服务、证据包、布局与主题。</p></div>
+    <div class="card"><h4>新增部分</h4><p>业务域模块（如证书管理、签名验签记录、密码机监控）、领域事件订阅、专属仪表盘与报表。</p></div>
+  </div>
+  <div class="callout ok">
+    <div class="t">验收标准</div>
+    Given 已有基座，When 新增一个密码产品业务域，Then 只新增业务模块与菜单，不修改基座核心代码；模块接入工时 ≤ 1 人天，权限与审计自动生效。
+  </div>
+
+  <h3>2.5 场景与版本映射</h3>
+  <div class="tw">
+    <table>
+      <colgroup><col style="width:14%"><col style="width:52%"><col style="width:34%"></colgroup>
+      <thead><tr><th>版本</th><th>覆盖场景</th><th>版本主题</th></tr></thead>
+      <tbody>
+        <tr><td>V1.0（Go）</td><td>S01–S09、S11、S15、S16、S18、S19、S24</td><td>管理基础全覆盖 + 合规基线 + Web 初始化 + 多库/麒麟</td></tr>
+        <tr><td>V1.1（Go）</td><td>S10、S12、S13、S17、S21、S22、S23</td><td>不可否认、信创、品牌布局、持续监控</td></tr>
+        <tr><td>待评估</td><td>S20</td><td>Java 版评估（不排期）</td></tr>
+        <tr><td>V2.0</td><td>S14、行业模板、双产品线模板</td><td>平台化与生态</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+<!-- ================= 3 需求 ================= -->
+<section id="s3">
+  <h2><span class="no">CHAPTER 03</span>需求规格与合规映射</h2>
+
+  <p class="lead">本章是开发与测试的直接依据。需求按 14 个模块编号，优先级采用 P0（V1.0 必须）/P1（V1.1）/P2（后续）三级；每条需求均可追溯到第 3.4 节的等保或密评条款。基础管理功能按“开箱即用”标准定义，不以示例或半成品交付。</p>
+
+  <h3>3.1 功能架构</h3>
+  <p>架构遵循七条原则：<strong>基础功能完整</strong>、<strong>前端配置化</strong>、<strong>后端模块化</strong>、<strong>密码服务分层</strong>、<strong>数据库方言隔离</strong>、<strong>契约先行</strong>、<strong>开源优先（通用能力先复用）</strong>。前端、后端、数据库、运行环境四层均可独立替换或扩展。</p>
+
+  <figure>
+    <svg viewBox="0 0 1000 636" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="产品功能架构图">
+      <defs>
+        <style>
+          .lb{font:600 12px "Noto Sans CJK SC",sans-serif;fill:#ffffff;}
+          .bx{fill:#ffffff;stroke:#cfd8e3;stroke-width:1;}
+          .bt{font:500 12.5px "Noto Sans CJK SC",sans-serif;fill:#1b2432;}
+          .st{font:400 10px "Noto Sans CJK SC",sans-serif;fill:#6b7684;}
+          .lay{fill:#0e2c47;}
+          .layt{font:600 13px "Noto Sans CJK SC",sans-serif;fill:#ffffff;letter-spacing:1px;}
+          .crypto{fill:#f2f9f7;stroke:#9ec9c1;}
+          .comp{fill:#fdf7f2;stroke:#e3c9ae;}
+        </style>
+      </defs>
+
+      <!-- 展示层 -->
+      <rect class="lay" x="14" y="14" width="88" height="58" rx="2"/>
+      <text class="layt" x="58" y="48" text-anchor="middle">展示层</text>
+      <rect class="bx" x="112" y="14" width="186" height="58" rx="2"/>
+      <text class="bt" x="205" y="37" text-anchor="middle">React 管理端</text>
+      <text class="st" x="205" y="54" text-anchor="middle">shadcn/ui + Tailwind</text>
+      <rect class="bx" x="304" y="14" width="146" height="58" rx="2"/>
+      <text class="bt" x="377" y="37" text-anchor="middle">布局与主题引擎</text>
+      <text class="st" x="377" y="54" text-anchor="middle">JSON 配置 · 设计令牌</text>
+      <rect class="bx" x="456" y="14" width="146" height="58" rx="2"/>
+      <text class="bt" x="529" y="37" text-anchor="middle">动效与交互</text>
+      <text class="st" x="529" y="54" text-anchor="middle">Motion · 微交互</text>
+      <rect class="bx" x="608" y="14" width="148" height="58" rx="2"/>
+      <text class="bt" x="682" y="37" text-anchor="middle">扩展模块</text>
+      <text class="st" x="682" y="54" text-anchor="middle">路由 · 菜单 · 插槽</text>
+
+      <!-- 接入层 -->
+      <rect class="lay" x="14" y="86" width="88" height="58" rx="2"/>
+      <text class="layt" x="58" y="120" text-anchor="middle">接入层</text>
+      <rect class="bx" x="112" y="86" width="196" height="58" rx="2"/>
+      <text class="bt" x="210" y="109" text-anchor="middle">标准 HTTPS</text>
+      <text class="st" x="210" y="126" text-anchor="middle">TLS 1.3 · 客户网关可选</text>
+      <rect class="bx" x="314" y="86" width="142" height="58" rx="2"/>
+      <text class="bt" x="385" y="109" text-anchor="middle">负载均衡</text>
+      <text class="st" x="385" y="126" text-anchor="middle">会话保持 / 健康检查</text>
+      <rect class="bx" x="462" y="86" width="142" height="58" rx="2"/>
+      <text class="bt" x="533" y="109" text-anchor="middle">接口安全</text>
+      <text class="st" x="533" y="126" text-anchor="middle">签名 · 防重放 · 限流</text>
+      <rect class="bx" x="610" y="86" width="146" height="58" rx="2"/>
+      <text class="bt" x="683" y="109" text-anchor="middle">终端管控</text>
+      <text class="st" x="683" y="126" text-anchor="middle">IP 白名单 · 堡垒机</text>
+
+      <!-- 应用层 -->
+      <rect class="lay" x="14" y="158" width="88" height="112" rx="2"/>
+      <text class="layt" x="58" y="218" text-anchor="middle">应用层</text>
+      <rect class="bx" x="112" y="158" width="205" height="52" rx="2"/>
+      <text class="bt" x="214" y="179" text-anchor="middle">身份安全</text>
+      <text class="st" x="214" y="196" text-anchor="middle">认证 · MFA · SSO</text>
+      <rect class="bx" x="323" y="158" width="205" height="52" rx="2"/>
+      <text class="bt" x="425" y="179" text-anchor="middle">权限与治理</text>
+      <text class="st" x="425" y="196" text-anchor="middle">RBAC · 数据权限 · SoD</text>
+      <rect class="bx" x="534" y="158" width="222" height="52" rx="2"/>
+      <text class="bt" x="645" y="179" text-anchor="middle">系统基础模块</text>
+      <text class="st" x="645" y="196" text-anchor="middle">组织 · 用户 · 字典 · 文件 · 任务</text>
+      <rect class="bx" x="112" y="218" width="205" height="52" rx="2"/>
+      <text class="bt" x="214" y="239" text-anchor="middle">审计中心</text>
+      <text class="st" x="214" y="256" text-anchor="middle">链式校验 · 检索 · 告警</text>
+      <rect class="bx" x="323" y="218" width="205" height="52" rx="2"/>
+      <text class="bt" x="425" y="239" text-anchor="middle">合规引擎</text>
+      <text class="st" x="425" y="256" text-anchor="middle">基线自检 · 指标映射 · 证据包</text>
+      <rect class="bx" x="534" y="218" width="222" height="52" rx="2"/>
+      <text class="bt" x="645" y="239" text-anchor="middle">业务示例 / 模块模板</text>
+      <text class="st" x="645" y="256" text-anchor="middle">可复制模块 · 示例</text>
+
+      <!-- 扩展层 -->
+      <rect class="lay" x="14" y="290" width="88" height="62" rx="2"/>
+      <text class="layt" x="58" y="326" text-anchor="middle">扩展层</text>
+      <rect class="bx" x="112" y="290" width="156" height="62" rx="2"/>
+      <text class="bt" x="190" y="314" text-anchor="middle">前端模块注册</text>
+      <text class="st" x="190" y="332" text-anchor="middle">路由 · 菜单 · 插槽</text>
+      <rect class="bx" x="274" y="290" width="156" height="62" rx="2"/>
+      <text class="bt" x="352" y="314" text-anchor="middle">后端插件机制</text>
+      <text class="st" x="352" y="332" text-anchor="middle">模块 · 依赖 · 生命周期</text>
+      <rect class="bx" x="436" y="290" width="156" height="62" rx="2"/>
+      <text class="bt" x="514" y="314" text-anchor="middle">API 契约</text>
+      <text class="st" x="514" y="332" text-anchor="middle">OpenAPI · 错误码</text>
+      <rect class="bx" x="598" y="290" width="158" height="62" rx="2"/>
+      <text class="bt" x="677" y="314" text-anchor="middle">事件与钩子</text>
+      <text class="st" x="677" y="332" text-anchor="middle">领域事件 · 幂等</text>
+
+      <!-- 密码层 -->
+      <rect class="lay" x="14" y="368" width="88" height="82" rx="2"/>
+      <text class="layt" x="58" y="414" text-anchor="middle">密码层</text>
+      <rect class="crypto" x="112" y="368" width="212" height="82" rx="2"/>
+      <text class="bt" x="218" y="392" text-anchor="middle">密码服务 SDK</text>
+      <text class="st" x="218" y="410" text-anchor="middle">Go 单栈实现</text>
+      <text class="st" x="218" y="427" text-anchor="middle">统一接口 · 用途隔离</text>
+      <rect class="bx" x="330" y="368" width="132" height="82" rx="2"/>
+      <text class="bt" x="396" y="398" text-anchor="middle">软件实现</text>
+      <text class="st" x="396" y="416" text-anchor="middle">Tongsuo · BC</text>
+      <text class="st" x="396" y="433" text-anchor="middle">仅开发测试</text>
+      <rect class="bx" x="468" y="368" width="142" height="82" rx="2"/>
+      <text class="bt" x="539" y="398" text-anchor="middle">密码机 / 密码卡</text>
+      <text class="st" x="539" y="416" text-anchor="middle">SDF · PKCS#11</text>
+      <text class="st" x="539" y="433" text-anchor="middle">密钥不出设备</text>
+      <rect class="bx" x="616" y="368" width="140" height="82" rx="2"/>
+      <text class="bt" x="686" y="398" text-anchor="middle">云密码服务</text>
+      <text class="st" x="686" y="416" text-anchor="middle">KMS / 签名验签</text>
+      <text class="st" x="686" y="433" text-anchor="middle">按客户环境选型</text>
+
+      <!-- 数据层 -->
+      <rect class="lay" x="14" y="466" width="88" height="82" rx="2"/>
+      <text class="layt" x="58" y="512" text-anchor="middle">数据层</text>
+      <rect class="bx" x="112" y="466" width="172" height="82" rx="2"/>
+      <text class="bt" x="198" y="496" text-anchor="middle">MariaDB（主）</text>
+      <text class="st" x="198" y="514" text-anchor="middle">11.4 主 · 10.11 兼容</text>
+      <text class="st" x="198" y="531" text-anchor="middle">utf8mb4 · InnoDB</text>
+      <rect class="bx" x="290" y="466" width="128" height="82" rx="2"/>
+      <text class="bt" x="354" y="496" text-anchor="middle">SQLite</text>
+      <text class="st" x="354" y="514" text-anchor="middle">单机 / 边缘兼容</text>
+      <text class="st" x="354" y="531" text-anchor="middle">纯 Go 驱动</text>
+      <rect class="bx" x="424" y="466" width="150" height="82" rx="2"/>
+      <text class="bt" x="499" y="496" text-anchor="middle">国产数据库</text>
+      <text class="st" x="499" y="514" text-anchor="middle">达梦 · 金仓</text>
+      <text class="st" x="499" y="531" text-anchor="middle">openGauss</text>
+      <rect class="bx" x="580" y="466" width="176" height="82" rx="2"/>
+      <text class="bt" x="668" y="496" text-anchor="middle">审计库（独立）</text>
+      <text class="st" x="668" y="514" text-anchor="middle">只追加 · WORM</text>
+      <text class="st" x="668" y="531" text-anchor="middle">与业务库物理隔离</text>
+
+      <!-- 运行环境 -->
+      <rect class="lay" x="14" y="564" width="88" height="52" rx="2"/>
+      <text class="layt" x="58" y="595" text-anchor="middle">运行环境</text>
+      <rect class="bx" x="112" y="564" width="210" height="52" rx="2"/>
+      <text class="bt" x="217" y="586" text-anchor="middle">麒麟 V10（主）</text>
+      <text class="st" x="217" y="603" text-anchor="middle">x86_64 · aarch64</text>
+      <rect class="bx" x="328" y="564" width="200" height="52" rx="2"/>
+      <text class="bt" x="428" y="586" text-anchor="middle">统信 UOS</text>
+      <text class="st" x="428" y="603" text-anchor="middle">兼容验证</text>
+      <rect class="bx" x="534" y="564" width="222" height="52" rx="2"/>
+      <text class="bt" x="645" y="586" text-anchor="middle">容器 / 物理机 / 信创云</text>
+      <text class="st" x="645" y="603" text-anchor="middle">单二进制 · systemd · Helm</text>
+
+      <!-- 右侧合规证据 -->
+      <rect class="comp" x="772" y="158" width="214" height="390" rx="2"/>
+      <text class="bt" x="879" y="184" text-anchor="middle" style="fill:#8a5a09;">合规证据与运营</text>
+      <line x1="796" y1="194" x2="962" y2="194" stroke="#e3c9ae"/>
+      <text class="st" x="792" y="218">· 等保 / 密评指标映射</text>
+      <text class="st" x="792" y="244">· 基线自检（60+ 项）</text>
+      <text class="st" x="792" y="270">· 配置快照与漂移检测</text>
+      <text class="st" x="792" y="296">· 密钥 / 证书清单</text>
+      <text class="st" x="792" y="322">· 审计样本与链校验</text>
+      <text class="st" x="792" y="348">· 证据包导出（签名 + 时间戳）</text>
+      <text class="st" x="792" y="374">· 整改工单与复测</text>
+      <text class="st" x="792" y="400">· 测评口径话术库</text>
+      <text class="st" x="792" y="436" style="fill:#8a5a09;">输出：PDF / Excel / JSON</text>
+      <text class="st" x="792" y="456" style="fill:#8a5a09;">对象：测评机构、甲方、审计</text>
+      <text class="st" x="792" y="490" style="fill:#8a5a09;">复用：密码产品业务域</text>
+      <text class="st" x="792" y="510">账号 / 权限 / 密钥 / 审计</text>
+    </svg>
+    <figcaption>图 3-1　功能架构：展示、接入、应用、扩展、密码、数据与运行环境七层，右侧为贯穿各层的合规证据能力</figcaption>
+  </figure>
+
+  <h4>3.1.1 产品线与模块映射</h4>
+  <div class="tw">
+    <table>
+      <colgroup><col style="width:16%"><col style="width:22%"><col style="width:42%"><col style="width:20%"></colgroup>
+      <thead><tr><th>产品线</th><th>覆盖模块</th><th>产品化形态</th><th>起始版本</th></tr></thead>
+      <tbody>
+        <tr><td><strong>商用密码产品</strong></td><td>CRYPTO、NET、COMP</td><td>密钥管理、证书生命周期、签名验签、时间戳、密码机/云密码服务接入、密评证据</td><td>V1.0</td></tr>
+        <tr><td><strong>身份安全产品</strong></td><td>AUTH、AUTHZ、IDM、AUDIT</td><td>统一身份目录、认证编排、MFA、SSO/联邦、权限治理、身份审计</td><td>V1.0</td></tr>
+        <tr><td><strong>管理基座</strong></td><td>SYS、UI、PLUG、DB、OPS、DX</td><td>组织与基础管理、设计体系、扩展机制、多数据库、麒麟部署</td><td>V1.0</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="small">两条产品线不是两套系统：共用组织用户、密码服务、审计链与部署形态，通过模块装配决定交付形态；身份安全产生的事件同样进入统一审计链与证据包。</p>
+
+  <h3>3.2 需求清单</h3>
+
+  <div class="callout warn">
+    <div class="t">本期明确排除（不在需求与版本范围内）</div>
+    <ul style="margin:6px 0 0;">
+      <li><strong>多租户</strong>：单租户交付，不做租户隔离、租户级密钥与租户运营；未来若产品线需要再单独立项。</li>
+      <li><strong>微服务 / 微前端</strong>：模块化单体 + 构建期模块注册；不做服务拆分、注册中心、运行时微前端。</li>
+      <li><strong>产品化代码生成</strong>：不做表驱动 CRUD 生成器；以模块模板和手工开发为主，框架自带开发工具不计入产品功能。</li>
+      <li><strong>移动端</strong>：本期只做 Web 管理端；模板开发完成后再评估移动端。</li>
+    </ul>
+  </div>
+
+  <h4>A. 身份认证（AUTH）</h4>
+  <div class="tw">
+    <table>
+      <colgroup><col style="width:11%"><col style="width:18%"><col style="width:35%"><col style="width:8%"><col style="width:28%"></colgroup>
+      <thead><tr><th>编号</th><th>需求</th><th>关键规则 / 说明</th><th class="c">优先级</th><th>验收要点</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">AUTH-01</td><td>统一账号与唯一标识</td><td>账号全局唯一；支持组织机构、岗位、兼职；账号状态机（正常/锁定/停用/待激活）</td><td class="c"><span class="p0">P0</span></td><td>重复账号无法创建；停用后立即失效</td></tr>
+        <tr><td class="mono">AUTH-02</td><td>口令策略</td><td>长度 ≥ 8、≥ 3 类字符、90 天强制更换、不得重复最近 5 次、弱口令库校验；策略可按组织/角色配置</td><td class="c"><span class="p0">P0</span></td><td>弱口令被拒绝；到期强制跳转改密页</td></tr>
+        <tr><td class="mono">AUTH-03</td><td>双因子认证</td><td>口令 + 可选证书/UKey，至少一种为密码技术；支持按角色/登录场景（内网/外网）配置策略；V1.0 只预留 UKey 策略与接口，不强制实机 UKey</td><td class="c"><span class="p0">P0</span></td><td>口令 + 可选证书/UKey，至少一种密码技术可配置；V1.0 只预留 UKey 策略与接口，不强制实机 UKey；实机登录由 AUTH-05 在 V1.1 交付</td></tr>
+        <tr><td class="mono">AUTH-04</td><td>登录失败处理与会话控制</td><td>连续 5 次失败锁定 30 分钟（可配）；空闲 30 分钟超时；单账号并发会话数限制；支持管理员强制下线</td><td class="c"><span class="p0">P0</span></td><td>锁定与超时均产生审计；强制下线立即生效</td></tr>
+        <tr><td class="mono">AUTH-05</td><td>国密 UKey / 证书登录</td><td>支持 GM/T 0016 智能密码钥匙；挑战—签名方式，不传输私钥；校验证书链、有效期与 OCSP/CRL 状态</td><td class="c"><span class="p1">P1</span></td><td>吊销证书无法登录；拔卡后会话按策略终止</td></tr>
+        <tr><td class="mono">AUTH-06</td><td>首次登录与重置</td><td>首次登录、管理员重置、口令过期后强制改密；改密需校验历史口令</td><td class="c"><span class="p0">P0</span></td><td>未改密前除改密接口外全部拒绝</td></tr>
+        <tr><td class="mono">AUTH-07</td><td>单点登录</td><td>支持 OIDC / CAS 协议对接甲方统一身份；断言使用 SM2 签名，校验时间戳与随机数防重放</td><td class="c"><span class="p1">P1</span></td><td>与至少 1 个主流 IdP 完成联调</td></tr>
+        <tr><td class="mono">AUTH-08</td><td>认证审计</td><td>记录登录成功/失败、锁定、解锁、登出、认证方式、IP、UA、时间</td><td class="c"><span class="p0">P0</span></td><td>每条认证事件可在审计中心检索到</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h4>B. 授权与权限（AUTHZ）</h4>
+  <div class="tw">
+    <table>
+      <colgroup><col style="width:11%"><col style="width:18%"><col style="width:35%"><col style="width:8%"><col style="width:28%"></colgroup>
+      <thead><tr><th>编号</th><th>需求</th><th>关键规则 / 说明</th><th class="c">优先级</th><th>验收要点</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">AUTHZ-01</td><td>三级 RBAC</td><td>菜单、按钮、接口三级授权；角色可继承；接口鉴权在服务端强制校验，不依赖前端隐藏</td><td class="c"><span class="p0">P0</span></td><td>绕过前端直接调接口返回 403</td></tr>
+        <tr><td class="mono">AUTHZ-02</td><td>数据权限</td><td>全部 / 本部门 / 本部门及下级 / 本人 / 自定义范围；与业务查询自动拼接，避免漏配</td><td class="c"><span class="p0">P0</span></td><td>越权查询返回空集；分页总数同步过滤</td></tr>
+        <tr><td class="mono">AUTHZ-03</td><td>字段级权限</td><td>按角色控制字段可见、可编辑、脱敏展示；与 DATA-04 联动</td><td class="c"><span class="p1">P1</span></td><td>无权限字段不出现在响应体中</td></tr>
+        <tr><td class="mono">AUTHZ-04</td><td>三员分立</td><td>系统管理员、安全管理员、审计员职责互斥；关键操作双人复核；初始超级管理员仅用于初始化并强制降权</td><td class="c"><span class="p0">P0</span></td><td>任一角色无法单独完成“授权 + 审计删除”</td></tr>
+        <tr><td class="mono">AUTHZ-05</td><td>临时授权与审批</td><td>高危权限需申请—审批—授权—到期自动回收；授权凭证含审批人与有效期</td><td class="c"><span class="p1">P1</span></td><td>到期后权限自动失效并留痕</td></tr>
+        <tr><td class="mono">AUTHZ-06</td><td>默认与共享账户治理</td><td>首次启动强制修改默认口令；演示账号默认禁用；检测长期未登录、共享账号并提示处置</td><td class="c"><span class="p0">P0</span></td><td>默认口令未改则无法进入系统</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h4>C. 密码服务与密钥管理（CRYPTO）</h4>
+  <div class="tw">
+    <table>
+      <colgroup><col style="width:11%"><col style="width:18%"><col style="width:35%"><col style="width:8%"><col style="width:28%"></colgroup>
+      <thead><tr><th>编号</th><th>需求</th><th>关键规则 / 说明</th><th class="c">优先级</th><th>验收要点</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">CRYPTO-01</td><td>统一密码服务接口</td><td>SM2 加解密/签名验签、SM3 摘要/HMAC、SM4 加解密、安全随机数；对业务只暴露语义化 API（如 encryptField）；Go SDK 接口语言无关，为未来多语言实现预留</td><td class="c"><span class="p0">P0</span></td><td>业务代码不出现算法常量与密钥</td></tr>
+        <tr><td class="mono">CRYPTO-02</td><td>软件密码实现</td><td>基于 Tongsuo；启动时检测运行环境，生产模式禁止软实现，开发/测试需显式开关</td><td class="c"><span class="p0">P0</span></td><td>生产配置下软实现无法启动</td></tr>
+        <tr><td class="mono">CRYPTO-03</td><td>硬件密码设备接入</td><td>支持 SDF（GM/T 0018）与 PKCS#11；接口与抽象层先行，厂商与适配数量待启动会决策；连接池、超时、重试、健康检查；密钥在设备内生成与使用</td><td class="c"><span class="p0">P0</span></td><td>厂商与适配数量待定（启动会决策），以启动会结论验收</td></tr>
+        <tr><td class="mono">CRYPTO-04</td><td>云密码服务接入</td><td>对接云 KMS / 签名验签服务，凭据托管，调用留痕</td><td class="c"><span class="p1">P1</span></td><td>完成 1 家云密码服务联调</td></tr>
+        <tr><td class="mono">CRYPTO-05</td><td>双证书管理</td><td>签名证书与加密证书分离管理；支持导入、更新、吊销、到期前 30 天预警；展示证书链</td><td class="c"><span class="p0">P0</span></td><td>证书过期前触发告警；吊销后拒绝握手</td></tr>
+        <tr><td class="mono">CRYPTO-06</td><td>密钥全生命周期</td><td>生成、存储、使用、轮换、归档、销毁；密钥值不可导出、不可界面查看；所有密钥操作审计并签名</td><td class="c"><span class="p0">P0</span></td><td>任何界面与接口均无法取出密钥明文</td></tr>
+        <tr><td class="mono">CRYPTO-07</td><td>密钥分层与用途隔离</td><td>根密钥 / 主密钥（KEK）/ 工作密钥（DEK）；加密、签名、HMAC 密钥不得混用</td><td class="c"><span class="p0">P0</span></td><td>用途不匹配的调用被拒绝</td></tr>
+        <tr><td class="mono">CRYPTO-08</td><td>高可用与降级策略</td><td>密码设备故障时读操作可降级、写操作快速失败；严禁降级为明文或软算法</td><td class="c"><span class="p0">P0</span></td><td>断连测试中无明文落库</td></tr>
+        <tr><td class="mono">CRYPTO-09</td><td>重要操作电子签名</td><td>授权、导出、删除等高风险操作由操作人证书签名，附时间戳；提供离线验签工具与凭证查询</td><td class="c"><span class="p1">P1</span></td><td>签名凭证可离线验真；否认操作可被证据驳回</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h4>D. 传输与接入安全（NET）</h4>
+  <div class="tw">
+    <table>
+      <colgroup><col style="width:11%"><col style="width:18%"><col style="width:35%"><col style="width:8%"><col style="width:28%"></colgroup>
+      <thead><tr><th>编号</th><th>需求</th><th>关键规则 / 说明</th><th class="c">优先级</th><th>验收要点</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">NET-01</td><td>客户国密网关对接（可选）</td><td>客户已有国密网关时，基于 GB/T 38636 与 GM/T 0024 对接 TLCP 双证书与 ECC_SM4_SM3 套件；提供证书与套件配置说明；不交付网关本体</td><td class="c"><span class="p1">P1</span></td><td>在客户网关环境完成 1 次握手验证；无网关时标准 HTTPS 正常</td></tr>
+        <tr><td class="mono">NET-02</td><td>TLCP 共存（可选）</td><td>客户网关前置时，同一入口支持 TLCP 与标准 TLS；不提供“仅国密”强制模式，不要求国密浏览器</td><td class="c"><span class="p1">P1</span></td><td>Chrome 标准 HTTPS 正常；TLCP 共存不影响标准访问</td></tr>
+        <tr><td class="mono">NET-03</td><td>接口签名与防重放</td><td>SM2 签名 + 时间戳 + 一次性随机数；时间窗 5 分钟；重放请求拒绝并告警</td><td class="c"><span class="p1">P1</span></td><td>重放同一请求返回签名错误</td></tr>
+        <tr><td class="mono">NET-04</td><td>管理终端限制</td><td>管理后台支持 IP 段白名单、VPN/堡垒机接入限制、非常用地区登录拦截</td><td class="c"><span class="p1">P1</span></td><td>非白名单 IP 访问管理端被拒绝</td></tr>
+        <tr><td class="mono">NET-05</td><td>前端敏感字段加密</td><td>登录口令、身份证号等使用 SM2 公钥加密后传输；服务端解密后立即以 SM3 加盐存储口令</td><td class="c"><span class="p0">P0</span></td><td>请求体与日志中均无明文口令</td></tr>
+        <tr><td class="mono">NET-06</td><td>限流与防暴力破解</td><td>按 IP、账号、接口三个维度限流；验证码触发策略；异常速率自动封禁</td><td class="c"><span class="p0">P0</span></td><td>压测下正常用户不受影响，攻击源被阻断</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h4>E. 数据安全（DATA）</h4>
+  <div class="tw">
+    <table>
+      <colgroup><col style="width:11%"><col style="width:18%"><col style="width:35%"><col style="width:8%"><col style="width:28%"></colgroup>
+      <thead><tr><th>编号</th><th>需求</th><th>关键规则 / 说明</th><th class="c">优先级</th><th>验收要点</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">DATA-01</td><td>字段级加密</td><td>注解 / 配置声明敏感字段；默认 SM4-CBC + HMAC-SM3（实现支持时用 SM4-GCM）；密文含版本号与密钥标识，支持平滑升级</td><td class="c"><span class="p0">P0</span></td><td>数据库直查为密文；业务查询结果自动解密</td></tr>
+        <tr><td class="mono">DATA-02</td><td>加密盲索引</td><td>对需等值查询的字段建立 HMAC-SM3 盲索引；不支持模糊查询并在文档中明示</td><td class="c"><span class="p0">P0</span></td><td>按手机号精确查询可命中，模糊查询明确不支持</td></tr>
+        <tr><td class="mono">DATA-03</td><td>存储加密对接</td><td>支持数据库 TDE、对象存储服务端加密；与字段级加密可叠加</td><td class="c"><span class="p1">P1</span></td><td>附件落盘为密文，下载需鉴权</td></tr>
+        <tr><td class="mono">DATA-04</td><td>数据脱敏</td><td>姓名、手机号、身份证、银行卡、地址等内置规则；支持前端展示脱敏与服务端返回脱敏两种模式</td><td class="c"><span class="p0">P0</span></td><td>低权限用户响应体中即为脱敏值</td></tr>
+        <tr><td class="mono">DATA-05</td><td>导出审批与水印</td><td>敏感数据导出需审批；导出文件带账号、时间、IP 水印；记录导出条数与条件</td><td class="c"><span class="p0">P0</span></td><td>未审批导出被拒绝；水印不可通过简单编辑去除</td></tr>
+        <tr><td class="mono">DATA-06</td><td>个人信息最小化</td><td>字段登记用途、必填性与保存期限；超范围采集在基线自检中提示</td><td class="c"><span class="p1">P1</span></td><td>新增个人信息字段需填写用途说明</td></tr>
+        <tr><td class="mono">DATA-07</td><td>数据分类分级</td><td>公开 / 内部 / 敏感 / 核心四级标签；标签驱动加密、脱敏、导出策略</td><td class="c"><span class="p1">P1</span></td><td>标签变化后策略自动生效</td></tr>
+        <tr><td class="mono">DATA-08</td><td>备份加密</td><td>数据库与附件备份加密，密钥与备份分离存放；恢复需双人授权</td><td class="c"><span class="p1">P1</span></td><td>备份文件不可直接读取</td></tr>
+        <tr><td class="mono">DATA-09</td><td>剩余信息清除</td><td>账号注销、数据删除时覆写或销毁对应密钥；缓存与临时文件同步清理</td><td class="c"><span class="p2">P2</span></td><td>删除后无法通过残留文件恢复</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h4>F. 审计与监控（AUDIT）</h4>
+  <div class="tw">
+    <table>
+      <colgroup><col style="width:11%"><col style="width:18%"><col style="width:35%"><col style="width:8%"><col style="width:28%"></colgroup>
+      <thead><tr><th>编号</th><th>需求</th><th>关键规则 / 说明</th><th class="c">优先级</th><th>验收要点</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">AUDIT-01</td><td>审计事件模型</td><td>统一字段：事件 ID、时间、主体、角色、客体、类型、结果、IP、UA、TraceId、风险等级</td><td class="c"><span class="p0">P0</span></td><td>任一日志可定位到具体请求链路</td></tr>
+        <tr><td class="mono">AUDIT-02</td><td>审计覆盖范围</td><td>认证、授权、配置变更、数据导出、密钥与证书操作、审计自身操作、系统启停</td><td class="c"><span class="p0">P0</span></td><td>高风险操作 100% 覆盖，抽样核对无遗漏</td></tr>
+        <tr><td class="mono">AUDIT-03</td><td>防篡改</td><td>每条记录与前序记录做 SM3 链式哈希，按批次 SM2 签名并可选接时间戳；提供链完整性校验工具</td><td class="c"><span class="p0">P0</span></td><td>篡改任一条记录后校验失败并可定位</td></tr>
+        <tr><td class="mono">AUDIT-04</td><td>存储与访问保护</td><td>审计库独立、只追加；审计员与系统管理员均无删除权限；审计服务异常自动告警</td><td class="c"><span class="p0">P0</span></td><td>任何界面无“删除审计”入口</td></tr>
+        <tr><td class="mono">AUDIT-05</td><td>留存与归档</td><td>在线留存 ≥ 6 个月（默认 180 天，可延长）；到期归档至不可变存储，归档可检索</td><td class="c"><span class="p0">P0</span></td><td>超期日志自动归档且可恢复查询</td></tr>
+        <tr><td class="mono">AUDIT-06</td><td>分析与告警</td><td>内置规则：异地登录、非工作时间高权限操作、批量导出、密钥操作、连续失败</td><td class="c"><span class="p1">P1</span></td><td>规则命中后 1 分钟内产生告警</td></tr>
+        <tr><td class="mono">AUDIT-07</td><td>检索与导出</td><td>按人、时间、类型、结果检索；导出保留原始字段与校验值，格式适配测评取证</td><td class="c"><span class="p1">P1</span></td><td>百万级日志检索响应 ≤ 3 秒</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h4>G. 合规证据（COMP）</h4>
+  <div class="tw">
+    <table>
+      <colgroup><col style="width:11%"><col style="width:18%"><col style="width:35%"><col style="width:8%"><col style="width:28%"></colgroup>
+      <thead><tr><th>编号</th><th>需求</th><th>关键规则 / 说明</th><th class="c">优先级</th><th>验收要点</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">COMP-01</td><td>合规基线自检</td><td>内置 60+ 应用侧检查项，覆盖认证、权限、审计、加密、会话、配置；输出高/中/低风险与修复建议</td><td class="c"><span class="p0">P0</span></td><td>检查项可逐条查看依据条款</td></tr>
+        <tr><td class="mono">COMP-02</td><td>指标映射视图</td><td>等保三级与密评三级指标 ↔ 产品功能 ↔ 配置项 ↔ 证据，四方关联可跳转</td><td class="c"><span class="p0">P0</span></td><td>任取一条控制项可看到实现位置与证据</td></tr>
+        <tr><td class="mono">COMP-03</td><td>证据自动采集</td><td>配置快照、证书链、密钥清单（脱敏）、算法调用统计、审计样本、加密字段清单</td><td class="c"><span class="p0">P0</span></td><td>采集过程本身被审计</td></tr>
+        <tr><td class="mono">COMP-04</td><td>证据包导出</td><td>一键导出 PDF/Excel/JSON，含采集时间、采集人、范围、SM3 校验值与 SM2 签名，可离线验真</td><td class="c"><span class="p0">P0</span></td><td>离线工具可验证签名与完整性</td></tr>
+        <tr><td class="mono">COMP-05</td><td>配置漂移检测</td><td>以基线为基准，定时比对关键配置，偏离即告警并记录变更人</td><td class="c"><span class="p1">P1</span></td><td>手工改配置后 5 分钟内被发现</td></tr>
+        <tr><td class="mono">COMP-06</td><td>整改工单</td><td>不符合项 → 责任人 → 整改 → 复测 → 关闭，全过程留痕</td><td class="c"><span class="p2">P2</span></td><td>工单状态可导出为整改报告</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  
+
+  <h4>H. 系统基础功能（SYS）</h4>
+  <p class="small">定义“管理类系统全部基础功能”的最小完整集：不含行业业务，但覆盖业务开发前必须具备的通用能力。</p>
+  <div class="tw">
+    <table>
+      <colgroup><col style="width:11%"><col style="width:18%"><col style="width:35%"><col style="width:8%"><col style="width:28%"></colgroup>
+      <thead><tr><th>编号</th><th>需求</th><th>关键规则 / 说明</th><th class="c">优先级</th><th>验收要点</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">SYS-01</td><td>组织架构与岗位</td><td>多级部门、岗位、编制；支持部门负责人、历史变更留痕；数据权限可挂载到组织维度</td><td class="c"><span class="p0">P0</span></td><td>组织调整后权限自动收敛</td></tr>
+        <tr><td class="mono">SYS-02</td><td>用户管理</td><td>邀请、启用、停用、注销全生命周期；批量导入；离职自动停用并回收权限</td><td class="c"><span class="p0">P0</span></td><td>离职账号当日失效</td></tr>
+        <tr><td class="mono">SYS-03</td><td>字典与参数</td><td>系统参数、业务字典、多级字典；安全相关参数变更需二次确认并记录前后值</td><td class="c"><span class="p0">P0</span></td><td>参数变更可追溯</td></tr>
+        <tr><td class="mono">SYS-04</td><td>通知公告与站内信</td><td>公告发布与置顶、站内消息、已读回执、消息模板与渠道扩展</td><td class="c"><span class="p1">P1</span></td><td>消息可达且有回执</td></tr>
+        <tr><td class="mono">SYS-05</td><td>文件与附件</td><td>类型白名单、大小限制、病毒扫描对接、加密存储、鉴权下载与防盗链</td><td class="c"><span class="p0">P0</span></td><td>可执行文件上传被拒绝</td></tr>
+        <tr><td class="mono">SYS-06</td><td>定时任务与调度</td><td> Cron 与固定频率、失败重试、并发控制、执行审计；内置密钥轮换、日志归档、证书检查任务</td><td class="c"><span class="p1">P1</span></td><td>任务执行结果可追溯</td></tr>
+        <tr><td class="mono">SYS-07</td><td>数据导入导出</td><td>模板下载、字段校验、失败明细、批量异步、导出审批与水印</td><td class="c"><span class="p0">P0</span></td><td>10 万行导入可完成并给出失败清单</td></tr>
+        <tr><td class="mono">SYS-08</td><td>通用列表能力</td><td>分页、排序、筛选、列设置、密度、视图保存；与数据权限、脱敏自动联动</td><td class="c"><span class="p0">P0</span></td><td>用户可保存个人视图</td></tr>
+        <tr><td class="mono">SYS-09</td><td>通用表单与详情</td><td>schema 驱动、校验、联动、草稿、变更留痕；新增表单不修改基座代码</td><td class="c"><span class="p0">P0</span></td><td>新表单仅靠 schema 完成</td></tr>
+        <tr><td class="mono">SYS-10</td><td>在线用户与缓存</td><td>会话查看、强制下线、缓存查看与清理；操作全部审计</td><td class="c"><span class="p1">P1</span></td><td>强制下线立即生效</td></tr>
+        <tr><td class="mono">SYS-12</td><td>输入校验与输出编码</td><td>统一参数校验、SQL 注入防护、XSS 输出编码、文件路径校验</td><td class="c"><span class="p0">P0</span></td><td>安全扫描无高危注入类漏洞</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h4>I. 前端与设计体系（UI）</h4>
+  <div class="tw">
+    <table>
+      <colgroup><col style="width:11%"><col style="width:18%"><col style="width:35%"><col style="width:8%"><col style="width:28%"></colgroup>
+      <thead><tr><th>编号</th><th>需求</th><th>关键规则 / 说明</th><th class="c">优先级</th><th>验收要点</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">UI-01</td><td>shadcn 设计体系与令牌</td><td>基于 shadcn/ui、Radix 与 Tailwind；颜色、圆角、间距、阴影、字号全部令牌化；支持暗色与品牌换肤；禁止业务硬编码样式</td><td class="c"><span class="p0">P0</span></td><td>换品牌只改令牌，不改业务代码</td></tr>
+        <tr><td class="mono">UI-02</td><td>布局引擎</td><td>侧边、顶部、双栏、混合四种布局；菜单宽度、页签、面包屑、页脚、内容密度可配；配置存服务端用户级，本地仅缓存；支持按角色下发默认布局</td><td class="c"><span class="p0">P0</span></td><td>切换布局不丢失页签与表单状态</td></tr>
+        <tr><td class="mono">UI-03</td><td>微交互与动效</td><td>统一采用 Motion + CSS 混合：复杂编排用 Motion，简单状态用 CSS；覆盖页面过渡、弹层、反馈、骨架屏；尊重 prefers-reduced-motion；设性能预算</td><td class="c"><span class="p0">P0</span></td><td>动画稳定 60fps，可一键关闭，低端机不劣化</td></tr>
+        <tr><td class="mono">UI-04</td><td>页面模板</td><td>列表、表单、详情、仪表盘、结果页、异常页；自动接入权限、脱敏、审计与水印</td><td class="c"><span class="p0">P0</span></td><td>复制模板即可新增页面</td></tr>
+        <tr><td class="mono">UI-05</td><td>路由与菜单配置化</td><td>路由与菜单由模块注册生成，支持外链、内嵌页、动态参数与权限码</td><td class="c"><span class="p1">P1</span></td><td>新增模块无需手改路由表</td></tr>
+        <tr><td class="mono">UI-06</td><td>命令面板与快捷键</td><td>全局搜索、快捷导航、快捷键提示；可关闭</td><td class="c"><span class="p2">P2</span></td><td>键盘可完成主要导航</td></tr>
+        <tr><td class="mono">UI-07</td><td>水印、锁屏与超时</td><td>敏感页面明水印；空闲锁屏；超时倒计时提示</td><td class="c"><span class="p0">P0</span></td><td>锁屏后需重新认证</td></tr>
+        <tr><td class="mono">UI-08</td><td>浏览器兼容基线</td><td>以 Chrome 最近三个稳定版本为主线，同内核 Edge 同步；不设国密浏览器要求与最低内核；标准 HTTPS，国密在应用层实现；构建目标与样式降级策略明确</td><td class="c"><span class="p0">P0</span></td><td>Chrome 全功能通过；应用层国密可验证</td></tr>
+        <tr><td class="mono">UI-09</td><td>错误提示与可访问性</td><td>错误提示不泄露敏感信息；键盘可达；对比度符合可读性要求</td><td class="c"><span class="p0">P0</span></td><td>账号枚举无法通过提示判断</td></tr>
+        <tr><td class="mono">UI-10</td><td>高级动效组件资产</td><td>评估并引入 21st.dev、React Bits、Uiverse、EasyUI、Inspira UI 等动效组件；统一改造并纳入 packages/ui；逐个审查许可、性能与可维护性；禁止页面直接引用外部 CDN</td><td class="c"><span class="p1">P1</span></td><td>组件可离线使用，通过视觉、性能与许可审查</td></tr>
+        <tr><td class="mono">UI-11</td><td>前端代码规范</td><td>模块化、组件化、配置驱动 UI；明确目录与依赖边界、组件分层、命名与类型、状态管理、样式与动效令牌；ESLint/Prettier/TS 严格模式与评审门禁</td><td class="c"><span class="p0">P0</span></td><td>静态检查零错误；跨模块直接引用为零</td></tr>
+        <tr><td class="mono">UI-12</td><td>动效图标体系</td><td>基础图标使用 lucide；动效图标参考 Iconsax Animated；按需引入、可换色、尊重 reduced-motion、提供静态降级</td><td class="c"><span class="p0">P0</span></td><td>图标可离线、可换色，关闭动效后仍语义清晰</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h4>J. 扩展与契约（PLUG）</h4>
+  <div class="tw">
+    <table>
+      <colgroup><col style="width:11%"><col style="width:18%"><col style="width:35%"><col style="width:8%"><col style="width:28%"></colgroup>
+      <thead><tr><th>编号</th><th>需求</th><th>关键规则 / 说明</th><th class="c">优先级</th><th>验收要点</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">PLUG-01</td><td>前端模块注册</td><td>以 defineModule 注册路由、菜单、权限码、插槽与词条；构建期校验路由与权限冲突；禁止运行时插件与远程模块</td><td class="c"><span class="p0">P0</span></td><td>新增业务模块零改核心代码</td></tr>
+        <tr><td class="mono">PLUG-02</td><td>后端模块与插件</td><td>模块边界、依赖声明、生命周期与按需装配均在构建期完成；不提供运行时插件；禁止跨模块直连数据表，只能走服务接口</td><td class="c"><span class="p0">P0</span></td><td>模块可独立裁剪且编译通过</td></tr>
+        <tr><td class="mono">PLUG-03</td><td>API 契约与错误码</td><td>OpenAPI 3 作为唯一契约；统一错误码与分页结构；破坏性变更必须升版本并同步更新契约与客户端</td><td class="c"><span class="p0">P0</span></td><td>OpenAPI 生成的客户端与契约一致</td></tr>
+        <tr><td class="mono">PLUG-04</td><td>事件与扩展点</td><td>领域事件、前后置钩子、幂等与重试；业务可订阅而不侵入核心</td><td class="c"><span class="p1">P1</span></td><td>订阅方故障不影响主流程</td></tr>
+        <tr><td class="mono">PLUG-06</td><td>GoFrame 工程规范</td><td>遵循 api / controller / service / logic / dao / model 分层；g.Meta 定义接口、gvalid 校验、gcode 错误码、glog 日志、gcfg 配置；禁止 controller 写 SQL、跨层调用与手写连接</td><td class="c"><span class="p0">P0</span></td><td>代码评审与静态检查通过，生成代码符合规范</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h4>K. 数据库与方言（DB）</h4>
+  <div class="tw">
+    <table>
+      <colgroup><col style="width:11%"><col style="width:18%"><col style="width:35%"><col style="width:8%"><col style="width:28%"></colgroup>
+      <thead><tr><th>编号</th><th>需求</th><th>关键规则 / 说明</th><th class="c">优先级</th><th>验收要点</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">DB-01</td><td>MariaDB 主支持</td><td>11.4 为主版本，10.11 兼容验证；utf8mb4、InnoDB、事务隔离、连接池与慢查询治理；作为生产默认</td><td class="c"><span class="p0">P0</span></td><td>全部用例在 MariaDB 通过</td></tr>
+        <tr><td class="mono">DB-02</td><td>SQLite 兼容支持</td><td>仅用于单机、边缘与演示场景，不作为开发默认库；采用纯 Go 驱动避免 cgo；明确并发写入、备份与加密限制；其他场景需例外审批</td><td class="c"><span class="p0">P0</span></td><td>单机模式可完整运行；开发、测试、生产统一 MariaDB</td></tr>
+        <tr><td class="mono">DB-03</td><td>国产数据库适配</td><td>达梦 8、金仓 V8、openGauss 5；提供驱动、方言与迁移脚本，纳入冒烟测试</td><td class="c"><span class="p1">P1</span></td><td>每种库通过迁移与核心用例</td></tr>
+        <tr><td class="mono">DB-04</td><td>方言与 SQL 规范</td><td>禁止存储过程与厂商专有函数；分页、JSON、时间精度、大小写、保留字统一抽象；SQL 评审</td><td class="c"><span class="p0">P0</span></td><td>业务 SQL 无方言硬编码</td></tr>
+        <tr><td class="mono">DB-05</td><td>迁移与版本管理</td><td>版本化迁移、幂等执行、按方言覆盖、可回滚；启动时校验版本</td><td class="c"><span class="p0">P0</span></td><td>空库与存量库均可升级</td></tr>
+        <tr><td class="mono">DB-06</td><td>种子数据与初始化</td><td>最小数据集与演示数据分离；初始化后无默认演示账号；数据校验与修复工具</td><td class="c"><span class="p0">P0</span></td><td>初始化完成即可投产</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h4>L. 部署与运行（OPS）</h4>
+  <div class="tw">
+    <table>
+      <colgroup><col style="width:11%"><col style="width:18%"><col style="width:35%"><col style="width:8%"><col style="width:28%"></colgroup>
+      <thead><tr><th>编号</th><th>需求</th><th>关键规则 / 说明</th><th class="c">优先级</th><th>验收要点</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">OPS-01</td><td>麒麟 OS 与国产芯片</td><td>麒麟 V10 SP3，x86_64 与 aarch64（飞腾/鲲鹏）；提供依赖清单、构建产物与验证脚本</td><td class="c"><span class="p0">P0</span></td><td>两种架构部署均通过</td></tr>
+        <tr><td class="mono">OPS-02</td><td>一键部署与离线包</td><td>Go 单二进制内嵌前端静态资源；systemd 服务；离线 tar 包与 Docker 镜像两种形态</td><td class="c"><span class="p0">P0</span></td><td>内网 1 小时内完成部署</td></tr>
+        <tr><td class="mono">OPS-03</td><td>业务初始化向导</td><td>首次登录后引导组织、三员账号、证书与密码设备配置，可中断续做</td><td class="c"><span class="p0">P0</span></td><td>未完成时业务功能受限，管理员可继续完成</td></tr>
+        <tr><td class="mono">OPS-04</td><td>配置即代码与多环境</td><td>配置外置、环境差异化、敏感配置加密；支持配置版本对比</td><td class="c"><span class="p1">P1</span></td><td>配置文件中无明文密钥</td></tr>
+        <tr><td class="mono">OPS-05</td><td>可观测与告警</td><td>指标、日志、链路；审计日志可外送 SIEM；健康检查与就绪探针</td><td class="c"><span class="p1">P1</span></td><td>故障 5 分钟内定位到模块</td></tr>
+        <tr><td class="mono">OPS-06</td><td>升级与回滚</td><td>版本升级、数据库变更、回滚方案；升级前自动备份与兼容性检查</td><td class="c"><span class="p1">P1</span></td><td>跨小版本升级可回滚</td></tr>
+        <tr><td class="mono">OPS-07</td><td>中间件依赖与降级</td><td>Redis、MQ、对象存储定义为可选依赖；单机模式无 Redis 可运行，集群必须启用；提供降级与故障处置说明</td><td class="c"><span class="p1">P1</span></td><td>单机断开 Redis 核心功能可用；集群降级有明确告警</td></tr>
+        <tr><td class="mono">OPS-08</td><td>Web 安装初始化向导</td><td>首次启动检测未初始化则强制进入 /install；数据库配置与连接测试；版本化迁移与最小种子数据；初始管理员创建；安全基线（口令、会话、锁定、审计留存、密码服务模式）；许可信息展示与导入；完成后写 install.lock 与数据库标记并关闭安装路由。安全：一次性安装令牌（默认 30 分钟、使用即失效、仅本地文件/控制台输出，令牌文件不可通过 HTTP 读取）、默认仅回环/私网访问、安装接口限流、并发锁与防重复安装。</td><td class="c"><span class="p0">P0</span></td><td>全新环境一次完成；错误令牌、越权访问与重复安装被拒；迁移失败可回滚；重启后仍锁定；全过程审计</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h4>M. 开发者体验（DX）</h4>
+  <div class="tw">
+    <table>
+      <colgroup><col style="width:11%"><col style="width:18%"><col style="width:35%"><col style="width:8%"><col style="width:28%"></colgroup>
+      <thead><tr><th>编号</th><th>需求</th><th>关键规则 / 说明</th><th class="c">优先级</th><th>验收要点</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">DX-01</td><td>模块开发模板</td><td>提供可复制的模块目录、路由、菜单、权限、审计与测试模板，手工开发业务逻辑；不提供表驱动代码生成</td><td class="c"><span class="p0">P0</span></td><td>复制模板即可跑通，不依赖生成器</td></tr>
+        <tr><td class="mono">DX-02</td><td>示例业务模块</td><td>覆盖加密字段、脱敏、导入导出、审批与审计的完整示例，作为开发范本</td><td class="c"><span class="p0">P0</span></td><td>示例即文档，可复制改造</td></tr>
+        <tr><td class="mono">DX-03</td><td>API 文档与调试</td><td>OpenAPI 文档、在线调试台、前端请求类型与契约同步</td><td class="c"><span class="p0">P0</span></td><td>契约变更自动同步类型</td></tr>
+        <tr><td class="mono">DX-04</td><td>测试基座与契约测试</td><td>OpenAPI 契约用例与金样本；单元、集成、契约三层；覆盖率门槛</td><td class="c"><span class="p1">P1</span></td><td>同一契约用例全部通过</td></tr>
+      <tr><td class="mono">DX-05</td><td>依赖准入与复用审查</td><td>通用能力先检索并对比 ≥ 2 个候选；新增依赖记录许可证、维护活跃度、安全结论与退出方案；自研须走例外审批</td><td class="c"><span class="p0">P0</span></td><td>新增依赖均有准入卡；无重复造轮子</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h4>N. 身份安全（IS）</h4>
+  <p class="small">身份安全产品线的功能清单，共 22 项，按账号与权限治理（M）、身份认证（N）、授权与策略（O）三组组织。编号、名称、优先级与归属保持与产品清单一致；AUTH/AUTHZ 提供底层实现，本清单描述产品化功能。</p>
+
+  <div class="callout info">
+    <div class="t">编码与归属映射说明</div>
+    ① <strong>编号冲突</strong>：M01–M09、N01–N08、O01–O05 是功能项编号；模块字母 M（开发者体验，DX）与 N（身份安全，IS）是模块编码，二者不是同一体系，引用功能项时统一写 M01 / N01 / O01。<br>
+    ② <strong>原 IDM 合并</strong>：IDM-01 → M01 / M02；IDM-02 → N03；IDM-03 → N01（MFA 作为统一认证的子能力）；IDM-04 → N02 / N05；IDM-05 → M07 / M08 / M09；IDM-06 → N08。旧编号不再单独计数。<br>
+    ③ <strong>归属</strong>：“基座”随模板交付；“产品实现”由身份安全产品线在基座之上实现，模板提供接口、页面骨架与扩展点。
+  </div>
+
+  <div class="tw" style="page-break-before:always;">
+    <table>
+      <colgroup><col style="width:8%"><col style="width:16%"><col style="width:9%"><col style="width:8%"><col style="width:35%"><col style="width:24%"></colgroup>
+      <thead><tr><th>编号</th><th>功能名称</th><th>归属</th><th class="c" style="white-space:nowrap;">优先级</th><th>关键规则 / 说明</th><th>验收要点</th></tr></thead>
+      <tbody>
+        <tr><td colspan="6" style="background:#eef2f7;color:var(--navy);font-weight:700;">M. 账号与权限治理（基座 6 项 / 产品实现 3 项）</td></tr>
+        <tr><td class="mono">M01</td><td>账号生命周期</td><td><span class="tag">基座</span></td><td class="c"><span class="p1">P1</span></td><td>入职创建、转岗调整、离职停用与删除；与组织岗位联动，支持批量导入与状态机</td><td>离职当日失效；状态变更全程留痕</td></tr>
+        <tr><td class="mono">M02</td><td>账号清单与孤儿账号治理</td><td><span class="tag">基座</span></td><td class="c"><span class="p1">P1</span></td><td>全量账号台账、归属与在用状态校验；孤儿、僵尸、共享账号识别与清理任务</td><td>台账可导出；孤儿账号有处置记录</td></tr>
+        <tr><td class="mono">M03</td><td>实名与账号唯一性</td><td><span class="tag">基座</span></td><td class="c"><span class="p2">P2</span></td><td>实名信息绑定与校验，一人一号，重复账号识别与合并建议</td><td>重复账号可识别；实名字段受权限保护</td></tr>
+        <tr><td class="mono">M04</td><td>特权账号保险库</td><td><span class="tag" style="background:#fdf1e7;color:#9a4b12;border-color:#f0d6bd;">产品实现</span></td><td class="c"><span class="p2">P2</span></td><td>特权账号集中托管，凭据加密保管，签出/签入与双人授权；模板提供接口与页面骨架</td><td>凭据不可明文查看；签出可追踪</td></tr>
+        <tr><td class="mono">M05</td><td>特权凭据自动轮换</td><td><span class="tag" style="background:#fdf1e7;color:#9a4b12;border-color:#f0d6bd;">产品实现</span></td><td class="c"><span class="p2">P2</span></td><td>按周期或事件触发轮换，联动目标系统，失败回滚与告警；模板提供轮换任务扩展点</td><td>轮换可回滚；失败有告警</td></tr>
+        <tr><td class="mono">M06</td><td>会话录制与命令审计</td><td><span class="tag" style="background:#fdf1e7;color:#9a4b12;border-color:#f0d6bd;">产品实现</span></td><td class="c"><span class="p2">P2</span></td><td>特权会话录制、命令解析与高危命令阻断、回放与检索；模板提供审计事件接入</td><td>录制完整可回放；高危命令可阻断</td></tr>
+        <tr><td class="mono">M07</td><td>临时授权与即时审批</td><td><span class="tag">基座</span></td><td class="c"><span class="p1">P1</span></td><td>临时权限申请、即时审批、有效期与到期自动回收；紧急授权单独标记并加强审计</td><td>到期自动回收；紧急授权可追溯</td></tr>
+        <tr><td class="mono">M08</td><td>权限复核</td><td><span class="tag">基座</span></td><td class="c"><span class="p1">P1</span></td><td>按周期/事件生成复核任务，明确责任人，逐项确认、豁免与逾期升级</td><td>复核闭环率可统计；逾期自动升级</td></tr>
+        <tr><td class="mono">M09</td><td>职责分离（SoD）</td><td><span class="tag">基座</span></td><td class="c"><span class="p2">P2</span></td><td>SoD 规则配置、冲突检测、审批豁免与留痕；与三员分立策略联动</td><td>冲突可识别；豁免有审批记录</td></tr>
+
+        <tr><td colspan="6" style="background:#eef2f7;color:var(--navy);font-weight:700;">N. 身份认证（基座 8 项）</td></tr>
+        <tr><td class="mono">N01</td><td>统一认证中心</td><td><span class="tag">基座</span></td><td class="c"><span class="p0">P0</span></td><td>统一登录入口，口令、MFA、证书/UKey 等因子编排（UKey 实机接入 V1.1），会话与认证协议适配；MFA 作为子能力</td><td>多因子可配置；会话可全局吊销</td></tr>
+        <tr><td class="mono">N02</td><td>多身份源联邦</td><td><span class="tag">基座</span></td><td class="c"><span class="p1">P1</span></td><td>AD / LDAP / HR / 第三方 IdP 接入，OIDC / SAML / CAS 协议适配与属性映射</td><td>至少对接 2 类 IdP；属性映射可配置</td></tr>
+        <tr><td class="mono">N03</td><td>认证策略编排</td><td><span class="tag">基座</span></td><td class="c"><span class="p1">P1</span></td><td>按应用、角色、终端与风险编排认证链，策略可视化、灰度发布与回滚</td><td>策略即时生效；变更可回滚</td></tr>
+        <tr><td class="mono">N04</td><td>无密码与证书登录</td><td><span class="tag">基座</span></td><td class="c"><span class="p2">P2</span></td><td>UKey / Passkey / 数字证书登录，挑战签名与证书状态校验（OCSP/CRL）</td><td>证书过期/吊销可拦截</td></tr>
+        <tr><td class="mono">N05</td><td>单点登出与会话联动</td><td><span class="tag">基座</span></td><td class="c"><span class="p1">P1</span></td><td>全局登出、会话吊销、应用联动与并发会话控制</td><td>登出全端生效；并发会话可限制</td></tr>
+        <tr><td class="mono">N06</td><td>自助服务</td><td><span class="tag">基座</span></td><td class="c"><span class="p2">P2</span></td><td>密码重置、因子绑定/解绑、账号申诉与审批闭环</td><td>敏感操作二次认证；全程留痕</td></tr>
+        <tr><td class="mono">N07</td><td>设备与终端信任</td><td><span class="tag">基座</span></td><td class="c"><span class="p2">P2</span></td><td>设备注册、可信状态、合规检查与异常设备限制</td><td>异常设备可限制登录</td></tr>
+        <tr><td class="mono">N08</td><td>认证审计与登录分析</td><td><span class="tag">基座</span></td><td class="c"><span class="p1">P1</span></td><td>登录事件全量记录，失败画像、异常检测与风险处置（阻断/二次认证/告警）</td><td>风险命中可阻断并留痕</td></tr>
+
+        <tr><td colspan="6" style="background:#eef2f7;color:var(--navy);font-weight:700;">O. 授权与策略（基座 5 项）</td></tr>
+        <tr><td class="mono">O01</td><td>统一授权中心</td><td><span class="tag">基座</span></td><td class="c"><span class="p0">P0</span></td><td>应用、资源、操作统一授权模型，角色与权限包管理，授权关系查询</td><td>授权关系可查；越权访问被拒绝</td></tr>
+        <tr><td class="mono">O02</td><td>策略引擎（ABAC）</td><td><span class="tag">基座</span></td><td class="c"><span class="p1">P1</span></td><td>属性与策略模型、条件策略、决策日志与策略测试</td><td>策略可测试；决策可追溯</td></tr>
+        <tr><td class="mono">O03</td><td>权限台账与画像</td><td><span class="tag">基座</span></td><td class="c"><span class="p1">P1</span></td><td>用户/角色/资源权限台账，权限画像与变更历史</td><td>台账可导出；画像可下钻</td></tr>
+        <tr><td class="mono">O04</td><td>最小权限基线与越权检测</td><td><span class="tag">基座</span></td><td class="c"><span class="p1">P1</span></td><td>基线生成、闲置权限识别、越权告警与整改建议</td><td>越权可告警；基线可更新</td></tr>
+        <tr><td class="mono">O05</td><td>授权变更审计</td><td><span class="tag">基座</span></td><td class="c"><span class="p1">P1</span></td><td>授权变更全量留痕，审批链、前后值对比与导出</td><td>变更前后值可查；导出有审批</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+<p class="small">合计 120 项需求：P0 68 项、P1 41 项、P2 11 项。需求变更需经产品与架构双签，并同步更新 3.4 节映射关系。</p>
+<h3>3.3 三员分立权限矩阵</h3>
+  <p>等保三级要求“管理用户的权限分离”，密评也关注访问控制信息的完整性。产品将高敏操作拆分到三个互斥角色，任何单一角色都无法完成“授权—操作—抹痕”的闭环。</p>
+
+  <div class="tw">
+    <table>
+      <colgroup><col style="width:34%"><col style="width:16.5%"><col style="width:16.5%"><col style="width:16.5%"><col style="width:16.5%"></colgroup>
+      <thead><tr><th>功能 / 角色</th><th class="c">系统管理员</th><th class="c">安全管理员</th><th class="c">审计员</th><th class="c">业务用户</th></tr></thead>
+      <tbody>
+        <tr><td>组织、用户、菜单维护</td><td class="c">● 执行</td><td class="c">○ 复核</td><td class="c">—</td><td class="c">—</td></tr>
+        <tr><td>角色与权限授予</td><td class="c">○ 申请</td><td class="c">● 执行</td><td class="c">—</td><td class="c">—</td></tr>
+        <tr><td>安全策略与基线配置</td><td class="c">—</td><td class="c">● 执行</td><td class="c">—</td><td class="c">—</td></tr>
+        <tr><td>密钥生成、轮换、销毁</td><td class="c">—</td><td class="c">● 执行（双人）</td><td class="c">○ 监督</td><td class="c">—</td></tr>
+        <tr><td>证书导入与吊销</td><td class="c">—</td><td class="c">● 执行</td><td class="c">—</td><td class="c">—</td></tr>
+        <tr><td>审计日志查询</td><td class="c">—</td><td class="c">—</td><td class="c">● 执行</td><td class="c">—</td></tr>
+        <tr><td>审计日志导出</td><td class="c">—</td><td class="c">—</td><td class="c">● 执行（审批）</td><td class="c">—</td></tr>
+        <tr><td>审计日志删除 / 修改</td><td class="c">—</td><td class="c">—</td><td class="c">— 禁止</td><td class="c">—</td></tr>
+        <tr><td>系统参数与运行维护</td><td class="c">● 执行</td><td class="c">○ 监督</td><td class="c">—</td><td class="c">—</td></tr>
+        <tr><td>业务数据访问</td><td class="c">—</td><td class="c">—</td><td class="c">—</td><td class="c">● 按权限</td></tr>
+        <tr><td>数据库直连</td><td class="c">— 禁止</td><td class="c">— 禁止</td><td class="c">— 禁止</td><td class="c">— 禁止</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="small">图例：● 执行　○ 复核/监督　— 无权限。双人规则、审批链路均可配置；所有 ● 操作强制留痕并纳入证据包。</p>
+
+  <h3>3.4 合规映射矩阵</h3>
+
+  <h4>3.4.1 等保三级（应用侧相关控制项）</h4>
+  <p class="small">依据 GB/T 22239-2019 第三级安全要求中“安全计算环境”“安全管理中心”与安全管理制度相关条款整理，仅列与本产品相关的应用侧要求；物理环境、区域边界等由基础设施承担。等保定级与测评机构属于验收测评事项，<strong>开发完成后确认</strong>，不纳入当前开发启动门槛。</p>
+  <div class="tw">
+    <table>
+      <colgroup><col style="width:20%"><col style="width:36%"><col style="width:22%"><col style="width:22%"></colgroup>
+      <thead><tr><th>控制点</th><th>要求摘要</th><th>产品能力</th><th>证据输出</th></tr></thead>
+      <tbody>
+        <tr><td>身份鉴别 a)</td><td>身份标识唯一，鉴别信息有复杂度要求并定期更换</td><td>AUTH-01 / AUTH-02 / AUTH-06 / M01 / M03</td><td>账号唯一性约束、口令策略配置快照</td></tr>
+        <tr><td>身份鉴别 b)</td><td>登录失败处理、会话超时、限制非法登录</td><td>AUTH-04 / NET-06</td><td>锁定策略配置、失败登录审计样本</td></tr>
+        <tr><td>身份鉴别 c)</td><td>远程管理防止鉴别信息被窃听</td><td>NET-05（应用层）/ NET-01（客户网关可选）</td><td>标准 HTTPS 与 TLS 证书链；应用层 SM2 加密抓包说明；客户网关时附 TLCP 配置</td></tr>
+        <tr><td>身份鉴别 d)</td><td>两种以上组合鉴别，至少一种使用密码技术</td><td>AUTH-03 / AUTH-05 / N01 / N03 / N04</td><td>认证方式配置、证书/UKey 签名验签记录（AUTH-05 为 V1.1）</td></tr>
+        <tr><td>访问控制 a–d)</td><td>分配账户权限、治理默认账户、最小权限、权限分离</td><td>AUTHZ-01 / AUTHZ-04 / AUTHZ-06 / M07 / M08 / O01 / O04</td><td>角色权限矩阵、三员分离说明、默认账户处置记录</td></tr>
+        <tr><td>访问控制 e–f)</td><td>授权主体配置策略，粒度达用户级/表级</td><td>AUTHZ-01 / AUTHZ-02 / AUTHZ-03</td><td>授权策略导出、越权测试用例结果</td></tr>
+        <tr><td>访问控制 g)</td><td>重要主体客体设置安全标记并控制访问</td><td>DATA-07（V2.0 完整支持）</td><td>分类分级标签清单、策略绑定关系</td></tr>
+        <tr><td>安全审计 a–b)</td><td>覆盖每个用户与重要行为，记录要素完整</td><td>AUDIT-01 / AUDIT-02 / N08 / O05</td><td>审计字段说明、抽查样本</td></tr>
+        <tr><td>安全审计 c)</td><td>审计记录保护、定期备份、防删除修改覆盖</td><td>AUDIT-03 / AUDIT-04 / AUDIT-05</td><td>链式哈希校验报告、归档记录</td></tr>
+        <tr><td>安全审计 d)</td><td>保护审计进程，防止未授权中断</td><td>AUDIT-04</td><td>服务健康监测配置、告警记录</td></tr>
+        <tr><td>入侵防范 c)</td><td>限制管理终端接入方式与地址范围</td><td>NET-04</td><td>IP 白名单、堡垒机对接说明</td></tr>
+        <tr><td>入侵防范 d)</td><td>对人机/通信接口输入进行有效性校验</td><td>SYS-12</td><td>校验规则清单、漏洞扫描报告</td></tr>
+        <tr><td>数据完整性 a–b)</td><td>重要数据（鉴别、业务、审计、配置、个人信息）传输与存储完整性</td><td>NET-05 / DATA-01 / AUDIT-03；客户网关时 NET-01</td><td>SM3 校验点清单、抽样校验结果</td></tr>
+        <tr><td>数据保密性 a–b)</td><td>重要数据传输与存储保密性</td><td>NET-05（应用层）/ NET-01（客户网关可选） / DATA-01 / DATA-03</td><td>加密字段清单、密文抽样</td></tr>
+        <tr><td>数据备份恢复</td><td>本地备份、异地备份、热冗余</td><td>DATA-08 / OPS-01（配合基础设施）</td><td>备份策略、恢复演练记录</td></tr>
+        <tr><td>剩余信息保护</td><td>鉴别信息与敏感数据释放前清除</td><td>DATA-09</td><td>清除逻辑说明、删除验证记录</td></tr>
+        <tr><td>个人信息保护</td><td>仅采集必要信息，禁止未授权访问与非法使用</td><td>DATA-04 / DATA-05 / DATA-06</td><td>字段用途登记、导出审批记录</td></tr>
+        <tr><td>安全管理中心 a–f)</td><td>系统管理、审计管理、安全管理三员分立并审计</td><td>AUTHZ-04 / AUDIT-02</td><td>三员账号清单、职责矩阵</td></tr>
+        <tr><td>安全管理中心 j–l)</td><td>集中审计、集中管控、安全事件识别与告警</td><td>AUDIT-05 / AUDIT-06 / OPS-05</td><td>集中审计接入说明、告警规则与记录</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h4>3.4.2 密评三级（GB/T 39786-2021 应用与数据安全为主）</h4>
+  <p class="small">密评按物理和环境、网络和通信、设备和计算、应用和数据四个层面判定，并单独评估密钥管理与算法/产品合规性。本表按产品可覆盖范围整理，作为设计与自检依据；等保定级、密评级别、测评机构与适用指标集属于验收测评事项，<strong>开发完成后确认</strong>，不纳入当前开发启动门槛，最终以届时确认的指标集为准。</p>
+  <div class="tw">
+    <table>
+      <colgroup><col style="width:14%"><col style="width:30%"><col style="width:30%"><col style="width:26%"></colgroup>
+      <thead><tr><th>层面</th><th>典型指标</th><th>产品实现</th><th>证据输出</th></tr></thead>
+      <tbody>
+        <tr><td>网络和通信</td><td>通信实体身份真实性</td><td>CRYPTO-05 证书管理；客户网关时 NET-01；无网关时由客户基础设施承担</td><td>证书链；客户网关时附握手日志与算法套件</td></tr>
+        <tr><td>网络和通信</td><td>通信数据机密性与完整性</td><td>标准 HTTPS + NET-05 / DATA-01 应用层国密；客户网关时 NET-02；SM4 + SM3</td><td>应用层密文抽样；客户网关时附配置与抓包说明</td></tr>
+        <tr><td>网络和通信</td><td>安全接入认证</td><td>AUTH-05（V1.1）UKey + NET-04 终端限制</td><td>接入认证记录、终端策略</td></tr>
+        <tr><td>设备和计算</td><td>设备身份真实性、日志完整性</td><td>CRYPTO-05 / AUDIT-03</td><td>设备证书、日志签名与校验结果</td></tr>
+        <tr><td>设备和计算</td><td>访问控制信息完整性</td><td>AUTHZ-01 / AUTHZ-02（配置签名，V1.1）</td><td>权限配置摘要与签名值</td></tr>
+        <tr><td>应用和数据</td><td>用户身份鉴别</td><td>AUTH-03 / AUTH-05；SM2 签名挑战</td><td>认证流程说明、签名验签记录</td></tr>
+        <tr><td>应用和数据</td><td>重要数据传输/存储机密性</td><td>NET-05 / DATA-01 / DATA-03</td><td>加密字段清单、密钥标识、密文样本</td></tr>
+        <tr><td>应用和数据</td><td>重要数据完整性</td><td>DATA-01 HMAC-SM3；AUDIT-03</td><td>校验值清单、抽样验证结果</td></tr>
+        <tr><td>应用和数据</td><td>重要操作不可否认</td><td>CRYPTO-09 电子签名 + 时间戳（V1.1）</td><td>签名值、时间戳凭证、验签报告</td></tr>
+        <tr><td>密钥管理</td><td>密钥全生命周期安全</td><td>CRYPTO-06 / CRYPTO-07 / CRYPTO-08</td><td>密钥清单（不含密钥值）、生命周期记录、销毁证明</td></tr>
+        <tr><td>算法与产品</td><td>算法、技术、产品合规</td><td>CRYPTO-02 / CRYPTO-03 / CRYPTO-04</td><td>密码产品认证证书清单、算法使用说明</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="callout warn">
+    <div class="t">合规声明的边界</div>
+    上述映射说明“产品提供了对应能力与证据”，不等同于“系统必然通过测评”。测评结论还取决于网络与物理环境、安全管理制度、运维记录、密码产品认证情况以及现场配置。对外材料须使用该口径，避免合规承诺风险。
+  </div>
+
+    <h3>3.5 关键业务规则与默认值</h3>
+  <div class="tw">
+    <table>
+      <colgroup><col style="width:18%"><col style="width:14%"><col style="width:38%"><col style="width:30%"></colgroup>
+      <thead><tr><th>参数</th><th>默认值</th><th>说明</th><th>是否可配置</th></tr></thead>
+      <tbody>
+        <tr><td>口令最小长度</td><td class="mono">8</td><td>≥ 3 类字符；禁止与账号、手机号相同</td><td>是（不得低于 8）</td></tr>
+        <tr><td>口令有效期</td><td class="mono">90 天</td><td>到期强制修改；最近 5 次不得重复</td><td>是（≤ 180 天）</td></tr>
+        <tr><td>登录失败锁定</td><td class="mono">5 次 / 30 分钟</td><td>按账号 + IP 双维度计数</td><td>是</td></tr>
+        <tr><td>会话空闲超时</td><td class="mono">30 分钟</td><td>前后端双重校验，超时需重新认证</td><td>是（≤ 60 分钟）</td></tr>
+        <tr><td>审计在线留存</td><td class="mono">180 天</td><td>满足不少于 6 个月要求，可延长</td><td>是（不得低于 180 天）</td></tr>
+        <tr><td>数据密钥轮换</td><td class="mono">365 天</td><td>支持事件驱动（泄露/人员变动）即时轮换</td><td>是</td></tr>
+        <tr><td>证书到期预警</td><td class="mono">30 天</td><td>提前 30/7/1 天三级提醒</td><td>是</td></tr>
+        <tr><td>传输加密模式</td><td class="mono">标准 HTTPS</td><td>国密在应用层实现；客户有国密网关时可切换 TLCP 共存；不提供“仅国密”强制模式</td><td>是</td></tr>
+        <tr><td>密码服务模式</td><td class="mono">硬件优先</td><td>生产环境默认禁用软件实现</td><td>是（需二次确认）</td></tr>
+        <tr><td>敏感字段导出</td><td class="mono">需审批</td><td>默认禁止批量导出个人信息</td><td>是</td></tr>
+        <tr><td>默认数据库</td><td class="mono">MariaDB 11.4</td><td>开发、测试、生产统一 MariaDB；SQLite 仅作单机/边缘兼容项，需显式启用</td><td>是（连接串声明）</td></tr>
+        <tr><td>默认布局</td><td class="mono">侧边 + 页签</td><td>支持顶部、双栏、混合；按用户保存</td><td>是</td></tr>
+        <tr><td>动效级别</td><td class="mono">标准</td><td>跟随系统 prefers-reduced-motion 自动降级，可手动关闭</td><td>是</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>3.6 非功能需求</h3>
+  <div class="tw">
+    <table>
+      <colgroup><col style="width:14%"><col style="width:52%"><col style="width:34%"></colgroup>
+      <thead><tr><th>类别</th><th>要求</th><th>验证方式</th></tr></thead>
+      <tbody>
+        <tr><td>性能</td><td>单节点 500 并发下登录（不含 UKey 交互）P95 ≤ 300 ms；字段加解密额外开销 ≤ 15%；审计异步写入不阻塞主流程；前端 LCP ≤ 2.5 s（内网）、INP ≤ 200 ms、首屏 JS ≤ 400 KB（gzip）</td><td>压测报告 + Lighthouse / WebPageTest 基线</td></tr>
+        <tr><td>容量</td><td>支持 10 万用户、5 万在线会话；审计日志日均 500 万条可平稳写入与检索</td><td>容量测试</td></tr>
+        <tr><td>可用性</td><td>应用集群可用性 ≥ 99.9%；密码设备故障时读路径可降级、写路径快速失败</td><td>故障注入演练</td></tr>
+        <tr><td>运行环境</td><td>服务器以麒麟 V10 SP3 为主（x86_64 / aarch64），兼容统信 UOS；Go 版以单二进制交付，减少中间件依赖</td><td>双架构部署验证</td></tr>
+        <tr><td>数据库</td><td>MariaDB 11.4 为生产主版本，10.11 做兼容验证；SQLite ≥ 3.40 仅作单机/边缘兼容，不作为开发默认；适配达梦 8、金仓 V8、openGauss 5</td><td>方言矩阵冒烟 + 迁移测试</td></tr>
+        <tr><td>浏览器</td><td>Chrome 最近三个稳定版本为主线（同内核 Edge 同步）；标准 HTTPS；国密在应用层实现（SM2 登录加密、SM4 字段加密、SM3 完整性）；不要求国密浏览器，不设最低内核版本</td><td>Chrome 兼容矩阵 + HTTPS 抓包 + 应用层密文抽样</td></tr>
+        <tr><td>安全</td><td>无高危漏洞；依赖组件持续扫描；发布包签名与完整性校验；密码产品使用符合国家规定</td><td>第三方扫描 + SCA + 证书核验</td></tr>
+        <tr><td>可维护性</td><td>模块边界清晰、禁止跨模块直连表；OpenAPI 契约测试与金样本；核心模块单元测试覆盖率 ≥ 70%</td><td>架构评审 + CI 报告</td></tr>
+        <tr><td>可扩展性</td><td>新增业务模块不改基座核心，接入工时 ≤ 1 人天；新增数据库方言只需实现方言接口与迁移覆盖</td><td>扩展演练 + 改造量评估</td></tr>
+        <tr><td>合规性</td><td>密码算法与产品使用符合国家规定；不引入未经认证的密码模块用于生产</td><td>密码产品清单与认证证书核验</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+<!-- ================= 4 竞品 ================= -->
+<section id="s4">
+  <h2><span class="no">CHAPTER 04</span>竞品分析</h2>
+
+  <p class="lead">竞品分为六类：通用开源脚手架、国密特色框架、现代前端起步模板（shadcn 生态）、身份安全 / IAM 厂商、商业低代码平台、密码厂商与等保方案商。它们各自解决了问题的一部分，但没有一类同时覆盖“基础功能齐全、体验现代、默认合规、可持续演进”。</p>
+
+  <h3>4.1 竞争格局</h3>
+  <div class="tw">
+    <table>
+      <colgroup><col style="width:16%"><col style="width:26%"><col style="width:32%"><col style="width:26%"></colgroup>
+      <thead><tr><th>类别</th><th>代表产品</th><th>核心优势</th><th>与本产品的关系</th></tr></thead>
+      <tbody>
+        <tr><td>通用开源脚手架</td><td>RuoYi、RuoYi-Vue-Plus、JeecgBoot、yudao</td><td>生态大、上手快、模块全、社区活跃、交付团队熟悉</td><td>效率基线：在其强项上不落后，在合规与扩展上补深度</td></tr>
+        <tr><td>国密特色框架</td><td>Snowy（小诺）</td><td>明确提出“国密 + 等保”，内置 SM2/SM3/SM4 与信创适配</td><td>最直接竞品：需在密钥治理、证据、单栈交付成本上拉开差距</td></tr>
+        <tr><td>现代前端起步模板</td><td>shadcn-admin 类社区模板</td><td>设计质量高、动效现代、Tailwind 生态、代码可完全掌控</td><td>前端体验基准：只有壳，没有后端与合规</td></tr>
+        <tr><td>身份安全 / IAM</td><td>统一身份、MFA、SSO、4A 厂商</td><td>身份治理与 SSO 成熟、客户认知强</td><td>对标与差异化：以“国密一体、模板化、可交付”切入，不与大型 IAM 正面拼定制</td></tr>
+        <tr><td>商业低代码平台</td><td>JeecgBoot 企业版、JNPF 等</td><td>可视化建模、交付快、表单流程强、有商业支持</td><td>不同赛道：低代码解决“建得快”，本产品解决“长得大、过得去”</td></tr>
+        <tr><td>密码厂商 / 等保方案</td><td>格尔、三未信安、渔翁等；等保一体机厂商</td><td>密码机、CA、密评服务、整体合规方案，客户信任度高</td><td>渠道与合作：本产品可作为其应用侧模板，形成互补</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>4.2 竞品档案</h3>
+  <div class="tw">
+    <table>
+      <colgroup><col style="width:13%"><col style="width:17%"><col style="width:24%"><col style="width:24%"><col style="width:22%"></colgroup>
+      <thead><tr><th>产品</th><th>定位 / 技术栈</th><th>国密与安全能力</th><th>合规支撑</th><th>短板</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><strong>RuoYi 系</strong><br><span class="small">含 Vue-Plus</span></td>
+          <td>通用后台权限框架；Spring Boot + Vue；MIT 类开源，生态分支多</td>
+          <td>基础 RBAC、数据权限、日志；国密需自行集成；社区分支有零散 SM2/SM4 实现</td>
+          <td>无等保/密评映射；日志无防篡改设计</td>
+          <td>合规模块缺失，安全默认值弱（默认口令、演示账号）</td>
+        </tr>
+        <tr>
+          <td><strong>JeecgBoot</strong></td>
+          <td>低代码 + 后台；Spring Boot + Vue3；社区版 + 企业版</td>
+          <td>RBAC 细至行/列，AK/SK 开放接口，数据变更日志；国密需定制</td>
+          <td>强调信创数据库适配，但无密评证据能力</td>
+          <td>体系庞大、学习成本高；合规非核心卖点</td>
+        </tr>
+        <tr>
+          <td><strong>Snowy</strong><br><span class="small">小诺</span></td>
+          <td>“国密 + 国产化”后台框架；Vue3 + Ant Design Vue + Spring Boot + Sa-Token</td>
+          <td>登录 SM2 加密、日志 SM2 签名、SM3/SM4 集成；国产数据库与中间件适配较全</td>
+          <td>宣称“软件层面符合等保、密评要求”；缺少可核验的证据链与指标映射</td>
+          <td>偏“算法接入”，密钥生命周期、HSM 抽象、三员分立深度不足</td>
+        </tr>
+        <tr>
+          <td><strong>yudao</strong><br><span class="small">芋道</span></td>
+          <td>模块化后台 + 多租户；Spring Boot + Vue3</td>
+          <td>权限、租户、工作流完善；无原生国密体系</td>
+          <td>无合规模块</td>
+          <td>合规需从零补齐；版本迭代快、二次开发成本</td>
+        </tr>
+        <tr>
+          <td><strong>shadcn-admin 类模板</strong></td>
+          <td>React + shadcn/ui + Tailwind 的前端起步项目；以后台界面为主</td>
+          <td>无后端、无国密、无权限服务；部分模板含 mock 数据与基础路由</td>
+          <td>无</td>
+          <td>只有界面与组件，不能直接支撑生产系统；组件为 copy-in 模式，升级需自行维护</td>
+        </tr>
+        <tr>
+          <td><strong>密码厂商方案</strong></td>
+          <td>密码机 + CA + 密评咨询 + 应用改造服务</td>
+          <td>硬件与证书体系完备，合规经验强</td>
+          <td>可出具密评整改方案，但依赖人力交付</td>
+          <td>不提供业务后台；项目制、复用性低、成本高</td>
+        </tr>
+        <tr>
+          <td><strong>等保一体机</strong></td>
+          <td>边界安全设备打包（防火墙、IDS、堡垒机等）</td>
+          <td>解决网络与边界层，不覆盖应用内部</td>
+          <td>可满足部分等保技术项</td>
+          <td>应用侧身份、权限、数据加密、审计仍需系统自身实现</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p class="small">注：以上基于各产品公开文档与社区资料整理（截至 2026-12），功能以实际版本为准；未对竞品做侵入式测试。</p>
+
+  <h3>4.3 能力对比矩阵</h3>
+  <div class="tw">
+    <table>
+      <colgroup><col style="width:24%"><col style="width:10%"><col style="width:10%"><col style="width:10%"><col style="width:10%"><col style="width:10%"><col style="width:13%"><col style="width:13%"></colgroup>
+      <thead><tr><th>能力维度</th><th class="c">RuoYi 系</th><th class="c">JeecgBoot</th><th class="c">Snowy</th><th class="c">yudao</th><th class="c">shadcn 类</th><th class="c">密码厂商</th><th class="c">本产品</th></tr></thead>
+      <tbody>
+        <tr><td>后台基础功能完整度</td><td class="c">●</td><td class="c">●</td><td class="c">●</td><td class="c">●</td><td class="c">○</td><td class="c">○</td><td class="c">●</td></tr>
+        <tr><td>开发效率 / 模块模板</td><td class="c">●</td><td class="c">●</td><td class="c">◐</td><td class="c">●</td><td class="c">◐</td><td class="c">○</td><td class="c">●</td></tr>
+        <tr><td>前端设计体系与动效</td><td class="c">◐</td><td class="c">◐</td><td class="c">◐</td><td class="c">◐</td><td class="c">●</td><td class="c">○</td><td class="c">●</td></tr>
+        <tr><td>布局与主题可配置</td><td class="c">◐</td><td class="c">◐</td><td class="c">○</td><td class="c">◐</td><td class="c">◐</td><td class="c">○</td><td class="c">●</td></tr>
+        <tr><td>模块化与扩展机制</td><td class="c">◐</td><td class="c">◐</td><td class="c">◐</td><td class="c">●</td><td class="c">○</td><td class="c">○</td><td class="c">●</td></tr>
+        <tr><td>SM2 / SM3 / SM4 算法应用</td><td class="c">○</td><td class="c">○</td><td class="c">●</td><td class="c">○</td><td class="c">○</td><td class="c">●</td><td class="c">●</td></tr>
+        <tr><td>应用层国密 + 可选网关</td><td class="c">○</td><td class="c">◐</td><td class="c">◐</td><td class="c">○</td><td class="c">○</td><td class="c">●</td><td class="c">◐</td></tr>
+        <tr><td>密码机 / 云密码服务适配</td><td class="c">○</td><td class="c">○</td><td class="c">◐</td><td class="c">○</td><td class="c">○</td><td class="c">●</td><td class="c">●</td></tr>
+        <tr><td>密钥全生命周期管理</td><td class="c">○</td><td class="c">○</td><td class="c">◐</td><td class="c">○</td><td class="c">○</td><td class="c">●</td><td class="c">●</td></tr>
+        <tr><td>双因子 / UKey 登录</td><td class="c">◐</td><td class="c">◐</td><td class="c">◐</td><td class="c">◐</td><td class="c">○</td><td class="c">●</td><td class="c">●</td></tr>
+        <tr><td>三员分立</td><td class="c">○</td><td class="c">○</td><td class="c">○</td><td class="c">○</td><td class="c">○</td><td class="c">◐</td><td class="c">●</td></tr>
+        <tr><td>字段加密与盲索引</td><td class="c">○</td><td class="c">◐</td><td class="c">◐</td><td class="c">○</td><td class="c">○</td><td class="c">◐</td><td class="c">●</td></tr>
+        <tr><td>防篡改审计链</td><td class="c">○</td><td class="c">◐</td><td class="c">◐</td><td class="c">○</td><td class="c">○</td><td class="c">●</td><td class="c">●</td></tr>
+        <tr><td>等保 / 密评指标映射与证据</td><td class="c">○</td><td class="c">○</td><td class="c">○</td><td class="c">○</td><td class="c">○</td><td class="c">◐</td><td class="c">●</td></tr>
+        <tr><td>多数据库 / 麒麟适配</td><td class="c">◐</td><td class="c">●</td><td class="c">●</td><td class="c">◐</td><td class="c">○</td><td class="c">●</td><td class="c">●</td></tr>
+        <tr><td>后端语言可选</td><td class="c">○</td><td class="c">○</td><td class="c">○</td><td class="c">○</td><td class="c">○</td><td class="c">○</td><td class="c">◐</td></tr>
+        <tr><td>开源 / 可二次开发</td><td class="c">●</td><td class="c">◐</td><td class="c">◐</td><td class="c">●</td><td class="c">●</td><td class="c">○</td><td class="c">●</td></tr>
+        <tr><td>交付成本可控</td><td class="c">●</td><td class="c">◐</td><td class="c">◐</td><td class="c">●</td><td class="c">●</td><td class="c">○</td><td class="c">●</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="small">图例：● 原生支持或强项　◐ 部分支持/需插件或定制　○ 缺失或需大量二次开发。评分为定性判断，用于定位讨论，不作为采购依据。</p>
+
+  <h4>4.3.2 技术栈与运行环境对比</h4>
+  <div class="tw">
+    <table>
+      <colgroup><col style="width:18%"><col style="width:26%"><col style="width:26%"><col style="width:30%"></colgroup>
+      <thead><tr><th>维度</th><th>传统 Vue 后台模板</th><th>shadcn 类前端模板</th><th>本产品</th></tr></thead>
+      <tbody>
+        <tr><td>设计体系</td><td>Element / Ant 默认风格，深度定制成本高</td><td>shadcn + Tailwind，视觉现代、可掌控</td><td>shadcn + 设计令牌，品牌化只改令牌</td></tr>
+        <tr><td>动效与交互</td><td>少量内置过渡，无统一规范</td><td>示例级动效，缺少性能与降级约束</td><td>动效规范 + 性能预算 + reduced-motion 降级</td></tr>
+        <tr><td>布局配置</td><td>固定几种布局</td><td>多为固定布局</td><td>布局引擎，用户级持久化</td></tr>
+        <tr><td>扩展机制</td><td>目录约定 + 路由表</td><td>目录约定，无后端约束</td><td>模块注册 + 后端插件 + OpenAPI 契约</td></tr>
+        <tr><td>后端与数据库</td><td>Java / MySQL 为主</td><td>通常无后端</td><td>GoFrame v2 单栈；MariaDB/SQLite/国产库</td></tr>
+        <tr><td>操作系统</td><td>通用 Linux</td><td>通用 Linux</td><td>麒麟为主，x86/ARM 双架构验证</td></tr>
+        <tr><td>合规能力</td><td>无</td><td>无</td><td>等保/密评映射、三员、审计链、证据包</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>4.4 定位图</h3>
+  <figure>
+    <svg viewBox="0 0 900 500" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="竞品定位图">
+      <defs>
+        <style>
+          .ax{stroke:#9aa6b4;stroke-width:1.2;}
+          .quad{stroke:#e3e8ef;stroke-width:1;stroke-dasharray:4 4;}
+          .ql{font:500 11px "Noto Sans CJK SC",sans-serif;fill:#a3adba;}
+          .pl{font:500 11.5px "Noto Sans CJK SC",sans-serif;fill:#33404f;}
+          .me{font:600 12px "Noto Sans CJK SC",sans-serif;fill:#a32126;}
+          .axisl{font:600 12px "Noto Sans CJK SC",sans-serif;fill:#44505f;}
+        </style>
+      </defs>
+
+      <rect x="80" y="30" width="740" height="400" fill="#fcfdfe" stroke="#e3e8ef"/>
+      <line class="quad" x1="450" y1="30" x2="450" y2="430"/>
+      <line class="quad" x1="80" y1="230" x2="820" y2="230"/>
+
+      <text class="ql" x="440" y="52" text-anchor="end">合规浅 · 易上手</text>
+      <text class="ql" x="460" y="52">合规深 · 易上手（目标位）</text>
+      <text class="ql" x="440" y="422" text-anchor="end">合规浅 · 难落地</text>
+      <text class="ql" x="460" y="422">合规深 · 难落地</text>
+
+      <line class="ax" x1="80" y1="450" x2="840" y2="450"/>
+      <polygon points="840,450 830,446 830,454" fill="#9aa6b4"/>
+      <text class="axisl" x="840" y="472" text-anchor="end">合规深度（等保/密评覆盖）→</text>
+      <line class="ax" x1="60" y1="430" x2="60" y2="30"/>
+      <polygon points="60,30 56,40 64,40" fill="#9aa6b4"/>
+      <text class="axisl" x="42" y="40" transform="rotate(-90 42 40)">开箱即用 / 交付效率 →</text>
+
+      <circle cx="225" cy="120" r="6" fill="#7b8794"/><text class="pl" x="238" y="124">RuoYi 系</text>
+      <circle cx="300" cy="165" r="6" fill="#7b8794"/><text class="pl" x="313" y="169">JeecgBoot</text>
+      <circle cx="270" cy="300" r="6" fill="#7b8794"/><text class="pl" x="283" y="304">yudao</text>
+      <circle cx="560" cy="150" r="6" fill="#0c6b60"/><text class="pl" x="573" y="154">Snowy</text>
+      <circle cx="360" cy="95" r="6" fill="#4b6f96"/><text class="pl" x="373" y="99">shadcn 类模板</text>
+      <circle cx="700" cy="330" r="6" fill="#8a5a09"/><text class="pl" x="600" y="334">密码厂商 / 密评服务</text>
+      <circle cx="500" cy="390" r="6" fill="#8a5a09"/><text class="pl" x="512" y="394">等保一体机</text>
+
+      <circle cx="690" cy="115" r="11" fill="none" stroke="#a32126" stroke-width="1.5" opacity=".4"/>
+      <circle cx="690" cy="115" r="6" fill="#a32126"/>
+      <text class="me" x="706" y="112">本产品（目标位）</text>
+      <text class="ql" x="706" y="128">合规深度 × 交付效率</text>
+    </svg>
+    <figcaption>图 4-1　定位图：横轴为合规覆盖深度，纵轴为开箱即用程度；右上象限为“合规深且易落地”的空位</figcaption>
+  </figure>
+
+  <h3>4.5 竞品启示</h3>
+  <ol>
+    <li><strong>“有算法”不等于“有合规”。</strong>多数产品的国密能力集中在登录加密与日志签名，缺少密钥生命周期与证据链，测评现场仍需人工解释。这正是可差异化的空间。</li>
+    <li><strong>生态与习惯是护城河。</strong>RuoYi 系与 JeecgBoot 的优势不在功能，而在交付团队已经会用了。本产品若完全另起一套，获客成本会很高；应保持相似的分层与开发习惯，降低迁移成本。</li>
+    <li><strong>shadcn 证明“体验”是竞争力，但模板不等于产品。</strong>社区模板能提供视觉上限，却缺少权限、数据、审计与后端约束；把这些能力做进设计体系，才是差异点。</li>
+    <li><strong>信创是入场券，不是卖点。</strong>客户默认认为“应该支持”。信创只能作为及格线，不能作为核心溢价。</li>
+    <li><strong>“证据”与“可演进”是最容易被低估的痛点。</strong>前者决定测评现场的时间成本，后者决定模板能否被复用第二个、第三个产品。</li>
+  </ol>
+
+  <h3>4.6 差异化策略</h3>
+  <div class="grid2" style="margin:12px 0 16px;">
+    <div class="card"><h4>护城河 ① 密码服务抽象层</h4><p>业务只依赖语义化 API，底层软实现、密码机、云密码服务可切换。竞品把算法写进业务，本产品把算法关进 SPI。</p></div>
+    <div class="card"><h4>护城河 ② 可证明的合规</h4><p>指标映射 + 证据采集 + 签名导出，把“我们做了”变成“可以验证”。这是最难被短期抄袭的部分。</p></div>
+    <div class="card"><h4>护城河 ③ 可配置的体验</h4><p>shadcn 设计体系 + 布局引擎 + 动效规范，让交付项目在不改业务代码的前提下完成品牌化与体验升级。</p></div>
+    <div class="card"><h4>护城河 ④ 单栈与多库弹性</h4><p>Go 单栈、四种数据库、麒麟双架构，交付时按客户环境选型，避免双栈维护成本。</p></div>
+  </div>
+
+  <div class="tw">
+    <table>
+      <colgroup><col style="width:22%"><col style="width:40%"><col style="width:38%"></colgroup>
+      <thead><tr><th>竞争场景</th><th>对手可能打法</th><th>我方应对</th></tr></thead>
+      <tbody>
+        <tr><td>客户已用 RuoYi 系</td><td>以“免费 + 熟悉”阻击</td><td>提供迁移指南与兼容层，强调合规返工成本高于迁移成本</td></tr>
+        <tr><td>对比 Snowy</td><td>强调“早已国密、价格更低”</td><td>以密钥治理、HSM 适配、证据包做实测对比，不打口水仗</td></tr>
+        <tr><td>对比 shadcn 社区模板</td><td>以“界面更漂亮、代码更轻”吸引</td><td>演示权限、审计、加密字段与后端能力，说明模板与产品的差距</td></tr>
+        <tr><td>密码厂商总包</td><td>用硬件 + 密评服务打包</td><td>争取作为其应用侧模板，进入其交付体系，避免正面冲突</td></tr>
+        <tr><td>甲方自研</td><td>认为“自己写更可控”</td><td>用自检清单与工时测算说明自研的隐性成本</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+<!-- ================= 5 方案 ================= -->
+<section id="s5">
+  <h2><span class="no">CHAPTER 05</span>产品方案</h2>
+
+  <h3>5.1 总体结构</h3>
+  <p>采用“前端单页应用 + 契约层 + Go 单栈实现 + 多方言数据层”的结构。五条设计原则：<strong>业务代码不接触密钥与算法细节</strong>；<strong>前端不硬编码布局与品牌</strong>；<strong>后端不直连其他模块的数据表</strong>；<strong>契约先行，当前只做 Go 单栈，为未来多语言评估保留接口边界</strong>；<strong>通用能力先复用成熟库，不重复造轮子</strong>。</p>
+
+  <pre class="code">repo/
+├─ apps/admin              <span class="c"># React 19 + Vite + shadcn 管理端</span>
+├─ packages/ui             <span class="c"># 设计系统：令牌、基础组件、动效原语</span>
+├─ packages/modules        <span class="c"># 业务模块（注册式，独立打包）</span>
+├─ packages/api            <span class="c"># 由 OpenAPI 生成的类型与请求客户端</span>
+├─ server-go/
+│  ├─ cmd/server           <span class="c"># 单二进制入口，内嵌前端静态资源</span>
+│  ├─ internal/modules     <span class="c"># auth / system / audit / crypto / compliance</span>
+│  ├─ internal/pkg         <span class="c"># 方言、密码 SPI、审计链、事件总线</span>
+│  └─ migrations           <span class="c"># 版本化迁移，按方言覆盖</span>
+├─ contracts/              <span class="c"># OpenAPI、错误码、契约测试金样本</span>
+└─ deploy/                 <span class="c"># 麒麟离线包、systemd、Helm</span></pre>
+
+  <div class="grid3" style="margin:14px 0 16px;">
+    <div class="card"><h4>前端可配置</h4><p>路由、菜单、权限码、布局、主题、动效级别均由模块与用户配置驱动，业务代码只关心页面内容。</p></div>
+    <div class="card"><h4>后端可裁剪</h4><p>按模块装配，模块间通过服务接口与领域事件通信；裁剪后仍可编译、可迁移、可审计。</p></div>
+    <div class="card"><h4>数据可迁移</h4><p>SQL 受方言层约束，迁移脚本版本化；开发、测试、生产统一 MariaDB，再按需切换 SQLite 单机或国产库交付，不改业务代码。</p></div>
+  </div>
+
+  <div class="callout warn">
+    <div class="t">架构边界</div>
+    模块化单体、单租户、仅 Web 管理端；不提供产品化代码生成，不引入注册中心、服务拆分与运行时微前端。该边界在 V1.0–V2.0 内保持不变，避免为“架构完整性”付出交付成本。
+  </div>
+
+  <h3>5.2 技术选型</h3>
+  <div class="tw">
+    <table>
+      <colgroup><col style="width:13%"><col style="width:27%"><col style="width:36%"><col style="width:24%"></colgroup>
+      <thead><tr><th>层次</th><th>选型</th><th>理由</th><th>备选 / 说明</th></tr></thead>
+      <tbody>
+        <tr><td>前端框架</td><td>React 19 + TypeScript + Vite</td><td>shadcn 原生生态；构建快、产物可控；团队招人容易</td><td>Next.js（管理端无 SSR 需求，不采用）</td></tr>
+        <tr><td>设计体系</td><td>shadcn/ui（基础）+ 21st.dev / React Bits / Uiverse / EasyUI / Inspira UI（高级动效参考）</td><td>基础组件统一 shadcn；高级组件取用后改造进设计系统，兼顾体验与一致性</td><td>Ant Design（生态大但定制成本高）</td></tr>
+        <tr><td>浏览器基线</td><td>Chrome 最近三个稳定版本</td><td>覆盖主流交付环境；同内核 Edge 同步验证</td><td>不设国密浏览器要求；国密走应用层</td></tr>
+        <tr><td>路由与数据</td><td>TanStack Router + TanStack Query</td><td>类型安全路由、缓存与并发控制成熟</td><td>React Router + SWR</td></tr>
+        <tr><td>状态与表单</td><td>Zustand + React Hook Form + Zod</td><td>轻量、schema 可复用到后端校验与契约</td><td>Redux Toolkit</td></tr>
+        <tr><td>动效</td><td>Motion（Framer Motion）+ CSS transition</td><td>声明式、易做编排与降级；复杂动效可控</td><td>纯 CSS（作为降级路径）</td></tr>
+        <tr><td>表格与图表</td><td>TanStack Table + Recharts</td><td>与 shadcn 生态一致，虚拟滚动与大列表可扩展</td><td>AG Grid（重，按需）</td></tr>
+        <tr><td>后端</td><td>Go 1.23 + GoFrame v2</td><td>单二进制、低内存、部署简单，适合麒麟与离线环境；全家桶完整</td><td>Gin / Echo（需自建大量基础能力）</td></tr>
+        <tr><td>数据访问</td><td>GoFrame gdb + 方言适配层</td><td>统一 CRUD、事务、连接池；方言差异集中收口</td><td>sqlx（更轻但需自建）</td></tr>
+        <tr><td>数据库</td><td>MariaDB 11.4（主）/ 10.11（兼容验证）；SQLite（兼容）；达梦 8 / 金仓 V8 / openGauss 5</td><td>开发与生产同库型，避免方言漂移；SQLite 作为单机/边缘兼容；覆盖信创选型</td><td>MySQL 8（协议兼容，不主推）</td></tr>
+        <tr><td>缓存</td><td>Redis（集群必需，单机可选）</td><td>共享会话、限流、分布式锁、幂等与热点缓存；单机可用 gcache 降级</td><td>详见 5.9 中间件评估</td></tr>
+        <tr><td>密码</td><td>Go：gmsm + Tongsuo + SDF cgo</td><td>算法合规、硬件可接；SDK 接口语言无关</td><td>云密码服务 KMS</td></tr>
+        <tr><td>操作系统</td><td>麒麟 V10 SP3（x86_64 / aarch64）</td><td>客户主流选型；Go 静态链接降低依赖风险</td><td>统信 UOS</td></tr>
+        <tr><td>部署</td><td>单二进制 + systemd；Docker / Helm 可选</td><td>离线内网友好，交付体积小，升级简单</td><td>信创云平台模板</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h4>5.2.1 开源优先与自研边界</h4>
+  <p>通用能力默认不自研。任何新能力进入开发前，先完成“检索—对比—准入”三步；自研只是兜底选项，且必须留档、可审计。</p>
+  <div class="tw">
+    <table>
+      <colgroup><col style="width:8%"><col style="width:26%"><col style="width:66%"></colgroup>
+      <thead><tr><th class="c">顺序</th><th>优先级</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td class="c">1</td><td>框架内置 / 标准库</td><td>Go 标准库、GoFrame 内置组件（gdb、gcache、glog、gvalid、gcfg、gres、gcron、gproc、gcode、gerror）、React 与浏览器原生能力、shadcn 已有组件。</td></tr>
+        <tr><td class="c">2</td><td>大厂 / 基金会维护</td><td>Apache、CNCF、Google、Microsoft、Vercel、TanStack、Radix 等长期维护的项目，优先于个人项目。</td></tr>
+        <tr><td class="c">3</td><td>活跃社区库</td><td>满足下方准入指标、有真实生产使用与安全披露渠道的社区项目。</td></tr>
+        <tr><td class="c">4</td><td>组合 + 薄适配</td><td>用多个成熟库组合业务能力，只写参数/错误码/接口签名转换，不复制库内部逻辑。</td></tr>
+        <tr><td class="c">5</td><td>自研</td><td>仅限例外清单，须架构与安全评审，并记录替代方案与退出条件。</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p class="small"><strong>依赖准入指标（建议阈值，评审可调整）：</strong></p>
+  <div class="tw">
+    <table>
+      <colgroup><col style="width:14%"><col style="width:56%"><col style="width:30%"></colgroup>
+      <thead><tr><th>维度</th><th>准入要求</th><th>否决项</th></tr></thead>
+      <tbody>
+        <tr><td>许可证</td><td>Apache-2.0、MIT、BSD、ISC 可直接使用；LGPL/MPL 需评估链接方式与分发义务。</td><td>GPL、AGPL、SSPL 未获法务书面批准</td></tr>
+        <tr><td>维护活跃度</td><td>近 12 个月有 release、近 6 个月有提交、仓库未归档；核心库至少有 2 名活跃维护者或明确的后备维护方。</td><td>已停更、单人维护且无继任计划</td></tr>
+        <tr><td>使用证据</td><td>GitHub ≥ 1k stars，或有同类主流项目/厂商在生产使用；细分领域可降低星数，但须说明理由。</td><td>找不到真实生产使用与 issue 响应</td></tr>
+        <tr><td>安全性</td><td>无未修复的 Critical/High CVE；有安全披露渠道；依赖树无可疑包与投毒记录。</td><td>存在未修复高危漏洞或来源不明</td></tr>
+        <tr><td>工程质量</td><td>有文档、类型定义（前端）、测试、语义化版本；API 稳定，破坏性变更可预期。</td><td>无版本、无文档、频繁破坏性变更</td></tr>
+        <tr><td>环境适配</td><td>支持 React 19 / Go 1.23 / 麒麟 / Chrome 基线；涉及国密时须支持 SM2/SM3/SM4 且来源合规。</td><td>与主栈不兼容且无替代方案</td></tr>
+        <tr><td>体积与性能</td><td>前端满足首屏预算；后端无异常内存/连接占用；引入前有基准或体积对比。</td><td>显著拖慢首屏或运行时可观测地劣化</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="callout warn">
+    <div class="t">允许自研的例外（须逐条论证）</div>
+    <ol style="margin:6px 0 0;">
+      <li><strong>合规核心且无合规库可用</strong>：国密协议适配、密钥生命周期、审计链、三员分立与 SoD 等，通用库无法满足测评要求。</li>
+      <li><strong>业务特有规则</strong>：证据包格式、行业流程、产品特有的权限模型。</li>
+      <li><strong>性能关键路径</strong>：现有库经基准测试无法满足指标，须附压测数据与替代对比。</li>
+      <li><strong>许可证或供应链不可接受</strong>：无合规替代，且自研范围可控。</li>
+      <li><strong>二次开发成本高于自研</strong>：须附改造估算、长期维护成本与退出方案。</li>
+      <li><strong>安全隔离所需的薄适配层</strong>：如密码机 SDF/PKCS#11、数据库方言、审计存储适配。</li>
+    </ol>
+  </div>
+
+  <p class="small"><strong>封装边界：什么算“造轮子”</strong></p>
+  <div class="tw">
+    <table>
+      <colgroup><col style="width:50%"><col style="width:50%"></colgroup>
+      <thead><tr><th>允许</th><th>禁止</th></tr></thead>
+      <tbody>
+        <tr><td>薄适配层：参数、错误码、接口签名转换；单层实现、有测试、可随时替换</td><td>复制库内部逻辑再包一层，或改写库的核心算法</td></tr>
+        <tr><td>业务组合：把多个成熟库组合成一个业务动作</td><td>重写日期、表单、表格、拖拽、图表、富文本、命令面板等通用能力</td></tr>
+        <tr><td>统一错误码映射与审计钩子</td><td>为“统一风格”包装标准库，如 XxxUtil.isEmpty、XxxUtil.formatTime</td></tr>
+        <tr><td>合规与安全边界所需的隔离层</td><td>自研 JWT、加解密、连接池、重试、限流、ORM 等基础设施</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p class="small"><strong>准入流程与门禁：</strong>① 在 GitHub、npm、pkg.go.dev 与官方文档检索，记录 ≥ 2 个候选；② 填写《依赖准入卡》（名称、版本、许可证、维护方、最近发布、使用证据、替代方案、退出方案、安全结论）；③ PR 模板勾选“复用/自研”并附对比；④ CI 执行 license-checker、govulncheck、npm audit/osv-scanner，输出 CycloneDX SBOM；⑤ 新增运行时依赖、密码/网络/存储相关库必须经架构与安全评审；⑥ 每季度依赖盘点，使用 Renovate/Dependabot 升级。</p>
+
+  <p class="small"><strong>常见能力默认选型（不替代准入评审）：</strong></p>
+  <div class="tw">
+    <table>
+      <colgroup><col style="width:30%"><col style="width:35%"><col style="width:35%"></colgroup>
+      <thead><tr><th>能力</th><th>前端默认</th><th>后端默认</th></tr></thead>
+      <tbody>
+        <tr><td>日期与格式化</td><td>date-fns / Day.js / Intl</td><td>gtime</td></tr>
+        <tr><td>表单与校验</td><td>React Hook Form + Zod</td><td>gvalid</td></tr>
+        <tr><td>表格与虚拟列表</td><td>TanStack Table + TanStack Virtual</td><td>gdb</td></tr>
+        <tr><td>图表 / 富文本</td><td>ECharts / Recharts；Tiptap</td><td>—</td></tr>
+        <tr><td>拖拽 / 命令面板</td><td>dnd-kit；cmdk</td><td>—</td></tr>
+        <tr><td>请求与缓存</td><td>TanStack Query</td><td>gcache / go-redis</td></tr>
+        <tr><td>认证与令牌</td><td>—</td><td>golang-jwt/jwt/v5</td></tr>
+        <tr><td>国密算法</td><td>—</td><td>emmansun/gmsm（纯 Go）或 Tongsuo（cgo）</td></tr>
+        <tr><td>限流 / 重试</td><td>—</td><td>golang.org/x/time/rate；cenkalti/backoff</td></tr>
+        <tr><td>日志 / 迁移</td><td>—</td><td>glog；golang-migrate 或 goose</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="small">表内为默认建议；实际以准入评审结论为准。禁止以“团队熟悉”“自己写更快”为由跳过对比。</p>
+
+  <p class="small">Java 版暂不实施：当前只交付 Go 单栈，待模板功能开发完成后再评估，不进入 V1.0–V2.0 版本范围。</p>
+
+  <h3>5.3 密码体系设计</h3>
+  <h4>5.3.1 密钥层级</h4>
+  <div class="grid2" style="margin:10px 0 14px;">
+    <div class="card">
+      <h4>三层密钥结构</h4>
+      <p>
+        <strong>根密钥（RK）</strong>：出厂注入或首次初始化生成，存于 HSM，永不导出，仅用于保护主密钥。<br>
+        <strong>主密钥（KEK）</strong>：按租户/用途划分，存于 HSM，用于封装数据密钥。<br>
+        <strong>工作密钥（DEK）</strong>：字段加密、索引计算、签名使用，密文形式随数据存储，使用时经 KEK 解封。
+      </p>
+    </div>
+    <div class="card">
+      <h4>用途隔离</h4>
+      <p>加密密钥、签名密钥、HMAC 密钥、传输密钥分别独立生成与轮换，禁止一钥多用。每个密钥带用途标签与版本号，密码服务在调用时校验用途，不匹配直接拒绝。</p>
+    </div>
+  </div>
+
+  <div class="tw">
+    <table>
+      <colgroup><col style="width:16%"><col style="width:12%"><col style="width:26%"><col style="width:24%"><col style="width:22%"></colgroup>
+      <thead><tr><th>密钥类型</th><th>算法</th><th>用途</th><th>存储位置</th><th>轮换周期</th></tr></thead>
+      <tbody>
+        <tr><td>根密钥 RK</td><td>SM4 / SM2</td><td>保护主密钥</td><td>HSM 内部</td><td>不轮换（随设备生命周期）</td></tr>
+        <tr><td>主密钥 KEK</td><td>SM4</td><td>封装数据密钥</td><td>HSM 内部</td><td>3 年或按事件</td></tr>
+        <tr><td>数据加密密钥 DEK</td><td>SM4</td><td>字段/文件加密</td><td>密文存库，KEK 保护</td><td>1 年或按事件</td></tr>
+        <tr><td>索引密钥 IK</td><td>SM3-HMAC</td><td>盲索引计算</td><td>HSM / 受保护配置</td><td>1 年（需重建索引）</td></tr>
+        <tr><td>签名密钥</td><td>SM2</td><td>日志签名、操作签名</td><td>HSM / UKey</td><td>1–3 年（随证书）</td></tr>
+        <tr><td>传输密钥</td><td>SM2 / SM4</td><td>TLCP 会话</td><td>网关与客户端</td><td>会话级</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h4>5.3.2 密码 SDK 与多语言边界</h4>
+  <p>当前只交付 Go SDK，但接口按<strong>语言无关</strong>设计：相同入参、相同返回结构、相同错误码、相同审计字段。未来若启动 Java 或其他语言实现，直接复用契约与密文格式，不重新定义语义。</p>
+  <div class="tw">
+    <table>
+      <colgroup><col style="width:18%"><col style="width:26%"><col style="width:30%"><col style="width:26%"></colgroup>
+      <thead><tr><th>能力</th><th>Go 实现</th><th>契约要求</th><th>未来实现约束</th></tr></thead>
+      <tbody>
+        <tr><td>SM2 / SM3 / SM4</td><td>gmsm / Tongsuo</td><td>密文格式、填充与编码固定</td><td>必须与 Go 版可互验</td></tr>
+        <tr><td>密码机接入</td><td>SDF cgo / PKCS#11</td><td>统一设备抽象与会话管理</td><td>复用同一设备抽象</td></tr>
+        <tr><td>密钥管理</td><td>KeyProvider 接口</td><td>只返回句柄，不返回密钥明文</td><td>禁止导出明文</td></tr>
+        <tr><td>审计链</td><td>SM3 链 + SM2 签名</td><td>规范化 JSON 与字段顺序固定</td><td>同链可验证</td></tr>
+        <tr><td>随机数</td><td>crypto/rand + HSM</td><td>失败即拒绝，不降级</td><td>不得使用弱随机源</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+<h3>5.4 关键流程</h3>
+  <h4>5.4.1 双因子登录</h4>
+  <div class="steps">
+    <div class="step"><b>口令因子</b><p>前端以 SM2 公钥加密口令，服务端解密后以 SM3 加盐校验，失败计数；客户国密网关只负责传输层，不参与应用层解密。</p></div>
+    <div class="step"><b>证书因子（AUTH-05 / V1.1）</b><p>服务端下发随机挑战值，客户端调用 UKey 私钥签名，服务端验签并校验证书链与吊销状态。</p></div>
+    <div class="step"><b>策略判定</b><p>按角色、终端、时间、IP 判定是否满足双因子要求；不满足则拒绝高权限会话。</p></div>
+    <div class="step"><b>会话签发</b><p>签发短时效令牌，绑定设备指纹与 IP 段；敏感操作需二次认证。</p></div>
+    <div class="step"><b>留痕</b><p>两次因子结果、证书序列号、策略命中情况写入审计。</p></div>
+  </div>
+
+  <h4>5.4.2 敏感字段写入与查询</h4>
+  <div class="grid2" style="margin:10px 0 6px;">
+    <div class="card"><h4>写入</h4><p>业务提交明文 → 策略判定字段等级 → SM4 加密得到密文（含密钥版本）→ 同时计算 HMAC-SM3 盲索引 → 密文与索引分别落库 → 明文仅在内存中存在。</p></div>
+    <div class="card"><h4>查询</h4><p>精确查询：对条件值计算盲索引后命中 → 取出密文 → 按版本解密 → 按角色脱敏返回。模糊查询：不支持的字段在接口层明确报错，避免误用。</p></div>
+  </div>
+
+  <h4>5.4.3 审计链生成与校验</h4>
+  <div class="steps">
+    <div class="step"><b>采集</b><p>业务通过统一审计 SDK 上报事件，异步写入，不阻塞主流程。</p></div>
+    <div class="step"><b>链接</b><p>每条记录计算 hash = SM3(前序 hash + 本条规范化内容)，形成链式结构。</p></div>
+    <div class="step"><b>锚定</b><p>按批次对链头签名（SM2），可选申请时间戳，签名与批次元数据单独存储。</p></div>
+    <div class="step"><b>校验</b><p>提供全量/区间校验工具，输出断链位置与影响范围；校验结果可作为证据导出。</p></div>
+  </div>
+
+
+  <h4 style="break-before:page;page-break-before:always">5.4.4 Web 安装初始化</h4>
+  <div class="steps">
+    <div class="step"><b>启动检测</b><p>检查 install.lock 与数据库标记；未初始化时除 /install、健康检查与静态资源外全部拒绝。生成一次性安装令牌，写入 data/install.token（0600），仅在本地控制台提示；默认只允许回环/私网访问，令牌校验 + 接口限流。</p></div>
+    <div class="step"><b>数据库与迁移</b><p>录入 MariaDB 11.4 连接，测试网络、账号权限、字符集与时区；执行版本化迁移与最小种子数据（角色、菜单、权限、字典、安全基线）；失败回滚，保持未初始化状态。</p></div>
+    <div class="step"><b>管理员与基线</b><p>创建初始管理员，禁止默认口令；配置口令策略、会话超时、登录锁定、审计留存与密码服务模式；生产模式拒绝软实现；展示版本、许可类型、授权数与到期时间，支持许可文件导入。</p></div>
+    <div class="step"><b>完成锁定</b><p>写入 install.lock 与数据库标记，关闭安装路由并记录审计；重启后仍保持锁定。重装须停机、备份、清除锁并重新生成一次性令牌，禁止在运行态重复安装。</p></div>
+  </div>
+
+  <div class="callout ok">
+    <div class="t">安装向导验收标准</div>
+    ① 全新环境首次访问只能进入 /install；② 缺失、错误或过期令牌被拒绝，令牌使用后立即失效；③ 数据库连接失败有明确提示，且不落盘敏感信息；④ 迁移或种子数据失败时回滚，系统保持未初始化；⑤ 弱口令与默认口令被拒绝；⑥ 完成后 /install 关闭，重启后仍保持锁定；⑦ 重复安装与非允许网段访问被拒绝；⑧ 初始化全过程写入审计。
+  </div>
+
+  <h3>5.5 部署形态</h3>
+  <div class="tw">
+    <table>
+      <colgroup><col style="width:14%"><col style="width:28%"><col style="width:34%"><col style="width:24%"></colgroup>
+      <thead><tr><th>形态</th><th>适用场景</th><th>组成</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td>本地开发/演示</td><td>本地开发、联调</td><td>Go 单二进制 + MariaDB（容器）+ 软件密码库</td><td>与生产同库型，避免方言漂移</td></tr>
+        <tr><td>单机嵌入式</td><td>边缘、演示、资源受限</td><td>Go 单二进制 + SQLite + 软件密码库</td><td>SQLite 为兼容项，不作为开发默认</td></tr>
+        <tr><td>标准生产</td><td>等保三级常规项目</td><td>Go 应用 ×2 + Redis + 密码机 ×2（厂商待定）+ MariaDB 11.4 主备 + 独立审计库</td><td>推荐形态；标准 HTTPS 对外，国密在应用层；客户国密网关可选前置</td></tr>
+        <tr><td>信创全栈</td><td>政务、国企招标</td><td>麒麟 V10（x86/ARM）+ 达梦/金仓/openGauss + 国产密码机</td><td>Go 单二进制减少中间件依赖，部署链路更短</td></tr>
+        <tr><td>容器集群</td><td>私有云、多项目复用</td><td>K8s + Helm + 云密码服务 + MariaDB Operator</td><td>需解决 HSM 网络连通与密钥隔离</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="callout warn">
+    <div class="t">接入边界（B5 已定）</div>
+    V1.0 不交付国密网关。标准生产以标准 HTTPS 对外，国密能力在应用层实现；客户已有国密网关时按其证书与 TLCP 能力对接，不纳入 V1.0 验收。无网关场景不得以“仅国密”模式拒绝 Chrome 访问。
+  </div>
+
+  <div class="callout ok">
+    <div class="t">首次初始化（V1.0）</div>
+    所有部署形态首次启动统一进入 Web 初始化向导；离线包内嵌前端资源，无外网依赖。容器/集群需持久化 data 与配置卷；多副本只允许一个实例执行迁移（数据库 advisory lock），其余实例等待，就绪检查返回未初始化。安装完成后安装路由关闭。
+  </div>
+
+  <div class="callout ok">
+    <div class="t">麒麟部署优势</div>
+    Go 版将前端静态资源、迁移脚本与运行逻辑打包为单二进制，不依赖 JDK/Tomcat，离线内网只需“拷贝—配置—启动”三步；ARM 架构使用交叉编译产物，避免现场编译。
+  </div>
+
+  <h3>5.6 前端方案</h3>
+  <p>前端以“设计系统 + 布局引擎 + 模块注册”为骨架。业务页面只描述内容与数据，布局、主题、权限、动效由框架统一处理。</p>
+
+  <h4>5.6.1 设计令牌与布局配置</h4>
+  <pre class="code">{
+  "layout": "side",              <span class="c">// side | top | dual | mix</span>
+  "sidebar": { "width": 240, "collapsed": false, "theme": "dark" },
+  "tabs": { "enabled": true, "max": 12, "persist": true },
+  "density": "comfortable",      <span class="c">// compact | comfortable</span>
+  "radius": 8,
+  "motion": "standard",          <span class="c">// full | standard | off</span>
+  "watermark": { "enabled": true, "fields": ["name", "account", "time"] }
+}</pre>
+  <p class="small">布局配置按“系统默认 → 角色默认 → 用户偏好”三级合并；令牌以 CSS 变量注入，业务样式禁止写死颜色与圆角。</p>
+
+  <h4>5.6.2 微交互规范</h4>
+  <div class="tw">
+    <table>
+      <colgroup><col style="width:20%"><col style="width:18%"><col style="width:26%"><col style="width:36%"></colgroup>
+      <thead><tr><th>场景</th><th>时长</th><th>缓动</th><th>降级策略</th></tr></thead>
+      <tbody>
+        <tr><td>页面切换</td><td>180 ms</td><td>ease-out</td><td>关闭动效时直接切换，保留焦点位置</td></tr>
+        <tr><td>列表进入</td><td>120 ms</td><td>ease-out，逐项 20 ms</td><td>仅首屏播放，滚动加载不重复</td></tr>
+        <tr><td>弹层 / 抽屉</td><td>150 ms</td><td>spring（低回弹）</td><td>降级为淡入，不做位移动画</td></tr>
+        <tr><td>操作反馈</td><td>200 ms</td><td>ease-in-out</td><td>保留颜色与图标变化，去掉缩放</td></tr>
+        <tr><td>骨架屏</td><td>1.2 s 循环</td><td>linear</td><td>静态占位，避免闪烁</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="small">动效必须尊重 prefers-reduced-motion；禁止对表格大数据行做逐行动画；动画属性限定 transform/opacity，避免触发布局重排。</p>
+
+  <h4>5.6.3 前端扩展机制</h4>
+  <pre class="code"><span class="c">// packages/modules/contract/src/index.ts</span>
+export const contractModule = defineModule({
+  id: <span class="s">'contract'</span>,
+  routes: [{ path: <span class="s">'/contracts'</span>, component: () =&gt; import(<span class="s">'./pages/list'</span>), permission: <span class="s">'contract:list'</span> }],
+  menus: [{ parent: <span class="s">'business'</span>, label: <span class="s">'合同管理'</span>, order: 20 }],
+  slots: { <span class="s">'dashboard.widgets'</span>: [ContractExpiringWidget] },
+  permissions: [<span class="s">'contract:list'</span>, <span class="s">'contract:edit'</span>]
+})</pre>
+  <p class="small">模块注册在构建期完成并做冲突校验；运行期只做按权限装配，不执行远程代码，避免运行时加载与供应链风险。</p>
+
+    <h4>5.6.4 前端代码规范</h4>
+  <p>规范的目标是“让业务开发只写业务”，避免模板在第二个项目里被改造成另一套框架。规范纳入 CI 门禁，不靠口头约定。</p>
+  <div class="tw">
+    <table>
+      <colgroup><col style="width:16%"><col style="width:84%"></colgroup>
+      <thead><tr><th>规范项</th><th>要求</th></tr></thead>
+      <tbody>
+        <tr><td>模块化</td><td>按业务域划分 packages/modules/*，模块自包含路由、页面、组件、类型与测试；禁止跨模块引用内部文件，只能通过公开入口或领域事件通信。</td></tr>
+        <tr><td>组件化</td><td>三级组件：基础组件（packages/ui，shadcn 封装）、业务组件（模块内复用）、页面组件（只做编排）。页面不直接写复杂交互与样式。</td></tr>
+        <tr><td>配置驱动 UI</td><td>路由、菜单、权限码、列表列、表单字段、详情布局、主题与布局均通过 schema / 配置声明；页面只负责数据获取与动作编排。</td></tr>
+        <tr><td>状态管理</td><td>服务端状态用 TanStack Query，客户端状态用 Zustand，表单用 React Hook Form + Zod；禁止把服务端数据放入全局 store。</td></tr>
+        <tr><td>样式与令牌</td><td>只使用设计令牌与 Tailwind 语义类；禁止魔法色值、行内样式与 !important；动效参数统一取自令牌。</td></tr>
+        <tr><td>图标</td><td>基础图标统一 lucide；需要动效时使用 Iconsax Animated 的本地化封装；禁止页面直接引入图标 CDN 或 GIF。</td></tr>
+        <tr><td>类型与质量</td><td>TypeScript strict；ESLint + Prettier + commitlint；组件必须有 props 类型、默认值、可访问性与示例；核心组件有测试。</td></tr>
+        <tr><td>第三方组件</td><td>21st.dev、React Bits、Uiverse、EasyUI、Inspira UI 仅作为素材与参考，复制后改造进 packages/ui；禁止运行时依赖与外部 CDN。</td></tr>
+        <tr><td>依赖复用</td><td>通用能力先检索 npm/GitHub，优先 shadcn、Radix、TanStack 与大厂库；日期、表单、表格、拖拽、图表、富文本、命令面板不得自研。</td></tr>
+        <tr><td>自研边界</td><td>只写业务组件与薄适配层；不建设通用工具库；禁止用 XxxUtil 包装标准库或第三方库已有方法。</td></tr>
+        <tr><td>来源记录</td><td>复制的组件与代码片段必须记录来源、版本、许可证与改造点；禁止从博客/StackOverflow 直接粘贴无许可证代码。</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h4>5.6.5 高级组件与动效资产</h4>
+  <p>基础组件坚持 shadcn，高级组件按“取用—改造—纳入设计系统”的方式引入，避免风格碎片化、性能退化与许可风险。</p>
+  <div class="tw">
+    <table>
+      <colgroup><col style="width:20%"><col style="width:30%"><col style="width:28%"><col style="width:22%"></colgroup>
+      <thead><tr><th>来源</th><th>适用场景</th><th>引入方式</th><th>控制点</th></tr></thead>
+      <tbody>
+        <tr><td>21st.dev</td><td>高级表单、数据区块、页面区块</td><td>复制源码改造，纳入 packages/ui</td><td>许可、依赖、可访问性</td></tr>
+        <tr><td>React Bits</td><td>文本、背景、滚动与交互动效</td><td>选择性引入，控制体积</td><td>性能、降级</td></tr>
+        <tr><td>Uiverse</td><td>按钮、加载、开关等微交互</td><td>CSS 片段改造为令牌化组件</td><td>风格统一</td></tr>
+        <tr><td>EasyUI</td><td>企业级复杂表格与表单交互参考</td><td>参考交互模式，不直接依赖</td><td>许可与维护性</td></tr>
+        <tr><td>Inspira UI</td><td>动效组件与视觉参考</td><td>参考并 React 化实现</td><td>生态差异、许可</td></tr>
+        <tr><td>Iconsax Animated</td><td>状态反馈、空状态、引导</td><td>本地 SVG 封装 + 按需加载</td><td>可换色、可静态降级</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+<h3>5.7 后端方案（GoFrame v2）</h3>
+  <p>后端采用模块化单体：每个模块拥有独立的 API、服务、仓储与迁移，模块间通过服务接口和领域事件通信；数据库方言、密码服务、审计存储均为可替换实现。</p>
+  <pre class="code"><span class="c">// internal/pkg/db/dialect.go</span>
+type Dialect interface {
+    Name() string
+    Placeholder(i int) string
+    Paginate(sql string, offset, limit int) (string, []any)
+    JSONType() string
+    NowExpr() string
+}</pre>
+  <ul>
+    <li><strong>模块装配：</strong>启动时按配置注册模块，未启用模块不注册路由、不执行迁移，保证可裁剪。</li>
+    <li><strong>事务边界：</strong>以服务方法为事务边界，禁止跨模块共享事务与数据表。</li>
+    <li><strong>迁移策略：</strong>统一版本号，方言差异通过覆盖脚本处理；启动时校验版本，缺失则拒绝启动。</li>
+    <li><strong>可观测：</strong>中间件统一注入 TraceId，审计、日志、指标共用同一链路标识。</li>
+  </ul>
+
+    <h4>5.7.1 GoFrame 工程规范</h4>
+  <p>后端代码必须遵循 GoFrame 官方工程结构与分层约定；框架工具产物与手写代码使用同一套规范，避免“工具归工具、手写归手写”。</p>
+  <div class="tw">
+    <table>
+      <colgroup><col style="width:16%"><col style="width:84%"></colgroup>
+      <thead><tr><th>规范项</th><th>要求</th></tr></thead>
+      <tbody>
+        <tr><td>目录结构</td><td>api（g.Meta 接口定义）、internal/controller、internal/service、internal/logic、internal/dao、internal/model（entity/do）、internal/cmd、manifest/config、hack。</td></tr>
+        <tr><td>依赖方向</td><td>controller → service → logic → dao；禁止反向依赖、跨模块直连数据表、绕过 service 调用 logic。</td></tr>
+        <tr><td>接口定义</td><td>每个接口以 g.Meta 声明 path、method、tags，统一 Req/Res 结构；错误码使用 gcode，禁止裸 error 字符串返回给前端。</td></tr>
+        <tr><td>数据访问</td><td>dao 由 gen dao 生成且禁止手改；复杂查询放入 dao 或查询对象，禁止 controller 写 SQL、logic 直接 new DB。</td></tr>
+        <tr><td>配置与日志</td><td>manifest/config + gcfg，支持环境变量覆盖；glog 统一字段并注入 TraceId；敏感配置经密码服务加密。</td></tr>
+        <tr><td>校验与异常</td><td>gvalid 统一校验；异常经中间件转换为标准错误结构与错误码。</td></tr>
+        <tr><td>测试</td><td>service/logic 单元测试 + API 集成测试；核心模块覆盖率 ≥ 70%；契约测试以 OpenAPI 与金样本为准。</td></tr>
+        <tr><td>禁止事项</td><td>controller 写业务、跨层调用、硬编码配置、手写连接池、绕过审计与密码服务。</td></tr>
+        <tr><td>复用优先</td><td>Go 标准库 &gt; GoFrame 内置（gdb、gcache、glog、gvalid、gcfg、gres、gcron、gproc、gcode、gerror）&gt; 大厂/基金会库 &gt; 社区库 &gt; 自研。</td></tr>
+        <tr><td>封装边界</td><td>禁止包装 gstr、gconv、gtime、grand 等基础方法；禁止自研 JWT、加解密、连接池、重试、限流；仅允许适配层与业务组合。</td></tr>
+        <tr><td>依赖准入</td><td>按 5.2.1 执行：新增依赖附准入卡、许可证与退出方案；密码、网络、存储相关库必须经安全评审。</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+<h3>5.8 单栈策略与 Java 评估门槛</h3>
+  <p>当前只交付 <strong>Go 单栈</strong>。Java 版不进入 V1.0–V2.0 排期，也不作为架构前置条件；待模板功能开发完成后再评估。</p>
+  <div class="grid2" style="margin:12px 0 14px;">
+    <div class="card">
+      <h4>当前策略</h4>
+      <p>所有能力在 Go 侧闭环；不写“Java 兼容”空实现；不为未来双端牺牲当前交付节奏；接口、错误码与迁移保持稳定。</p>
+    </div>
+    <div class="card">
+      <h4>保留资产</h4>
+      <p>OpenAPI 契约、统一错误码、数据库迁移、金样本、契约测试与前端工程。这些是质量要求，不构成双端交付承诺。</p>
+    </div>
+  </div>
+  <div class="callout">
+    <div class="t">Java 版评估触发（同时满足才立项评估）</div>
+    ① 模板功能开发完成并稳定运行；② 至少 2 个交付项目验证；③ 客户明确提出 Java 需求且规模可支撑；④ Go 侧契约与数据模型稳定。评估内容包括契约复用度、数据模型复用度、业务语义、维护成本、团队能力与性能；输出立项建议，不自动启动。
+  </div>
+  <div class="callout warn">
+    <div class="t">评估前的纪律</div>
+    不设 Java 版本号、不冻结 Java 工期、不做双端契约漂移检查、不设 Java 验收指标；禁止在 Go 代码中预埋仅为 Java 兼容的分支。
+  </div>
+
+<h3>5.9 中间件评估</h3>
+  <p>中间件只解决“单机解决不了”的问题，避免为了架构完整而增加交付负担。结论：<strong>V1.0 的核心数据强依赖只有 MariaDB</strong>；国密网关不在 V1.0 交付范围，客户有则对接；Redis 在集群形态为必需、单机可降级；消息队列、注册中心、分布式调度不引入。</p>
+  <div class="tw">
+    <table>
+      <colgroup><col style="width:16%"><col style="width:14%"><col style="width:26%"><col style="width:24%"><col style="width:20%"></colgroup>
+      <thead><tr><th>中间件</th><th>是否必需</th><th>用途</th><th>替代 / 降级</th><th>结论</th></tr></thead>
+      <tbody>
+        <tr><td>Redis</td><td>单机可选<br>集群必需</td><td>共享会话、限流、分布式锁、幂等、热点缓存</td><td>单机用 gcache + 数据库会话</td><td>标准生产纳入，交付含部署模板与降级开关</td></tr>
+        <tr><td>消息队列</td><td>非必需</td><td>审计异步、领域事件、削峰</td><td>进程内事件 + 数据库 Outbox</td><td>V1.0 不引入；客户已有可适配</td></tr>
+        <tr><td>对象存储</td><td>可选</td><td>附件、导出文件、归档</td><td>本地加密盘</td><td>默认本地，集群用 MinIO / OSS</td></tr>
+        <tr><td>注册 / 配置中心</td><td>不需要</td><td>服务发现、集中配置</td><td>模块化单体 + 配置文件</td><td>不引入</td></tr>
+        <tr><td>分布式任务调度</td><td>可选</td><td>集群定时任务防重</td><td>数据库锁 + 唯一键</td><td>V1.0 不引入</td></tr>
+        <tr><td>APM / 日志平台</td><td>可选</td><td>指标、链路、日志分析</td><td>内置指标 + 日志外送</td><td>对接客户 SIEM</td></tr>
+        <tr><td>国密网关</td><td>客户可选</td><td>TLS / TLCP 终止、限流、静态资源</td><td>标准 HTTPS + 应用层国密</td><td>V1.0 不交付；客户有则对接</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="callout">
+    <div class="t">Redis 的判断标准</div>
+    ① 单实例部署可不用 Redis，会话与限流走进程内实现；② 两个及以上应用节点必须部署 Redis，否则会话不一致、限流失效；③ 集群模式禁止用进程内缓存保存会话；④ Redis 故障时核心读路径可降级，写路径快速失败并告警。
+  </div>
+  <h3>5.10 身份安全产品线方案</h3>
+  <p>身份安全不是登录功能的附属品，而是与商用密码并列的产品线。它复用基座的组织、权限与审计，但对外以独立产品形态交付：统一身份、MFA、SSO、身份治理与身份审计。</p>
+  <div class="tw">
+    <table>
+      <colgroup><col style="width:16%"><col style="width:26%"><col style="width:22%"><col style="width:36%"></colgroup>
+      <thead><tr><th>能力</th><th>产品化形态</th><th>复用基座</th><th>关键差异</th></tr></thead>
+      <tbody>
+        <tr><td>统一身份目录</td><td>目录同步、账号治理、孤儿账号清理</td><td>SYS-01 / SYS-02 / M01 / M02</td><td>AD / LDAP / HR 多源同步，离职联动</td></tr>
+        <tr><td>认证与 MFA</td><td>认证编排、因子中心、策略管理</td><td>AUTH-03 / AUTH-05 / N01 / N03</td><td>口令 + 证书/UKey（实机 V1.1）+ TOTP + 推送，按应用与风险编排</td></tr>
+        <tr><td>SSO 与联邦</td><td>应用接入、OIDC / SAML / CAS、单点登出</td><td>AUTH-07 / N02 / N05</td><td>断言签名、接入审批、秘钥轮换</td></tr>
+        <tr><td>权限与治理</td><td>权限申请审批、定期复核、SoD</td><td>AUTHZ / M07 / M08 / O01–O05</td><td>职责分离规则、临时权限自动回收</td></tr>
+        <tr><td>身份审计</td><td>身份事件、登录画像、风险处置</td><td>AUDIT / N08</td><td>与密码审计同链，证据可一起导出</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="callout ok">
+    <div class="t">与商用密码产品线的关系</div>
+    两者共用同一套账号、权限、密码服务与审计链：密码产品提供密钥、证书、签名验签与密码服务能力，身份安全产品提供认证、MFA、SSO 与治理入口。客户可以只买其中一条线，也可以两条线组合交付；组合时证据包与三员体系天然一致，这是独立 IAM 产品或独立密码厂商难以同时提供的。
+  </div>
+</section>
+<!-- ================= 6 版本 ================= -->
+<section id="s6">
+  <h2><span class="no">CHAPTER 06</span>版本规划</h2>
+
+  <p class="lead">按“Go 单栈先把基座做扎实，再平台化”的顺序推进。V1.0 范围冻结；Java 版暂不启动，待模板功能开发完成后再评估。</p>
+
+  <div class="tw">
+    <table>
+      <colgroup><col style="width:8%"><col style="width:13%"><col style="width:9%"><col style="width:40%"><col style="width:30%"></colgroup>
+      <thead><tr><th>版本</th><th>主题</th><th>后端</th><th>范围</th><th>退出标准</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><strong>V1.0</strong></td>
+          <td>管理基座 + 合规基线 + Web 初始化</td>
+          <td>Go</td>
+          <td>AUTH（AUTH-03 仅预留 UKey 策略与接口）、AUTHZ、N01、O01、CRYPTO（除 04/09）、NET-05/06、DATA-01/02/04/05、AUDIT-01~05、COMP-01~04、SYS 全部 P0、UI 全部 P0、PLUG-01~03/06、DB-01/02/04/05/06、OPS-01~03、OPS-08、DX-01~03</td>
+          <td>基础管理模块全部可用；P0 需求 100% 通过（CRYPTO-03 适配口径以启动会结论为准）；UKey 仅完成策略与接口预留，不强制实机（AUTH-05 实机登录在 V1.1 验收）；麒麟 x86/ARM 部署成功；MariaDB 11.4 用例全绿、10.11 兼容验证通过、SQLite 用例通过；Chrome 最近三个稳定版本基线通过；Web 初始化向导在麒麟离线环境一次通过，重复安装与越权访问被拒绝；身份安全基础能力可用；OpenAPI v1 稳定并发布</td>
+        </tr>
+        <tr>
+          <td><strong>V1.1</strong></td>
+          <td>不可否认、信创与体验</td>
+          <td>Go</td>
+          <td>AUTH-05/07（含 UKey 实机登录）、AUTHZ-03/05、M01、M02、M07、M08、N02、N03、N05、N08、O02–O05、CRYPTO-04/09、NET-01/02/03/04、DATA-03/06/07/08、AUDIT-06/07、COMP-05、SYS-04/06/10、UI-05/10、PLUG-04、DB-03、OPS-04~07、DX-04</td>
+          <td>完成 1 个信创全栈项目验证（验收测评事项，开发完成后确认）；签名与时间戳可离线验真；完成 1 次品牌化交付且未改业务代码；MFA/SSO/UKey 实机登录/身份治理可产品化交付</td>
+        </tr>
+        <tr>
+          <td><strong>V2.0</strong></td>
+          <td>平台化</td>
+          <td>Go</td>
+          <td>行业模板、商用密码产品模板（证书管理、签名验签、密钥管理）、身份安全产品模板（IAM/MFA/SSO）；P2 身份功能（M03–M06、M09、N04、N06、N07）</td>
+          <td>两条产品线模板可独立交付；特权访问与会话审计可用；新产品复用率 ≥ 60%</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+
+  <h4>6.1 产品线版本矩阵</h4>
+  <div class="tw">
+    <table>
+      <colgroup><col style="width:10%"><col style="width:30%"><col style="width:34%"><col style="width:26%"></colgroup>
+      <thead><tr><th>版本</th><th>商用密码产品线</th><th>身份安全产品线</th><th>共用基座</th></tr></thead>
+      <tbody>
+        <tr><td>V1.0</td><td>密钥、证书、密码服务、密评证据基线</td><td>统一认证（N01）、统一授权（O01）基线</td><td>管理基座 + 合规基线 + Web 初始化</td></tr>
+        <tr><td>V1.1</td><td>电子签名、时间戳、信创密码设备接入</td><td>账号治理、UKey/证书登录（AUTH-05）、联邦、策略编排、权限复核、审计（M01/M02/M07/M08/N02/N03/N05/N08/O02–O05）</td><td>证据包 + 可观测</td></tr>
+        <tr><td>V2.0</td><td>KMS、签名验签、证书产品模板</td><td>特权访问、会话审计、无密码、设备信任、SoD（M03–M06/M09/N04/N06/N07）</td><td>行业模板 + 双产品线模板</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="callout">
+    <div class="t">原型依赖口径（V1.0）</div>
+    V1.0 原型按“口令 + 可选证书/UKey”设计：认证策略页保留 UKey 开关、因子优先级与接口占位；不设计实机插卡、证书选择与驱动安装流程。实机 UKey 交互原型随 AUTH-05 在 V1.1 补充。
+  </div>
+
+  <div class="callout warn">
+    <div class="t">Java 版暂不启动（已决）</div>
+    当前只做 Go 单栈，不设 Java 版本与工期；待模板功能开发完成、且有明确客户需求后再评估。评估前不冻结双端契约，也不纳入版本考核。
+  </div>
+
+  <div class="callout">
+    <div class="t">版本纪律</div>
+    ① P0 未清零不发布；② 每版更新合规映射表与自检清单；③ 密码服务与契约变更需安全与架构双评审；④ 数据库、浏览器、麒麟版本变更需附兼容测试报告；⑤ 契约先行：OpenAPI、错误码、迁移与金样本保持稳定，为未来多语言评估保留基础。
+  </div>
+</section>
+
+<!-- ================= 7 指标 ================= -->
+<section id="s7">
+  <h2><span class="no">CHAPTER 07</span>成功指标</h2>
+
+  <p class="lead">北极星指标仍是“单项目合规就绪人天”，但新增“业务模块搭建时长”与“契约测试通过率”，以反映模板的复用能力与技术约束的落地质量。</p>
+
+  <div class="tw">
+    <table>
+      <colgroup><col style="width:22%"><col style="width:34%"><col style="width:13%"><col style="width:13%"><col style="width:18%"></colgroup>
+      <thead><tr><th>指标</th><th>定义</th><th class="c">基线</th><th class="c">目标</th><th>测量方式</th></tr></thead>
+      <tbody>
+        <tr><td><strong>北极星：合规就绪人天</strong></td><td>从项目启动到通过内置基线自检所需的人力投入</td><td class="c">待测量<br>（开发完成后确认）</td><td class="c">下降 50%</td><td>项目复盘工时统计</td></tr>
+        <tr><td>业务模块搭建时长</td><td>从建表到列表、表单、权限、审计可用的耗时</td><td class="c">待测量</td><td class="c">≤ 0.5 人天</td><td>开发任务计时</td></tr>
+        <tr><td>首次测评应用侧不符合项</td><td>等保测评报告中与应用相关的“不符合/部分符合”条目数</td><td class="c">待测量<br>（开发完成后确认）</td><td class="c">≤ 3 项</td><td>测评报告</td></tr>
+        <tr><td>契约测试通过率</td><td>OpenAPI 契约用例通过率</td><td class="c">—</td><td class="c">100%</td><td>CI 契约测试</td></tr>
+        <tr><td>数据库切换改造量</td><td>从 MariaDB 切至 SQLite 或国产库需修改的业务代码比例</td><td class="c">—</td><td class="c">≤ 5%</td><td>迁移项目代码统计</td></tr>
+        <tr><td>麒麟部署成功率</td><td>首次在麒麟 x86/ARM 环境部署成功比例</td><td class="c">—</td><td class="c">100%</td><td>部署记录</td></tr>
+        <tr><td>证据包生成时长</td><td>从发起导出到获得可交付证据包的耗时</td><td class="c">—</td><td class="c">≤ 30 分钟</td><td>功能埋点</td></tr>
+        <tr><td>开发者上手时长</td><td>完成环境启动并跑通示例模块的时间</td><td class="c">—</td><td class="c">≤ 30 分钟</td><td>上手任务观测</td></tr>
+        <tr><td>通用能力复用率</td><td>新增通用能力中复用成熟开源库的比例</td><td class="c">—</td><td class="c">≥ 80%</td><td>依赖清单与评审记录</td></tr>
+        <tr><td>产品线复用率</td><td>使用本基座交付的商用密码/身份安全产品数占试点产品数比例</td><td class="c">0<br>（开发完成后确认）</td><td class="c">≥ 60%</td><td>产品台账</td></tr>
+        <tr><td>P0 需求覆盖率</td><td>已验收 P0 需求 / 计划 P0 需求</td><td class="c">—</td><td class="c">100%</td><td>需求管理系统</td></tr>
+        <tr><td>性能开销</td><td>启用字段加密与审计后核心接口 P95 增幅</td><td class="c">待测量</td><td class="c">≤ 15%</td><td>压测对比</td></tr>
+        <tr><td>前端体验</td><td>内网环境 LCP 与 INP</td><td class="c">待测量</td><td class="c">LCP ≤ 2.5s，INP ≤ 200ms</td><td>Lighthouse / RUM</td></tr>
+        <tr><td>安全漏洞</td><td>发布版本中高危及以上漏洞数量</td><td class="c">—</td><td class="c">0</td><td>第三方扫描 + SCA</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="callout warn">
+    <div class="t">指标使用说明</div>
+    <strong>开发完成后确认：</strong>基线数据需在首批试点项目中采集，等保定级、测评机构与试点验收在模板开发完成后再启动；禁止在对外材料中把“目标值”表述为“已达成”。北极星指标下降不得以削减审计范围、降低密钥强度为代价；设置“高危漏洞 = 0”“P0 覆盖率 = 100%”“契约测试通过率 = 100%”作为护栏指标。
+  </div>
+</section>
+
+<!-- ================= 8 风险 ================= -->
+<section id="s8">
+  <h2><span class="no">CHAPTER 08</span>风险与依赖</h2>
+
+  <h3>8.1 主要风险</h3>
+  <div class="tw">
+    <table>
+      <colgroup><col style="width:5%"><col style="width:23%"><col style="width:8%"><col style="width:38%"><col style="width:26%"></colgroup>
+      <thead><tr><th class="c">#</th><th>风险</th><th class="c">等级</th><th>影响与应对</th><th>责任方</th></tr></thead>
+      <tbody>
+        <tr><td class="c">R1</td><td>测评尺度差异</td><td class="c"><span class="p0">高</span></td><td>不同测评机构对“部分符合”的判定口径不一，可能导致自检通过但现场不通过。应对：与 2–3 家机构共建指标解释口径（开发完成后确认）；关键项做成可配置并保留证据。</td><td>产品 + 合规顾问</td></tr>
+        <tr><td class="c">R2</td><td>密码硬件依赖</td><td class="c"><span class="p0">高</span></td><td>不同厂商 SDF/PKCS#11 实现差异大，适配成本高。应对：抽象层隔离差异；适配厂商与数量待定（启动会决策），按结论分批适配；提供云密码服务选项。</td><td>架构 + 交付</td></tr>
+        <tr><td class="c">R3</td><td>性能开销</td><td class="c"><span class="p1">中</span></td><td>逐字段加解密与链式审计可能拖慢核心接口。应对：批量与异步、连接池复用、缓存策略、压测准入。</td><td>研发</td></tr>
+        <tr><td class="c">R4</td><td>合规承诺风险</td><td class="c"><span class="p0">高</span></td><td>市场材料若表述为“保证过等保”，可能构成误导甚至法律风险。应对：统一话术边界（见 3.4 说明），合同明确责任范围。</td><td>产品 + 法务</td></tr>
+        <tr><td class="c">R5</td><td>开源许可与商业化</td><td class="c"><span class="p1">中</span></td><td>Open Core 已定：核心框架采用宽松许可，企业版功能独立授权。应对：建立贡献者协议、代码分层清单与许可证扫描，确保社区版可独立运行。</td><td>产品 + 法务</td></tr>
+        <tr><td class="c">R6</td><td>信创适配长尾</td><td class="c"><span class="p1">中</span></td><td>国产数据库与中间件版本碎片化，兼容问题反复出现。应对：建立兼容矩阵与 CI 流水线，按项目优先级分批认证。</td><td>研发 + 交付</td></tr>
+        <tr><td class="c">R7</td><td>供应链与漏洞</td><td class="c"><span class="p0">高</span></td><td>依赖组件漏洞会影响所有客户。应对：依赖准入卡与 SBOM、SCA 持续扫描、发布包签名、漏洞应急响应机制与安全公告渠道。</td><td>安全 + 研发</td></tr>
+        <tr><td class="c">R8</td><td>密码工程能力不足</td><td class="c"><span class="p1">中</span></td><td>团队缺少密码学与密评经验，易出现“看起来对但评测不认”的实现。应对：引入外部顾问、关键代码双人评审、建立密码使用规范。</td><td>研发负责人</td></tr>
+        <tr><td class="c">R9</td><td>Chrome 版本与旧内核兼容</td><td class="c"><span class="p1">中</span></td><td>客户环境可能锁定旧版 Chrome/Edge，Tailwind/shadcn 依赖较新 CSS，旧内核可能出现样式错乱。应对：锁定最近三个稳定版本；构建目标降级；兼容性测试；不承诺国密浏览器。</td><td>前端 + 测试</td></tr>
+        <tr><td class="c">R10</td><td>Go 国密与密码机适配</td><td class="c"><span class="p0">高</span></td><td>Go 国密库成熟度参差；SDF 需要 cgo，ARM 交叉编译与动态库依赖复杂。应对：算法层封装并做 Known Answer Test；SDF 适配做成可选构建标签；软实现仅限开发测试，生产启动硬门禁。</td><td>后端 + 安全</td></tr>
+        <tr><td class="c">R11</td><td>未来多语言契约债务</td><td class="c"><span class="p2">低</span></td><td>当前只做 Go；若契约、错误码与数据模型不稳定，未来评估 Java 或其他语言时返工成本高。应对：OpenAPI 与金样本持续维护；不写语言特定语义；评估前不做双端承诺。</td><td>架构 + 产品</td></tr>
+        <tr><td class="c">R12</td><td>SQLite 被误用于生产</td><td class="c"><span class="p1">中</span></td><td>并发写入与备份能力有限，客户可能为省事直接上线。应对：生产模式检测到 SQLite 即阻断启动，例外需审批；文档与合同明确限制；提供迁移工具。</td><td>产品 + 交付</td></tr>
+        <tr><td class="c">R13</td><td>shadcn copy-in 维护</td><td class="c"><span class="p1">中</span></td><td>组件源码在项目内，上游变更不会自动同步，容易出现版本碎片。应对：组件集中在 packages/ui，禁止业务私改；建立升级与差异审查流程。</td><td>前端</td></tr>
+        <tr><td class="c">R14</td><td>数据库方言差异</td><td class="c"><span class="p1">中</span></td><td>MariaDB 与 MySQL、达梦、金仓在 JSON、分页、大小写、锁行为上存在差异。应对：方言层 + SQL 规范 + 每种库的 CI 冒烟；禁止业务直写方言 SQL。</td><td>后端</td></tr>
+        <tr><td class="c">R15</td><td>竞品快速跟进</td><td class="c"><span class="p2">低</span></td><td>国密与 shadcn 能力易被模仿。应对：把壁垒放在证据链、扩展机制与交付资产上，持续积累测评案例与模板库。</td><td>产品</td></tr>
+        <tr><td class="c">R16</td><td>第三方动效组件许可与质量</td><td class="c"><span class="p1">中</span></td><td>21st.dev、React Bits、Uiverse 等来源许可不一，代码质量与可访问性参差。应对：只取片段并改造，登记来源与许可；纳入代码评审与视觉回归；禁止运行时 CDN 依赖。</td><td>前端 + 法务</td></tr>
+      <tr><td class="c">R17</td><td>身份安全与 IAM/4A 边界</td><td class="c"><span class="p1">中</span></td><td>与客户既有 AD/4A 或大型 IAM 重叠，易陷入定制对抗。应对：核心自建、目录对接；以模板化与国密一体化为差异；不承诺替代客户 4A。</td><td>产品 + 交付</td></tr>
+      <tr><td class="c">R18</td><td>初始化入口暴露与重复安装</td><td class="c"><span class="p0">高</span></td><td>安装页若暴露公网或被重复执行，可能被抢注管理员、覆盖配置。应对：一次性令牌、默认回环/私网、安装接口限流、install.lock + 数据库标记、并发锁与全过程审计；重装须停机与人工重置。</td><td>安全 + 运维</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>8.2 外部依赖</h3>
+  <div class="grid2">
+    <div class="card"><h4>必须依赖</h4><p>经认证的密码产品（密码机/密码卡/云密码服务）、CA 或证书服务、时间戳服务、麒麟/统信环境、国产数据库（按项目）、测评机构配合（开发完成后确认）。</p></div>
+    <div class="card"><h4>依赖管理</h4><p>建立“依赖清单 + 认证证书 + 版本矩阵”，每次发版核对；关键依赖准备备选方案，避免单一厂商锁定；Go 依赖做 SBOM。</p></div>
+  </div>
+</section>
+
+<!-- ================= 9 待决 ================= -->
+<section id="s9">
+  <h2><span class="no">CHAPTER 09</span>评审决策与冻结结论</h2>
+
+  <p class="lead">2026-12-15 评审对 8 项决策逐项定稿，全部采用推荐项 A。自本版起，本文件作为<strong>开发冻结基线</strong>；任何偏离须走变更控制并重新基线化。</p>
+
+  <div class="tw">
+    <table>
+      <colgroup><col style="width:8%"><col style="width:15%"><col style="width:28%"><col style="width:27%"><col style="width:22%"></colgroup>
+      <thead><tr><th class="c">#</th><th>决策点</th><th>选项</th><th>结论（已决）</th><th>若推翻的代价</th></tr></thead>
+      <tbody>
+        <tr><td class="c">D1<br><span class="tag" style="white-space:nowrap;margin-right:0;">已决</span></td><td>开源与商业边界</td>
+          <td>A. 社区版宽松开源 + 企业版付费（Open Core）<br>B. 纯商业授权<br>C. 全部开源</td>
+          <td><strong>A</strong>：核心框架开源建立事实标准，证据包、行业模板、双产品线模板作为企业版</td>
+          <td>无法确定许可证与代码分层，影响仓库初始化</td></tr>
+        <tr><td class="c">D2<br><span class="tag" style="white-space:nowrap;margin-right:0;">已决</span></td><td>生产环境软密码模块</td>
+          <td>A. 禁止，仅开发测试<br>B. 允许但强告警<br>C. 允许</td>
+          <td><strong>A</strong>：生产模式禁用软实现；仅开发/测试环境可显式开启，开启需二次确认并触发审计告警</td>
+          <td>客户可能用软实现上生产，导致密评不通过并归责产品</td></tr>
+        <tr><td class="c">D3<br><span class="tag" style="white-space:nowrap;margin-right:0;">已决</span></td><td>动效实现方案</td>
+          <td>A. Motion + CSS 混合<br>B. 纯 CSS 过渡<br>C. 不统一，按页面自定</td>
+          <td><strong>A</strong>：复杂编排用 Motion，简单状态用 CSS；统一参数与降级路径</td>
+          <td>动效风格与性能不可控，跨浏览器一致性风险上升</td></tr>
+        <tr><td class="c">D4<br><span class="tag" style="white-space:nowrap;margin-right:0;">已决</span></td><td>布局配置存储</td>
+          <td>A. 服务端用户级配置<br>B. 浏览器本地存储</td>
+          <td><strong>A</strong>：跨设备一致、可审计；本地仅作缓存；支持按角色下发默认布局</td>
+          <td>换设备配置丢失，无法按角色下发默认布局</td></tr>
+        <tr><td class="c">D5<br><span class="tag" style="white-space:nowrap;margin-right:0;">已决</span></td><td>后端语言策略</td>
+          <td>A. 当前只做 Go 单栈，模板完成后再评估 Java<br>B. 立即并行 Java<br>C. Go 版完成 50% 且契约冻结后启动 Java</td>
+          <td><strong>A</strong>：当前只交付 Go 单栈，Java 版不排期；待模板功能开发完成、且有明确客户需求后再评估</td>
+          <td>并行会导致双端试错与工期不可控；过早承诺 Java 会稀释 Go 交付</td></tr>
+        <tr><td class="c">D6<br><span class="tag" style="white-space:nowrap;margin-right:0;">已决</span></td><td>SQLite 兼容边界</td>
+          <td>A. 仅单机、边缘与演示，不作为开发默认<br>B. 允许小规模生产</td>
+          <td><strong>A</strong>：开发、测试、生产统一 MariaDB，SQLite 只作兼容项</td>
+          <td>客户可能默认用 SQLite 开发，导致与生产方言漂移</td></tr>
+        <tr><td class="c">D7<br><span class="tag" style="white-space:nowrap;margin-right:0;">已决</span></td><td>扩展机制</td>
+          <td>A. 构建期模块注册<br>B. 运行时插件</td>
+          <td><strong>A</strong>：构建期注册与装配；不提供运行时插件</td>
+          <td>引入运行时插件会带来加载、越权与供应链风险</td></tr>
+        <tr><td class="c">D8<br><span class="tag" style="white-space:nowrap;margin-right:0;">已决</span></td><td>身份安全产品边界</td>
+          <td>A. 自建核心认证/MFA/SSO/治理，对接外部 IdP<br>B. 仅做登录模板，不做产品化<br>C. 自建完整目录服务</td>
+          <td><strong>A</strong>：核心自建、目录可对接，避免与客户 AD/4A 重复建设</td>
+          <td>边界不清会导致与 IAM/4A 厂商正面冲突或能力空心化</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="callout risk">
+    <div class="t">冻结基线与后续动作</div>
+    ① 8 项决策已归档，作为变更控制基线；② V1.0 范围与退出标准确认；③ 合规话术边界经法务确认；④ 密码服务 SPI 与 OpenAPI 契约完成架构评审；⑤ Chrome 兼容基线与麒麟双架构验证排入 V1.0；⑥ 首批试点项目与测评机构：<strong>开发完成后确认</strong>，不纳入当前开发启动门槛。
+  </div>
+
+  <h3 style="break-before:page;page-break-before:always">9.1 开发启动门槛与验收测评边界</h3>
+  <p class="small">为避免把“产品能力”误当作“测评通过”，本节区分开发前必须闭环的输入与开发完成后再确认的验收测评事项。验收测评内容仍保留在 3.4、6.1、7 章与 R1 中，仅调整启动时点，不删除。</p>
+  <div class="tw">
+    <table>
+      <colgroup><col style="width:18%"><col style="width:42%"><col style="width:40%"></colgroup>
+      <thead><tr><th>类别</th><th>事项</th><th>当前处理</th></tr></thead>
+      <tbody>
+        <tr><td><strong>当前启动门槛</strong><br>（开发前确认）</td><td>仓库与许可证；团队与 RACI；环境与硬件；排期与预算；技术口径</td><td>保持不变，按开发启动会逐项确认</td></tr>
+        <tr><td rowspan="5"><strong>开发完成后确认</strong><br>（验收测评事项）</td><td>等保定级与密评级别</td><td>保留在 3.4 与版本退出标准；模板开发完成后再确认</td></tr>
+        <tr><td>测评机构与适用指标集</td><td>保留在 3.4 与 R1；开发完成后确认，不阻塞开发启动</td></tr>
+        <tr><td>首批试点项目与验收</td><td>保留在 6.1 与 7 章；开发完成后启动试点验收</td></tr>
+        <tr><td>首次测评应用侧不符合项基线</td><td>保留在 7 章指标；开发完成后采集</td></tr>
+        <tr><td>合规话术最终口径</td><td>保留在 9 章冻结后续；开发完成后由法务确认</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="callout warn">
+    <div class="t">边界说明</div>
+    上述验收测评事项不计入当前开发启动门槛，也不作为开发启动的前置条件；开发团队按本 PRD 的产品能力与自检清单实现，测评与试点验收在模板开发完成后另行启动。
+  </div>
+
+</section>
+<section id="sa">
+  <h2><span class="no">APPENDIX A</span>术语表</h2>
+  <div class="tw">
+    <table>
+      <colgroup><col style="width:18%"><col style="width:82%"></colgroup>
+      <thead><tr><th>术语</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td>国密</td><td>我国自主研制的商用密码算法与相关技术标准体系，常用算法包括 SM2、SM3、SM4、SM9 等。</td></tr>
+        <tr><td>等保 2.0</td><td>网络安全等级保护制度 2.0 系列标准，核心为 GB/T 22239-2019 等，分五个等级，三级为政企常见要求。</td></tr>
+        <tr><td>密评</td><td>商用密码应用安全性评估，依据 GB/T 39786 等标准，对信息系统密码应用的合规性、正确性、有效性进行评价。</td></tr>
+        <tr><td>SM2</td><td>基于椭圆曲线的公钥密码算法，用于签名、密钥交换与加密，标准为 GB/T 32918 系列。</td></tr>
+        <tr><td>SM3</td><td>密码杂凑算法，输出 256 位摘要，用于完整性校验、口令存储与 HMAC，标准为 GB/T 32905。</td></tr>
+        <tr><td>SM4</td><td>分组密码算法，分组与密钥长度均为 128 位，用于数据加密，标准为 GB/T 32907。</td></tr>
+        <tr><td>TLCP</td><td>传输层密码协议（GB/T 38636-2020），采用签名证书与加密证书分离的双证书机制。</td></tr>
+        <tr><td>双证书</td><td>签名证书用于身份认证与签名，加密证书用于密钥交换与数据加密，二者分离以降低密钥滥用风险。</td></tr>
+        <tr><td>SDF</td><td>密码设备应用接口规范（GM/T 0018），应用调用密码机的标准化接口。</td></tr>
+        <tr><td>PKCS#11</td><td>通用的密码设备接口标准，用于对接 HSM、UKey 等。</td></tr>
+        <tr><td>HSM</td><td>硬件安全模块（密码机/密码卡），提供密钥生成、存储与密码运算，密钥不出设备。</td></tr>
+        <tr><td>KEK / DEK</td><td>密钥加密密钥 / 数据加密密钥，前者保护后者，形成密钥分层。</td></tr>
+        <tr><td>盲索引</td><td>对敏感字段做确定性变换后建立索引，支持等值查询而不暴露明文。</td></tr>
+        <tr><td>三员分立</td><td>系统管理员、安全管理员、审计员职责分离、相互制约的管理机制。</td></tr>
+        <tr><td>不可否认性</td><td>通过数字签名与时间戳证明某操作确由某主体在特定时间实施，事后无法抵赖。</td></tr>
+        <tr><td>WORM</td><td>一次写入多次读取的存储模式，用于审计归档防篡改。</td></tr>
+        <tr><td>SPI</td><td>服务提供者接口，本产品用于屏蔽软/硬/云密码实现的差异。</td></tr>
+        <tr><td>信创</td><td>信息技术应用创新，指国产操作系统、数据库、中间件、芯片等构成的软硬件生态。</td></tr>
+        <tr><td>shadcn/ui</td><td>基于 Radix UI 与 Tailwind CSS 的 React 组件集合，组件源码直接进入项目，便于深度定制。</td></tr>
+        <tr><td>Radix UI</td><td>无样式的 React 无障碍基础组件库，shadcn/ui 的底层依赖。</td></tr>
+        <tr><td>Tailwind CSS</td><td>原子化 CSS 框架，用于快速构建一致的设计令牌与响应式界面。</td></tr>
+        <tr><td>Motion</td><td>React 动效库（Framer Motion 后续版本），用于声明式动画、手势与布局过渡。</td></tr>
+        <tr><td>设计令牌</td><td>把颜色、字体、间距、圆角、阴影等设计决策固化为变量，供主题切换与品牌定制复用。</td></tr>
+        <tr><td>布局引擎</td><td>通过配置而非改代码切换侧边、顶部、双栏、混合等布局，并持久化用户偏好。</td></tr>
+        <tr><td>微交互</td><td>针对单一操作给出即时、克制的视觉或动效反馈，如按钮状态、列表进入、保存提示。</td></tr>
+        <tr><td>GoFrame</td><td>Go 语言企业级开发框架（v2），提供 ORM、路由、配置、日志、校验等基础能力。</td></tr>
+        <tr><td>MariaDB</td><td>MySQL 分支的关系型数据库，本产品默认生产版本为 11.4，10.11 做兼容验证。</td></tr>
+        <tr><td>SQLite</td><td>嵌入式关系型数据库，本产品的兼容数据库之一，用于单机、边缘与演示场景，不作为开发默认。</td></tr>
+        <tr><td>麒麟</td><td>国产操作系统（Kylin OS），本产品主要运行环境，覆盖 x86_64 与 aarch64。</td></tr>
+        <tr><td>达梦 / 金仓 / openGauss</td><td>主流国产关系型数据库，本产品通过方言层适配。</td></tr>
+        <tr><td>方言层</td><td>屏蔽不同数据库在分页、类型、函数、大小写等方面差异的抽象层。</td></tr>
+        <tr><td>契约测试</td><td>以 OpenAPI 与金样本为依据，验证不同后端实现对同一请求返回一致结果的测试方式。</td></tr>
+        <tr><td>动效图标</td><td>在状态变化或操作反馈时播放轻量动画的图标，需支持静态降级与减少动效设置。</td></tr>
+        <tr><td>Redis</td><td>内存键值数据库，用于会话、限流、分布式锁与缓存；本产品中为可选中间件，集群形态必需。</td></tr>
+        <tr><td>MFA</td><td>多因子认证，组合两种及以上不同类别的认证因子，降低单一口令泄露风险。</td></tr>
+        <tr><td>SSO</td><td>单点登录，用户一次认证后可访问多个互信应用，登出可全端生效。</td></tr>
+        <tr><td>IdP</td><td>身份提供方，负责认证用户并向应用系统签发身份断言，如 AD FS、Keycloak、统一身份平台。</td></tr>
+        <tr><td>身份治理</td><td>围绕账号与权限的申请、审批、复核、回收与职责分离管理，保证权限长期可控。</td></tr>
+        <tr><td>IAM / 4A</td><td>身份与访问管理 / 认证、授权、账号、审计一体化平台，常见于大型政企。</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+<section id="sb">
+  <h2><span class="no">APPENDIX B</span>法规与标准清单</h2>
+  <p class="small">以下为本产品合规设计所依据的主要法规与标准，具体适用条款以现行有效版本及项目所属行业要求为准。</p>
+  <div class="tw">
+    <table>
+      <colgroup><col style="width:8%"><col style="width:30%"><col style="width:14%"><col style="width:48%"></colgroup>
+      <thead><tr><th class="c">类别</th><th>名称 / 编号</th><th>施行 / 发布</th><th>与本产品的关系</th></tr></thead>
+      <tbody>
+        <tr><td rowspan="8">法律法规</td><td>中华人民共和国密码法</td><td>2020-01-01</td><td>确立商用密码应用与密评制度的法律基础</td></tr>
+        <tr><td>中华人民共和国网络安全法</td><td>2017-06-01</td><td>等级保护、日志留存不少于六个月等义务来源</td></tr>
+        <tr><td>中华人民共和国数据安全法</td><td>2021-09-01</td><td>数据分类分级、重要数据保护</td></tr>
+        <tr><td>中华人民共和国个人信息保护法</td><td>2021-11-01</td><td>最小必要、敏感个人信息处理规则</td></tr>
+        <tr><td>商用密码管理条例（国务院令第 760 号）</td><td>2023-07-01</td><td>关基密评、年度评估与备案要求</td></tr>
+        <tr><td>商用密码应用安全性评估管理办法（国家密码管理局令第 3 号）</td><td>2023-11-01</td><td>密评的流程、内容与责任</td></tr>
+        <tr><td>关键信息基础设施商用密码使用管理规定（令第 5 号）</td><td>2025-08-01</td><td>关基密码应用的规划、建设、运行要求</td></tr>
+        <tr><td>网络数据安全管理条例</td><td>2025-01-01</td><td>网络数据处理活动的合规要求</td></tr>
+        <tr><td rowspan="9">国家标准</td><td>GB/T 22239-2019 网络安全等级保护基本要求</td><td>2019</td><td>等保三级控制项的直接来源</td></tr>
+        <tr><td>GB/T 22240-2020 网络安全等级保护定级指南</td><td>2020</td><td>定级方法与密码应用等级对应</td></tr>
+        <tr><td>GB/T 25070-2019 网络安全等级保护安全设计技术要求</td><td>2019</td><td>安全架构设计参考</td></tr>
+        <tr><td>GB/T 28448-2019 网络安全等级保护测评要求</td><td>2019</td><td>测评取证方式与判定参考</td></tr>
+        <tr><td>GB/T 39786-2021 信息系统密码应用基本要求</td><td>2021</td><td>密评指标与四层面要求</td></tr>
+        <tr><td>GB/T 38636-2020 传输层密码协议（TLCP）</td><td>2020</td><td>国密 HTTPS 协议实现依据</td></tr>
+        <tr><td>GB/T 32918 / 32905 / 32907（SM2 / SM3 / SM4）</td><td>2016</td><td>算法实现与正确性验证依据</td></tr>
+        <tr><td>GM/T 0018 密码设备应用接口规范</td><td>2012</td><td>密码机接入接口</td></tr>
+        <tr><td>GM/T 0016 智能密码钥匙密码应用接口规范</td><td>2012</td><td>UKey 登录与签名</td></tr>
+        <tr><td rowspan="2">评估规则</td><td>商用密码应用安全性评估量化评估规则（2023 版）</td><td>2023</td><td>按符合程度计分并加权，指导自检颗粒度</td></tr>
+        <tr><td>GM/T 0115-2021 信息系统密码应用测评要求</td><td>2021</td><td>测评单元判定依据</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="small">说明：部分标准存在修订与替代情况，交付前需核对最新版本；行业（金融、能源、医疗）另有监管细则的，以行业要求为准。</p>
+</section><section id="sc">
+  <h2><span class="no">APPENDIX C</span>等保三级应用侧自检清单</h2>
+  <p class="lead">可直接交付给项目组使用。建议在测评前 30 天执行，逐项记录“符合 / 部分符合 / 不符合 / 不适用”及证据位置。</p>
+
+  <div class="tw">
+    <table>
+      <colgroup><col style="width:5%"><col style="width:36%"><col style="width:16%"><col style="width:43%"></colgroup>
+      <thead><tr><th class="c">#</th><th>检查项</th><th>对应需求</th><th>取证方式</th></tr></thead>
+      <tbody>
+        <tr><td class="c">1</td><td>账号唯一，无共享账号、无长期未用账号</td><td>AUTH-01 / AUTHZ-06</td><td>导出账号清单核对</td></tr>
+        <tr><td class="c">2</td><td>默认账户已改名或禁用，默认口令已修改</td><td>AUTHZ-06</td><td>现场登录验证 + 配置截图</td></tr>
+        <tr><td class="c">3</td><td>口令长度、复杂度、有效期策略已启用</td><td>AUTH-02</td><td>策略配置页 + 弱口令测试</td></tr>
+        <tr><td class="c">4</td><td>登录失败锁定、会话超时、并发会话限制已启用</td><td>AUTH-04</td><td>现场触发锁定与超时</td></tr>
+        <tr><td class="c">5</td><td>双因子认证覆盖管理用户，且含密码技术</td><td>AUTH-03 / AUTH-05 / N01 / N03 / N04</td><td>登录演示 + 认证日志</td></tr>
+        <tr><td class="c">6</td><td>远程管理通道加密，无明文口令传输</td><td>NET-05（应用层）/ NET-01（客户网关可选）</td><td>抓包 + 网关配置</td></tr>
+        <tr><td class="c">7</td><td>三员职责分离，关键操作双人复核</td><td>AUTHZ-04</td><td>角色矩阵 + 操作演示</td></tr>
+        <tr><td class="c">8</td><td>权限授予遵循最小权限，无越权访问</td><td>AUTHZ-01 / AUTHZ-02</td><td>越权测试用例</td></tr>
+        <tr><td class="c">9</td><td>审计覆盖每个用户及重要行为</td><td>AUDIT-02</td><td>抽查 10 条业务操作</td></tr>
+        <tr><td class="c">10</td><td>审计记录要素完整（时间、用户、类型、结果等）</td><td>AUDIT-01</td><td>日志样本导出</td></tr>
+        <tr><td class="c">11</td><td>审计记录不可删除、修改，且有完整性校验</td><td>AUDIT-03 / AUDIT-04</td><td>篡改验证 + 校验报告</td></tr>
+        <tr><td class="c">12</td><td>审计日志留存不少于 6 个月</td><td>AUDIT-05</td><td>留存策略 + 归档记录</td></tr>
+        <tr><td class="c">13</td><td>管理终端访问范围受限</td><td>NET-04</td><td>白名单配置 + 非授权终端测试</td></tr>
+        <tr><td class="c">14</td><td>输入校验与输出编码有效，无注入类高危漏洞</td><td>SYS-12</td><td>漏扫报告 + 手工验证</td></tr>
+        <tr><td class="c">15</td><td>敏感数据存储加密，密钥不在代码与配置中</td><td>DATA-01 / CRYPTO-06</td><td>数据库直查 + 配置检查</td></tr>
+        <tr><td class="c">16</td><td>重要数据传输与存储完整性有密码保护</td><td>DATA-01 / NET-01</td><td>校验点清单</td></tr>
+        <tr><td class="c">17</td><td>数据脱敏覆盖展示与导出场景</td><td>DATA-04 / DATA-05</td><td>不同角色对比截图</td></tr>
+        <tr><td class="c">18</td><td>敏感数据导出有审批与水印</td><td>DATA-05</td><td>导出演示 + 审批记录</td></tr>
+        <tr><td class="c">19</td><td>个人信息采集最小必要，用途可追溯</td><td>DATA-06</td><td>字段台账</td></tr>
+        <tr><td class="c">20</td><td>备份加密且可恢复，恢复需授权</td><td>DATA-08</td><td>恢复演练记录</td></tr>
+        <tr><td class="c">21</td><td>剩余信息在删除或注销时被清除</td><td>DATA-09</td><td>删除后残留检查</td></tr>
+        <tr><td class="c">22</td><td>密码算法与产品合规，证书在有效期内</td><td>CRYPTO-02 / CRYPTO-05</td><td>认证证书 + 证书链</td></tr>
+        <tr><td class="c">23</td><td>密钥有生成、轮换、销毁记录且职责分离</td><td>CRYPTO-06 / CRYPTO-07</td><td>密钥生命周期台账</td></tr>
+        <tr><td class="c">24</td><td>安全事件可告警、可追溯、可处置</td><td>AUDIT-06 / OPS-04</td><td>告警记录 + 处置工单</td></tr>
+        <tr><td class="c">25</td><td>系统补丁与组件漏洞有跟踪机制</td><td>OPS-06</td><td>漏洞台账 + 修复记录</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section><section id="sd">
+  <h2><span class="no">APPENDIX D</span>信息来源与说明</h2>
+  <p>本文件中的法规、标准与竞品信息来自公开渠道，主要用于产品定位与需求论证，不构成法律意见。关键结论已交叉核对，但标准修订、竞品版本迭代较快，正式立项前建议由合规顾问复核。</p>
+  <ul class="small" style="line-height:2;">
+    <li>GB/T 39786-2021 条文（应用和数据安全层面）— 江苏省国家密码管理局公开 PDF</li>
+    <li>商用密码应用安全性评估量化评估规则（2023 版）— 四川省密码管理局公开文件</li>
+    <li>商用密码管理条例（国务院令第 760 号）— 中国政府网 / 司法部行政法规库</li>
+    <li>商用密码应用安全性评估管理办法（2023 年 9 月 26 日公布，2023-11-01 施行）— 国家密码管理局</li>
+    <li>关键信息基础设施商用密码使用管理规定（2025-06-11 公布，2025-08-01 施行）— 国家密码管理局、国家网信办、公安部</li>
+    <li>GB/T 22239-2019《网络安全等级保护基本要求》— 国家标准全文公开系统</li>
+    <li>GB/T 36959-2026《网络安全等级保护测评机构能力要求和评估规范》— 国家标准信息公共服务平台</li>
+    <li>铜锁/Tongsuo 官方文档（TLCP、Tengine 国密配置）— tongsuo.net</li>
+    <li>Snowy 官方文档与产品介绍（国密、信创适配声明）— xiaonuo.vip</li>
+    <li>RuoYi、RuoYi-Vue-Plus、JeecgBoot、yudao 官方仓库与文档 — Gitee / 官网</li>
+    <li>shadcn/ui 官方文档（组件、主题与 Tailwind 集成）— ui.shadcn.com</li>
+    <li>Radix UI 与 Tailwind CSS 官方文档 — radix-ui.com / tailwindcss.com</li>
+    <li>GoFrame v2 官方文档（ORM、路由、配置、迁移）— goframe.org</li>
+    <li>MariaDB 官方文档（版本生命周期、utf8mb4、InnoDB）— mariadb.org</li>
+    <li>SQLite 官方文档（并发、WAL、限制）— sqlite.org</li>
+    <li>麒麟软件官方文档与适配信息 — kylinos.cn</li>
+    <li>React 官方文档（版本与并发特性）— react.dev
+    <li>21st.dev 组件与区块 — 21st.dev</li>
+    <li>React Bits 动效组件 — reactbits.dev</li>
+    <li>Uiverse 微交互样式 — uiverse.io</li>
+    <li>EasyUI 组件参考 — easyui.site</li>
+    <li>Inspira UI 动效组件 — inspira-ui.com</li>
+    <li>Iconsax 动效图标 — app.iconsax.io</li>
+    <li>Chrome 版本与发布说明 — chromereleases.googleblog.com</li></li>
+  </ul>
+  <p class="small">竞品能力评分为基于公开资料的产品判断，未经实测；如需对外发布对比结论，应补充可复现的测试方法与证据。技术选型与版本兼容性以立项时的官方支持矩阵为准。</p>
+</section>
+<div class="foot">
+  <span>国密合规后台管理系统模板 · 产品需求文档 V4.4</span>
+  <span>开发冻结稿 · 已评审 · 2026-12-15</span>
+</div>
+
+</div><!-- /wrap -->
+
+</div><!-- /page -->
+
+<button class="printbtn" onclick="window.print()">打印 / 导出 PDF</button>
+</body>
+</html>
