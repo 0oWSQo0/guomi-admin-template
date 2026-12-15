@@ -1,0 +1,165 @@
+// Package entity contains database row models. These structures are used by
+// the dao layer and never returned directly to clients.
+package entity
+
+import "time"
+
+type Department struct {
+	ID        int64     `json:"id" orm:"id"`
+	ParentID  int64     `json:"parentId" orm:"parent_id"`
+	Name      string    `json:"name" orm:"name"`
+	Code      string    `json:"code" orm:"code"`
+	Path      string    `json:"path" orm:"path"`
+	Leader    string    `json:"leader" orm:"leader"`
+	Sort      int       `json:"sort" orm:"sort"`
+	Status    string    `json:"status" orm:"status"`
+	CreatedAt time.Time `json:"createdAt" orm:"created_at"`
+	UpdatedAt time.Time `json:"updatedAt" orm:"updated_at"`
+}
+
+type Position struct {
+	ID        int64     `json:"id" orm:"id"`
+	DeptID    int64     `json:"deptId" orm:"dept_id"`
+	Name      string    `json:"name" orm:"name"`
+	Code      string    `json:"code" orm:"code"`
+	Sort      int       `json:"sort" orm:"sort"`
+	Status    string    `json:"status" orm:"status"`
+	CreatedAt time.Time `json:"createdAt" orm:"created_at"`
+	UpdatedAt time.Time `json:"updatedAt" orm:"updated_at"`
+}
+
+type User struct {
+	ID                 int64      `json:"id" orm:"id"`
+	Username           string     `json:"username" orm:"username"`
+	DisplayName        string     `json:"displayName" orm:"display_name"`
+	Email              string     `json:"email" orm:"email"`
+	Phone              string     `json:"phone" orm:"phone"`
+	DeptID             int64      `json:"deptId" orm:"dept_id"`
+	PositionID         int64      `json:"positionId" orm:"position_id"`
+	Status             string     `json:"status" orm:"status"`
+	PasswordHash       string     `json:"-" orm:"password_hash"`
+	PasswordUpdatedAt  time.Time  `json:"passwordUpdatedAt" orm:"password_updated_at"`
+	MustChangePassword bool       `json:"mustChangePassword" orm:"must_change_password"`
+	FailedCount        int        `json:"failedCount" orm:"failed_count"`
+	LockedUntil        *time.Time `json:"lockedUntil" orm:"locked_until"`
+	LastLoginAt        *time.Time `json:"lastLoginAt" orm:"last_login_at"`
+	LastLoginIP        string     `json:"lastLoginIp" orm:"last_login_ip"`
+	CreatedAt          time.Time  `json:"createdAt" orm:"created_at"`
+	UpdatedAt          time.Time  `json:"updatedAt" orm:"updated_at"`
+}
+
+type Role struct {
+	ID          int64     `json:"id" orm:"id"`
+	ParentID    int64     `json:"parentId" orm:"parent_id"`
+	Code        string    `json:"code" orm:"code"`
+	Name        string    `json:"name" orm:"name"`
+	Description string    `json:"description" orm:"description"`
+	Builtin     bool      `json:"builtin" orm:"builtin"`
+	Status      string    `json:"status" orm:"status"`
+	CreatedAt   time.Time `json:"createdAt" orm:"created_at"`
+	UpdatedAt   time.Time `json:"updatedAt" orm:"updated_at"`
+}
+
+type Permission struct {
+	ID          int64  `json:"id" orm:"id"`
+	Code        string `json:"code" orm:"code"`
+	Name        string `json:"name" orm:"name"`
+	Module      string `json:"module" orm:"module"`
+	Type        string `json:"type" orm:"type"`
+	Description string `json:"description" orm:"description"`
+}
+
+type Menu struct {
+	ID        int64     `json:"id" orm:"id"`
+	ParentID  int64     `json:"parentId" orm:"parent_id"`
+	Code      string    `json:"code" orm:"code"`
+	Name      string    `json:"name" orm:"name"`
+	Path      string    `json:"path" orm:"path"`
+	Component string    `json:"component" orm:"component"`
+	Icon      string    `json:"icon" orm:"icon"`
+	Type      string    `json:"type" orm:"type"`
+	Sort      int       `json:"sort" orm:"sort"`
+	Visible   bool      `json:"visible" orm:"visible"`
+	Status    string    `json:"status" orm:"status"`
+	Module    string    `json:"module" orm:"module"`
+	CreatedAt time.Time `json:"createdAt" orm:"created_at"`
+}
+
+type Session struct {
+	ID           int64      `json:"id" orm:"id"`
+	UserID       int64      `json:"userId" orm:"user_id"`
+	TokenHash    string     `json:"-" orm:"token_hash"`
+	IP           string     `json:"ip" orm:"ip"`
+	UserAgent    string     `json:"userAgent" orm:"user_agent"`
+	CreatedAt    time.Time  `json:"createdAt" orm:"created_at"`
+	LastSeenAt   time.Time  `json:"lastSeenAt" orm:"last_seen_at"`
+	ExpiresAt    time.Time  `json:"expiresAt" orm:"expires_at"`
+	RevokedAt    *time.Time `json:"revokedAt" orm:"revoked_at"`
+	RevokeReason string     `json:"revokeReason" orm:"revoke_reason"`
+}
+
+type AuditEvent struct {
+	Seq        int64     `json:"seq" orm:"seq"`
+	EventID    string    `json:"eventId" orm:"event_id"`
+	OccurredAt time.Time `json:"occurredAt" orm:"occurred_at"`
+	ActorID    int64     `json:"actorId" orm:"actor_id"`
+	ActorName  string    `json:"actorName" orm:"actor_name"`
+	ActorRoles string    `json:"actorRoles" orm:"actor_roles"`
+	Action     string    `json:"action" orm:"action"`
+	TargetType string    `json:"targetType" orm:"target_type"`
+	TargetID   string    `json:"targetId" orm:"target_id"`
+	Result     string    `json:"result" orm:"result"`
+	IP         string    `json:"ip" orm:"ip"`
+	UserAgent  string    `json:"userAgent" orm:"user_agent"`
+	TraceID    string    `json:"traceId" orm:"trace_id"`
+	RiskLevel  string    `json:"riskLevel" orm:"risk_level"`
+	Detail     string    `json:"detail" orm:"detail"`
+	PrevHash   string    `json:"prevHash" orm:"prev_hash"`
+	Hash       string    `json:"hash" orm:"hash"`
+}
+
+type AuditAnchor struct {
+	ID        int64     `json:"id" orm:"id"`
+	BatchNo   int64     `json:"batchNo" orm:"batch_no"`
+	StartSeq  int64     `json:"startSeq" orm:"start_seq"`
+	EndSeq    int64     `json:"endSeq" orm:"end_seq"`
+	ChainHash string    `json:"chainHash" orm:"chain_hash"`
+	Signature string    `json:"signature" orm:"signature"`
+	PublicKey string    `json:"publicKey" orm:"public_key"`
+	Algorithm string    `json:"algorithm" orm:"algorithm"`
+	CreatedAt time.Time `json:"createdAt" orm:"created_at"`
+}
+
+type Config struct {
+	Key         string    `json:"key" orm:"config_key"`
+	Value       string    `json:"value" orm:"config_value"`
+	Description string    `json:"description" orm:"description"`
+	UpdatedBy   string    `json:"updatedBy" orm:"updated_by"`
+	UpdatedAt   time.Time `json:"updatedAt" orm:"updated_at"`
+}
+
+type InstallRecord struct {
+	InstallID     string    `json:"installId" orm:"install_id"`
+	Version       string    `json:"version" orm:"version"`
+	InstalledAt   time.Time `json:"installedAt" orm:"installed_at"`
+	InstalledBy   string    `json:"installedBy" orm:"installed_by"`
+	BootstrapDone bool      `json:"bootstrapDone" orm:"bootstrap_done"`
+}
+
+type License struct {
+	ID          int64      `json:"id" orm:"id"`
+	LicenseType string     `json:"licenseType" orm:"license_type"`
+	LicensedTo  string     `json:"licensedTo" orm:"licensed_to"`
+	MaxUsers    int        `json:"maxUsers" orm:"max_users"`
+	ExpiresAt   *time.Time `json:"expiresAt" orm:"expires_at"`
+	LicenseKey  string     `json:"-" orm:"license_key"`
+	ImportedBy  string     `json:"importedBy" orm:"imported_by"`
+	ImportedAt  time.Time  `json:"importedAt" orm:"imported_at"`
+}
+
+type Migration struct {
+	Version   string    `json:"version" orm:"version"`
+	Name      string    `json:"name" orm:"name"`
+	Checksum  string    `json:"checksum" orm:"checksum"`
+	AppliedAt time.Time `json:"appliedAt" orm:"applied_at"`
+}

@@ -1,0 +1,150 @@
+-- M1 system foundation schema (MariaDB 11.4 / 10.11 compatible).
+CREATE TABLE IF NOT EXISTS sys_department (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  parent_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  name VARCHAR(128) NOT NULL,
+  code VARCHAR(64) NOT NULL,
+  path VARCHAR(512) NOT NULL DEFAULT '',
+  leader VARCHAR(64) NOT NULL DEFAULT '',
+  sort INT NOT NULL DEFAULT 0,
+  status VARCHAR(16) NOT NULL DEFAULT 'active',
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_department_code (code),
+  KEY idx_department_parent (parent_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE IF NOT EXISTS sys_position (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  dept_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  name VARCHAR(128) NOT NULL,
+  code VARCHAR(64) NOT NULL,
+  sort INT NOT NULL DEFAULT 0,
+  status VARCHAR(16) NOT NULL DEFAULT 'active',
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_position_code (code),
+  KEY idx_position_dept (dept_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE IF NOT EXISTS sys_user (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  username VARCHAR(64) NOT NULL,
+  display_name VARCHAR(128) NOT NULL,
+  email VARCHAR(128) NOT NULL DEFAULT '',
+  phone VARCHAR(32) NOT NULL DEFAULT '',
+  dept_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  position_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  status VARCHAR(16) NOT NULL DEFAULT 'active',
+  password_hash VARCHAR(255) NOT NULL,
+  password_updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  must_change_password TINYINT(1) NOT NULL DEFAULT 0,
+  failed_count INT NOT NULL DEFAULT 0,
+  locked_until DATETIME(3) NULL,
+  last_login_at DATETIME(3) NULL,
+  last_login_ip VARCHAR(64) NOT NULL DEFAULT '',
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_user_username (username),
+  KEY idx_user_dept (dept_id),
+  KEY idx_user_status (status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE IF NOT EXISTS sys_role (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  parent_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  code VARCHAR(64) NOT NULL,
+  name VARCHAR(128) NOT NULL,
+  description VARCHAR(512) NOT NULL DEFAULT '',
+  builtin TINYINT(1) NOT NULL DEFAULT 0,
+  status VARCHAR(16) NOT NULL DEFAULT 'active',
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_role_code (code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE IF NOT EXISTS sys_permission (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  code VARCHAR(128) NOT NULL,
+  name VARCHAR(128) NOT NULL,
+  module VARCHAR(32) NOT NULL,
+  type VARCHAR(16) NOT NULL DEFAULT 'api',
+  description VARCHAR(512) NOT NULL DEFAULT '',
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_permission_code (code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE IF NOT EXISTS sys_menu (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  parent_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  code VARCHAR(128) NOT NULL,
+  name VARCHAR(128) NOT NULL,
+  path VARCHAR(255) NOT NULL DEFAULT '',
+  component VARCHAR(255) NOT NULL DEFAULT '',
+  icon VARCHAR(64) NOT NULL DEFAULT '',
+  type VARCHAR(16) NOT NULL DEFAULT 'menu',
+  sort INT NOT NULL DEFAULT 0,
+  visible TINYINT(1) NOT NULL DEFAULT 1,
+  status VARCHAR(16) NOT NULL DEFAULT 'active',
+  module VARCHAR(32) NOT NULL DEFAULT 'system',
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_menu_code (code),
+  KEY idx_menu_parent (parent_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE IF NOT EXISTS sys_role_permission (
+  role_id BIGINT UNSIGNED NOT NULL,
+  permission_id BIGINT UNSIGNED NOT NULL,
+  PRIMARY KEY (role_id, permission_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE IF NOT EXISTS sys_role_menu (
+  role_id BIGINT UNSIGNED NOT NULL,
+  menu_id BIGINT UNSIGNED NOT NULL,
+  PRIMARY KEY (role_id, menu_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE IF NOT EXISTS sys_user_role (
+  user_id BIGINT UNSIGNED NOT NULL,
+  role_id BIGINT UNSIGNED NOT NULL,
+  assigned_by VARCHAR(64) NOT NULL DEFAULT '',
+  assigned_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (user_id, role_id),
+  KEY idx_user_role_role (role_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE IF NOT EXISTS sys_config (
+  config_key VARCHAR(128) NOT NULL,
+  config_value TEXT NOT NULL,
+  description VARCHAR(512) NOT NULL DEFAULT '',
+  updated_by VARCHAR(64) NOT NULL DEFAULT '',
+  updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (config_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE IF NOT EXISTS sys_install (
+  id TINYINT UNSIGNED NOT NULL DEFAULT 1,
+  install_id CHAR(32) NOT NULL,
+  version VARCHAR(32) NOT NULL,
+  installed_at DATETIME(3) NOT NULL,
+  installed_by VARCHAR(64) NOT NULL,
+  bootstrap_done TINYINT(1) NOT NULL DEFAULT 0,
+  PRIMARY KEY (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE IF NOT EXISTS sys_license (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  license_type VARCHAR(32) NOT NULL DEFAULT 'trial',
+  licensed_to VARCHAR(255) NOT NULL DEFAULT '',
+  max_users INT NOT NULL DEFAULT 0,
+  expires_at DATETIME(3) NULL,
+  license_key TEXT NOT NULL,
+  imported_by VARCHAR(64) NOT NULL DEFAULT '',
+  imported_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;

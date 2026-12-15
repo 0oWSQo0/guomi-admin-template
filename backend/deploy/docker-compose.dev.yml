@@ -1,0 +1,26 @@
+# 本地开发依赖：MariaDB 11.4（与生产同版本线）。
+# 启动: docker compose -f deploy/docker-compose.dev.yml up -d
+services:
+  mariadb:
+    image: mariadb:11.4
+    container_name: gm_cms_mariadb_dev
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_general_ci
+    environment:
+      MARIADB_ROOT_PASSWORD: root_dev_only
+      MARIADB_DATABASE: gm_cms
+      MARIADB_USER: gm_app
+      MARIADB_PASSWORD: gm_app_dev_pass
+    ports:
+      - "3307:3306"
+    volumes:
+      - gm_cms_mariadb:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  gm_cms_mariadb:

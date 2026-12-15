@@ -1,0 +1,387 @@
+package logic
+
+import (
+	"context"
+	"regexp"
+	"strings"
+
+	"gmcms.local/server/internal/model/entity"
+	"gmcms.local/server/internal/pkg/authctx"
+	"gmcms.local/server/internal/pkg/consts"
+	"gmcms.local/server/internal/pkg/errcode"
+)
+
+var roleCodePattern = regexp.MustCompile(`^[a-z][a-z0-9_]{1,31}$`)
+
+// RoleView is the API representation of a role.
+type RoleView struct {
+	ID          int64    `json:"id"`
+	ParentID    int64    `json:"parentId"`
+	Code        string   `json:"code"`
+	Name        string   `json:"name"`
+	Description string   `json:"description"`
+	Builtin     bool     `json:"builtin"`
+	Status      string   `json:"status"`
+	UserCount   int      `json:"userCount"`
+	Permissions []string `json:"permissions,omitempty"`
+	MenuIDs     []int64  `json:"menuIds,omitempty"`
+}
+
+// ListRoles returns all roles.
+func (l *Logic) ListRoles(ctx context.Context) ([]RoleView, error) {
+	store, err := l.MustStore()
+	if err != nil {
+		return nil, errcode.InstallRequired
+	}
+	roles, err := store.ListRoles(ctx)
+	if err != nil {
+		return nil, errcode.Internal.Wrap(err)
+	}
+	out := make([]RoleView, 0, len(roles))
+	for _, r := range roles {
+		count, _ := store.CountUsersWithRole(ctx, r.ID)
+		out = append(out, RoleView{
+			ID: r.ID, ParentID: r.ParentID, Code: r.Code, Name: r.Name, Description: r.Description,
+			Builtin: r.Builtin, Status: r.Status, UserCount: count,
+		})
+	}
+	return out, nil
+}
+
+// GetRole returns one role with its permissions and menus.
+func (l *Logic) GetRole(ctx context.Context, id int64) (*RoleView, error) {
+	store, err := l.MustStore()
+	if err != nil {
+		return nil, errcode.InstallRequired
+	}
+	role, err := store.RoleByID(ctx, id)
+	if err != nil {
+		return nil, errcode.Internal.Wrap(err)
+	}
+	if role == nil {
+		return nil, errcode.NotFound
+	}
+	perms, err := store.RolePermissions(ctx, id)
+	if err != nil {
+		return nil, errcode.Internal.Wrap(err)
+	}
+	menus, err := store.RoleMenuIDs(ctx, id)
+	if err != nil {
+		return nil, errcode.Internal.Wrap(err)
+	}
+	count, _ := store.CountUsersWithRole(ctx, id)
+	view := &RoleView{
+		ID: role.ID, ParentID: role.ParentID, Code: role.Code, Name: role.Name, Description: role.Description,
+		Builtin: role.Builtin, Status: role.Status, UserCount: count, Permissions: perms, MenuIDs: menus,
+	}
+	return view, nil
+}
+
+// RoleInput creates or updates a role.
+type RoleInput struct {
+	Code        string `json:"code"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	ParentID    int64  `json:"parentId"`
+}
+
+// CreateRole creates a custom role.
+func (l *Logic) CreateRole(ctx context.Context, in RoleInput) (*RoleView, error) {
+	store, err := l.MustStore()
+	if err != nil {
+		return nil, errcode.InstallRequired
+	}
+	code := strings.TrimSpace(in.Code)
+	if !roleCodePattern.MatchString(code) {
+		return nil, errcode.InvalidArgument.WithDetails(map[string]string{"code": "2-32 位小写字母开头的标识，仅允许小写字母、数字与下划线"})
+	}
+	name := strings.TrimSpace(in.Name)
+	if name == "" || len([]rune(name)) > 64 {
+		return nil, errcode.InvalidArgument.WithDetails(map[string]string{"name": "不能为空且不超过 64 字"})
+	}
+	if in.ParentID > 0 {
+		parent, err := store.RoleByID(ctx, in.ParentID)
+		if err != nil {
+			return nil, errcode.Internal.Wrap(err)
+		}
+		if parent == nil {
+			return nil, errcode.InvalidArgument.WithDetails(map[string]string{"parentId": "父角色不存在"})
+		}
+	}
+	now := Now()
+	role := &entity.Role{
+		ParentID: in.ParentID, Code: code, Name: name, Description: strings.TrimSpace(in.Description),
+		Status: consts.StatusActive, CreatedAt: now, UpdatedAt: now,
+	}
+	id, err := store.InsertRole(ctx, store.DB, role)
+	if err != nil {
+		if isDup(err) {
+			return nil, errcode.Conflict.WithDetails(map[string]string{"code": "角色标识已存在"})
+		}
+		return nil, errcode.Internal.Wrap(err)
+	}
+	ev := event(consts.ActionRoleCreated, "role", code)
+	ev.Detail = map[string]any{"roleId": id}
+	l.record(ctx, ev)
+	return l.GetRole(ctx, id)
+}
+
+func isDup(err error) bool {
+	return err != nil && (strings.Contains(err.Error(), "Duplicate entry") || strings.Contains(err.Error(), "Error 1062"))
+}
+
+// UpdateRole edits role metadata and inheritance.
+func (l *Logic) UpdateRole(ctx context.Context, id int64, in RoleInput) (*RoleView, error) {
+	store, err := l.MustStore()
+	if err != nil {
+		return nil, errcode.InstallRequired
+	}
+	role, err := store.RoleByID(ctx, id)
+	if err != nil {
+		return nil, errcode.Internal.Wrap(err)
+	}
+	if role == nil {
+		return nil, errcode.NotFound
+	}
+	name := strings.TrimSpace(in.Name)
+	if name == "" || len([]rune(name)) > 64 {
+		return nil, errcode.InvalidArgument.WithDetails(map[string]string{"name": "不能为空且不超过 64 字"})
+	}
+	if in.ParentID == id {
+		return nil, errcode.InvalidArgument.WithDetails(map[string]string{"parentId": "角色不能以自身为父角色"})
+	}
+	if in.ParentID > 0 {
+		cursor := in.ParentID
+		for depth := 0; cursor != 0 && depth < 16; depth++ {
+			if cursor == id {
+				return nil, errcode.InvalidArgument.WithDetails(map[string]string{"parentId": "角色继承关系存在循环"})
+			}
+			parent, err := store.RoleByID(ctx, cursor)
+			if err != nil {
+				return nil, errcode.Internal.Wrap(err)
+			}
+			if parent == nil {
+				return nil, errcode.InvalidArgument.WithDetails(map[string]string{"parentId": "父角色不存在"})
+			}
+			cursor = parent.ParentID
+		}
+	}
+	if err := store.UpdateRole(ctx, store.DB, id, in.ParentID, name, strings.TrimSpace(in.Description)); err != nil {
+		return nil, errcode.Internal.Wrap(err)
+	}
+	ev := event(consts.ActionRoleUpdated, "role", role.Code)
+	ev.Detail = map[string]any{"roleId": id, "parentId": in.ParentID}
+	l.record(ctx, ev)
+	return l.GetRole(ctx, id)
+}
+
+// DeleteRole removes an unused custom role.
+func (l *Logic) DeleteRole(ctx context.Context, id int64) error {
+	store, err := l.MustStore()
+	if err != nil {
+		return errcode.InstallRequired
+	}
+	role, err := store.RoleByID(ctx, id)
+	if err != nil {
+		return errcode.Internal.Wrap(err)
+	}
+	if role == nil {
+		return errcode.NotFound
+	}
+	if role.Builtin {
+		return errcode.Conflict.WithDetails(map[string]string{"reason": "内置角色不可删除"})
+	}
+	count, err := store.CountUsersWithRole(ctx, id)
+	if err != nil {
+		return errcode.Internal.Wrap(err)
+	}
+	if count > 0 {
+		return errcode.Conflict.WithDetails(map[string]string{"reason": "角色仍被用户引用，不可删除"})
+	}
+	if err := store.DeleteRole(ctx, store.DB, id); err != nil {
+		return errcode.Internal.Wrap(err)
+	}
+	ev := event(consts.ActionRoleDeleted, "role", role.Code)
+	ev.Detail = map[string]any{"roleId": id}
+	l.record(ctx, ev)
+	return nil
+}
+
+// SetRolePermissions replaces a role's permission set after three-member rules.
+func (l *Logic) SetRolePermissions(ctx context.Context, id int64, codes []string) (*RoleView, error) {
+	store, err := l.MustStore()
+	if err != nil {
+		return nil, errcode.InstallRequired
+	}
+	role, err := store.RoleByID(ctx, id)
+	if err != nil {
+		return nil, errcode.Internal.Wrap(err)
+	}
+	if role == nil {
+		return nil, errcode.NotFound
+	}
+	if role.Code == consts.RoleSuperAdmin {
+		return nil, errcode.SodViolation.WithDetails(map[string]string{"reason": "初始超级管理员权限由安装流程固化，不可修改"})
+	}
+	all, err := store.ListPermissions(ctx)
+	if err != nil {
+		return nil, errcode.Internal.Wrap(err)
+	}
+	known := map[string]bool{}
+	for _, p := range all {
+		known[p.Code] = true
+	}
+	cleaned := make([]string, 0, len(codes))
+	seen := map[string]bool{}
+	for _, code := range codes {
+		if !known[code] {
+			return nil, errcode.InvalidArgument.WithDetails(map[string]string{"permissions": "包含未知权限码 " + code})
+		}
+		if seen[code] {
+			continue
+		}
+		seen[code] = true
+		cleaned = append(cleaned, code)
+	}
+	if err := enforceSeparation(role.Code, cleaned); err != nil {
+		return nil, err
+	}
+	ids, err := store.PermissionIDsByCodes(ctx, cleaned)
+	if err != nil {
+		return nil, errcode.Internal.Wrap(err)
+	}
+	if err := store.SetRolePermissions(ctx, store.DB, id, ids); err != nil {
+		return nil, errcode.Internal.Wrap(err)
+	}
+	ev := event(consts.ActionRoleGranted, "role", role.Code)
+	ev.RiskLevel = consts.RiskHigh
+	ev.Detail = map[string]any{"roleId": id, "permissions": cleaned}
+	l.record(ctx, ev)
+	return l.GetRole(ctx, id)
+}
+
+// enforceSeparation blocks permission combinations that break three-member
+// separation for the built-in administrative roles.
+func enforceSeparation(roleCode string, codes []string) error {
+	has := func(prefix string) bool {
+		for _, c := range codes {
+			if strings.HasPrefix(c, prefix) {
+				return true
+			}
+		}
+		return false
+	}
+	contains := func(want string) bool {
+		for _, c := range codes {
+			if c == want {
+				return true
+			}
+		}
+		return false
+	}
+	switch roleCode {
+	case consts.RoleSysAdmin:
+		if has("audit:") {
+			return errcode.SodViolation.WithDetails(map[string]string{"reason": "系统管理员不得拥有审计权限"})
+		}
+		for _, forbidden := range []string{consts.PermRoleGrant, consts.PermUserAssignRole, consts.PermConfigUpdate, consts.PermLicenseUpdate, consts.PermBootstrap} {
+			if contains(forbidden) {
+				return errcode.SodViolation.WithDetails(map[string]string{"reason": "系统管理员不得拥有 " + forbidden})
+			}
+		}
+	case consts.RoleSecAdmin:
+		if has("audit:") {
+			return errcode.SodViolation.WithDetails(map[string]string{"reason": "安全管理员不得拥有审计权限"})
+		}
+		for _, forbidden := range []string{consts.PermUserCreate, consts.PermUserUpdate, consts.PermUserStatus, consts.PermUserResetPwd} {
+			if contains(forbidden) {
+				return errcode.SodViolation.WithDetails(map[string]string{"reason": "安全管理员不得拥有用户维护权限 " + forbidden})
+			}
+		}
+	case consts.RoleAudAdmin:
+		for _, code := range codes {
+			if strings.HasPrefix(code, "system:") && code != consts.PermMenuList {
+				return errcode.SodViolation.WithDetails(map[string]string{"reason": "审计员不得拥有系统管理权限"})
+			}
+		}
+	}
+	return nil
+}
+
+// SetRoleMenus replaces the menus granted to a role.
+func (l *Logic) SetRoleMenus(ctx context.Context, id int64, menuIDs []int64) (*RoleView, error) {
+	store, err := l.MustStore()
+	if err != nil {
+		return nil, errcode.InstallRequired
+	}
+	role, err := store.RoleByID(ctx, id)
+	if err != nil {
+		return nil, errcode.Internal.Wrap(err)
+	}
+	if role == nil {
+		return nil, errcode.NotFound
+	}
+	menus, err := store.ListMenus(ctx)
+	if err != nil {
+		return nil, errcode.Internal.Wrap(err)
+	}
+	known := map[int64]bool{}
+	for _, m := range menus {
+		known[m.ID] = true
+	}
+	cleaned := make([]int64, 0, len(menuIDs))
+	seen := map[int64]bool{}
+	for _, mid := range menuIDs {
+		if !known[mid] {
+			return nil, errcode.InvalidArgument.WithDetails(map[string]any{"menuIds": "包含不存在的菜单"})
+		}
+		if !seen[mid] {
+			seen[mid] = true
+			cleaned = append(cleaned, mid)
+		}
+	}
+	if err := store.SetRoleMenus(ctx, store.DB, id, cleaned); err != nil {
+		return nil, errcode.Internal.Wrap(err)
+	}
+	ev := event(consts.ActionRoleGranted, "role", role.Code)
+	ev.Detail = map[string]any{"roleId": id, "menus": cleaned, "scope": "menus"}
+	l.record(ctx, ev)
+	return l.GetRole(ctx, id)
+}
+
+// PermissionsAndMenus returns the catalog used by the authorization screen.
+type Catalog struct {
+	Permissions []entity.Permission `json:"permissions"`
+	Menus       []MenuNode          `json:"menus"`
+}
+
+// Catalog returns all permissions and the full menu tree.
+func (l *Logic) Catalog(ctx context.Context) (*Catalog, error) {
+	store, err := l.MustStore()
+	if err != nil {
+		return nil, errcode.InstallRequired
+	}
+	perms, err := store.ListPermissions(ctx)
+	if err != nil {
+		return nil, errcode.Internal.Wrap(err)
+	}
+	tree, err := l.MenuTree(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &Catalog{Permissions: perms, Menus: tree}, nil
+}
+
+// ensureActorIsSecurityAdmin guards authorization mutations. Route level
+// permission checks already enforce the code; this adds the role invariant.
+func ensureActorIsSecurityAdmin(p *authctx.Principal) error {
+	if hasRoleCode(p.Roles, consts.RoleSuperAdmin) || hasRoleCode(p.Roles, consts.RoleSecAdmin) {
+		return nil
+	}
+	return errcode.PermissionDenied.WithDetails(map[string]string{"reason": "仅安全管理员或初始超级管理员可执行授权操作"})
+}
+
+// EnsureSecurityAdmin exposes the three-member authorization invariant.
+func (l *Logic) EnsureSecurityAdmin(p *authctx.Principal) error {
+	return ensureActorIsSecurityAdmin(p)
+}

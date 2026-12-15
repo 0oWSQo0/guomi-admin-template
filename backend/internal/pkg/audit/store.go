@@ -1,0 +1,389 @@
+// Package audit implements the append-only, tamper-evident audit store.
+package audit
+
+import (
+	"context"
+	"crypto/rand"
+	"database/sql"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/gogf/gf/v2/database/gdb"
+
+	"gmcms.local/server/internal/model/entity"
+	"gmcms.local/server/internal/pkg/consts"
+	"gmcms.local/server/internal/pkg/cryptosvc"
+)
+
+// Event is an audit event submitted by business code.
+type Event struct {
+	ActorID    int64
+	ActorName  string
+	ActorRoles []string
+	Action     string
+	TargetType string
+	TargetID   string
+	Result     string
+	IP         string
+	UserAgent  string
+	TraceID    string
+	RiskLevel  string
+	Detail     map[string]any
+	OccurredAt time.Time
+}
+
+// Store is an append-only audit repository.
+type Store struct {
+	db        gdb.DB
+	crypto    cryptosvc.Service
+	batchSize int
+}
+
+func New(db gdb.DB, crypto cryptosvc.Service, batchSize int) *Store {
+	if batchSize <= 0 {
+		batchSize = 100
+	}
+	return &Store{db: db, crypto: crypto, batchSize: batchSize}
+}
+
+func (s *Store) DB() gdb.DB { return s.db }
+
+type canonicalEvent struct {
+	EventID    string `json:"eventId"`
+	OccurredAt string `json:"occurredAt"`
+	ActorID    int64  `json:"actorId"`
+	ActorName  string `json:"actorName"`
+	ActorRoles string `json:"actorRoles"`
+	Action     string `json:"action"`
+	TargetType string `json:"targetType"`
+	TargetID   string `json:"targetId"`
+	Result     string `json:"result"`
+	IP         string `json:"ip"`
+	UserAgent  string `json:"userAgent"`
+	TraceID    string `json:"traceId"`
+	RiskLevel  string `json:"riskLevel"`
+	Detail     string `json:"detail"`
+}
+
+func (c canonicalEvent) JSON() ([]byte, error) { return json.Marshal(c) }
+
+// Append writes an event, links it to the previous hash and anchors every batch.
+func (s *Store) Append(ctx context.Context, e Event) (*entity.AuditEvent, error) {
+	if e.Action == "" {
+		return nil, errors.New("audit action is required")
+	}
+	if e.Result == "" {
+		e.Result = consts.ResultSuccess
+	}
+	if e.RiskLevel == "" {
+		e.RiskLevel = consts.RiskLow
+	}
+	if e.OccurredAt.IsZero() {
+		e.OccurredAt = time.Now()
+	}
+	occurred := e.OccurredAt.UTC().Truncate(time.Millisecond)
+	eventID, err := randomID()
+	if err != nil {
+		return nil, err
+	}
+	detail := "{}"
+	if e.Detail != nil {
+		raw, err := json.Marshal(e.Detail)
+		if err != nil {
+			return nil, fmt.Errorf("marshal audit detail: %w", err)
+		}
+		detail = string(raw)
+	}
+	roles := strings.Join(e.ActorRoles, ",")
+	var saved entity.AuditEvent
+	err = s.db.Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		rec, err := tx.Ctx(ctx).GetOne("SELECT last_seq, last_hash FROM sys_audit_chain_state WHERE id = 1 FOR UPDATE")
+		if err != nil {
+			return err
+		}
+		lastSeq := rec["last_seq"].Int64()
+		prevHash := rec["last_hash"].String()
+		seq := lastSeq + 1
+		canon := canonicalEvent{
+			EventID: eventID, OccurredAt: occurred.Format("2006-01-02T15:04:05.000Z"),
+			ActorID: e.ActorID, ActorName: e.ActorName, ActorRoles: roles,
+			Action: e.Action, TargetType: e.TargetType, TargetID: e.TargetID,
+			Result: e.Result, IP: e.IP, UserAgent: e.UserAgent, TraceID: e.TraceID,
+			RiskLevel: e.RiskLevel, Detail: detail,
+		}
+		raw, err := canon.JSON()
+		if err != nil {
+			return err
+		}
+		sum := s.crypto.Hash(append([]byte(prevHash), raw...))
+		hash := hex.EncodeToString(sum)
+		if _, err := tx.Ctx(ctx).Exec(`INSERT INTO sys_audit_event
+			(seq, event_id, occurred_at, actor_id, actor_name, actor_roles, action, target_type, target_id, result,
+			 ip, user_agent, trace_id, risk_level, detail, prev_hash, hash)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			seq, eventID, occurred, e.ActorID, e.ActorName, roles, e.Action, e.TargetType, e.TargetID, e.Result,
+			e.IP, e.UserAgent, e.TraceID, e.RiskLevel, detail, prevHash, hash); err != nil {
+			return err
+		}
+		if _, err := tx.Ctx(ctx).Exec("UPDATE sys_audit_chain_state SET last_seq = ?, last_hash = ?, updated_at = ? WHERE id = 1",
+			seq, hash, time.Now().UTC()); err != nil {
+			return err
+		}
+		saved = entity.AuditEvent{
+			Seq: seq, EventID: eventID, OccurredAt: occurred, ActorID: e.ActorID, ActorName: e.ActorName,
+			ActorRoles: roles, Action: e.Action, TargetType: e.TargetType, TargetID: e.TargetID, Result: e.Result,
+			IP: e.IP, UserAgent: e.UserAgent, TraceID: e.TraceID, RiskLevel: e.RiskLevel, Detail: detail,
+			PrevHash: prevHash, Hash: hash,
+		}
+		if seq%int64(s.batchSize) == 0 {
+			batchNo := seq / int64(s.batchSize)
+			startSeq := seq - int64(s.batchSize) + 1
+			sig, err := s.crypto.Sign(cryptosvc.PurposeAuditSign, []byte(hash))
+			if err != nil {
+				return err
+			}
+			pub, err := s.crypto.SignPublicKey(cryptosvc.PurposeAuditSign)
+			if err != nil {
+				return err
+			}
+			if _, err := tx.Ctx(ctx).Exec(`INSERT INTO sys_audit_anchor
+				(batch_no, start_seq, end_seq, chain_hash, signature, public_key, algorithm, created_at)
+				VALUES (?, ?, ?, ?, ?, ?, 'SM2-SM3', ?)`,
+				batchNo, startSeq, seq, hash, base64.StdEncoding.EncodeToString(sig),
+				base64.StdEncoding.EncodeToString(pub), time.Now().UTC()); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &saved, nil
+}
+
+func randomID() (string, error) {
+	b := make([]byte, 16)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(b), nil
+}
+
+// QueryFilter selects audit events.
+type QueryFilter struct {
+	Actor     string
+	Action    string
+	Result    string
+	RiskLevel string
+	TraceID   string
+	From      *time.Time
+	To        *time.Time
+	Offset    int
+	Limit     int
+}
+
+func (s *Store) buildWhere(f QueryFilter) (string, []any) {
+	where := []string{"1=1"}
+	args := []any{}
+	if f.Actor != "" {
+		where = append(where, "actor_name = ?")
+		args = append(args, f.Actor)
+	}
+	if f.Action != "" {
+		where = append(where, "action = ?")
+		args = append(args, f.Action)
+	}
+	if f.Result != "" {
+		where = append(where, "result = ?")
+		args = append(args, f.Result)
+	}
+	if f.RiskLevel != "" {
+		where = append(where, "risk_level = ?")
+		args = append(args, f.RiskLevel)
+	}
+	if f.TraceID != "" {
+		where = append(where, "trace_id = ?")
+		args = append(args, f.TraceID)
+	}
+	if f.From != nil {
+		where = append(where, "occurred_at >= ?")
+		args = append(args, f.From.UTC())
+	}
+	if f.To != nil {
+		where = append(where, "occurred_at <= ?")
+		args = append(args, f.To.UTC())
+	}
+	return strings.Join(where, " AND "), args
+}
+
+const auditColumns = `SELECT seq, event_id, occurred_at, actor_id, actor_name, actor_roles, action, target_type, target_id,
+	result, ip, user_agent, trace_id, risk_level, detail, prev_hash, hash`
+
+func (s *Store) Query(ctx context.Context, f QueryFilter) ([]entity.AuditEvent, int, error) {
+	where, args := s.buildWhere(f)
+	v, err := s.db.GetValue(ctx, "SELECT COUNT(*) FROM sys_audit_event WHERE "+where, args...)
+	if err != nil {
+		return nil, 0, err
+	}
+	if f.Limit <= 0 || f.Limit > 200 {
+		f.Limit = 50
+	}
+	var out []entity.AuditEvent
+	q := auditColumns + " FROM sys_audit_event WHERE " + where + " ORDER BY seq DESC LIMIT ? OFFSET ?"
+	if err := s.db.GetScan(ctx, &out, q, append(args, f.Limit, f.Offset)...); err != nil {
+		return nil, 0, err
+	}
+	return out, v.Int(), nil
+}
+
+func (s *Store) ByEventID(ctx context.Context, eventID string) (*entity.AuditEvent, error) {
+	var ev entity.AuditEvent
+	err := s.db.GetScan(ctx, &ev, auditColumns+" FROM sys_audit_event WHERE event_id = ?", eventID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if ev.EventID == "" {
+		return nil, nil
+	}
+	return &ev, nil
+}
+
+// AnchorList returns batch anchors.
+func (s *Store) AnchorList(ctx context.Context) ([]entity.AuditAnchor, error) {
+	var out []entity.AuditAnchor
+	err := s.db.GetScan(ctx, &out, `SELECT id, batch_no, start_seq, end_seq, chain_hash, signature, public_key, algorithm, created_at
+		FROM sys_audit_anchor ORDER BY batch_no DESC`)
+	return out, err
+}
+
+// VerifyResult is the outcome of a chain verification.
+type VerifyResult struct {
+	Valid          bool     `json:"valid"`
+	Checked        int      `json:"checked"`
+	FromSeq        int64    `json:"fromSeq"`
+	ToSeq          int64    `json:"toSeq"`
+	BrokenSeq      int64    `json:"brokenSeq,omitempty"`
+	Reason         string   `json:"reason,omitempty"`
+	AnchorsChecked int      `json:"anchorsChecked"`
+	AnchorsValid   int      `json:"anchorsValid"`
+	AnchorErrors   []string `json:"anchorErrors,omitempty"`
+}
+
+// Verify recomputes the SM3 chain and verifies SM2 batch anchors.
+func (s *Store) Verify(ctx context.Context, fromSeq, toSeq int64) (*VerifyResult, error) {
+	if fromSeq <= 0 {
+		fromSeq = 1
+	}
+	if toSeq <= 0 {
+		var err error
+		toSeq, err = s.lastSeq(ctx)
+		if err != nil {
+			return nil, err
+		}
+	}
+	res := &VerifyResult{Valid: true, FromSeq: fromSeq, ToSeq: toSeq}
+	if toSeq < fromSeq {
+		return res, nil
+	}
+	var events []entity.AuditEvent
+	err := s.db.GetScan(ctx, &events, auditColumns+` FROM sys_audit_event WHERE seq >= ? AND seq <= ? ORDER BY seq ASC`, fromSeq, toSeq)
+	if err != nil {
+		return nil, err
+	}
+	prev := strings.Repeat("0", 64)
+	if fromSeq > 1 {
+		var first entity.AuditEvent
+		if err := s.db.GetScan(ctx, &first, auditColumns+" FROM sys_audit_event WHERE seq = ?", fromSeq); err == nil && first.EventID != "" {
+			prev = first.PrevHash
+		}
+	}
+	for _, ev := range events {
+		res.Checked++
+		if ev.PrevHash != prev {
+			res.Valid = false
+			res.BrokenSeq = ev.Seq
+			res.Reason = "prev_hash 与前一记录不一致"
+			return res, nil
+		}
+		canon := canonicalEvent{
+			EventID: ev.EventID, OccurredAt: ev.OccurredAt.UTC().Format("2006-01-02T15:04:05.000Z"),
+			ActorID: ev.ActorID, ActorName: ev.ActorName, ActorRoles: ev.ActorRoles,
+			Action: ev.Action, TargetType: ev.TargetType, TargetID: ev.TargetID, Result: ev.Result,
+			IP: ev.IP, UserAgent: ev.UserAgent, TraceID: ev.TraceID, RiskLevel: ev.RiskLevel, Detail: ev.Detail,
+		}
+		raw, err := canon.JSON()
+		if err != nil {
+			return nil, err
+		}
+		sum := s.crypto.Hash(append([]byte(ev.PrevHash), raw...))
+		if hex.EncodeToString(sum) != ev.Hash {
+			res.Valid = false
+			res.BrokenSeq = ev.Seq
+			res.Reason = "记录内容哈希不匹配（疑似被篡改）"
+			return res, nil
+		}
+		prev = ev.Hash
+	}
+
+	anchors, err := s.AnchorList(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, a := range anchors {
+		if a.EndSeq < fromSeq || a.EndSeq > toSeq {
+			continue
+		}
+		res.AnchorsChecked++
+		pub, err := base64.StdEncoding.DecodeString(a.PublicKey)
+		if err != nil {
+			res.AnchorErrors = append(res.AnchorErrors, fmt.Sprintf("批次 %d 公钥解析失败", a.BatchNo))
+			continue
+		}
+		sig, err := base64.StdEncoding.DecodeString(a.Signature)
+		if err != nil {
+			res.AnchorErrors = append(res.AnchorErrors, fmt.Sprintf("批次 %d 签名解析失败", a.BatchNo))
+			continue
+		}
+		var ev entity.AuditEvent
+		if err := s.db.GetScan(ctx, &ev, auditColumns+" FROM sys_audit_event WHERE seq = ?", a.EndSeq); err != nil || ev.EventID == "" {
+			res.AnchorErrors = append(res.AnchorErrors, fmt.Sprintf("批次 %d 锚定事件缺失", a.BatchNo))
+			continue
+		}
+		if ev.Hash != a.ChainHash {
+			res.AnchorErrors = append(res.AnchorErrors, fmt.Sprintf("批次 %d 链头哈希不一致", a.BatchNo))
+			continue
+		}
+		if !cryptosvc.VerifyWithPublicKey(pub, []byte(a.ChainHash), sig) {
+			res.AnchorErrors = append(res.AnchorErrors, fmt.Sprintf("批次 %d SM2 签名验证失败", a.BatchNo))
+			continue
+		}
+		res.AnchorsValid++
+	}
+	if len(res.AnchorErrors) > 0 {
+		res.Valid = false
+		if res.Reason == "" {
+			res.Reason = "批次锚定校验失败"
+		}
+	}
+	return res, nil
+}
+
+func (s *Store) lastSeq(ctx context.Context) (int64, error) {
+	v, err := s.db.GetValue(ctx, "SELECT last_seq FROM sys_audit_chain_state WHERE id = 1")
+	if err != nil {
+		return 0, err
+	}
+	return v.Int64(), nil
+}
+
+// Count returns the total number of audit events.
+func (s *Store) Count(ctx context.Context) (int64, error) { return s.lastSeq(ctx) }

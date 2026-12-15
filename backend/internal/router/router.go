@@ -1,0 +1,267 @@
+// Package router registers the HTTP surface and the middleware chain.
+package router
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"log/slog"
+	"net/http"
+	"regexp"
+	"strings"
+	"time"
+
+	"gmcms.local/server/internal/app"
+	"gmcms.local/server/internal/controller"
+	"gmcms.local/server/internal/logic"
+	"gmcms.local/server/internal/pkg/authctx"
+	"gmcms.local/server/internal/pkg/consts"
+	"gmcms.local/server/internal/pkg/errcode"
+	"gmcms.local/server/internal/pkg/httpx"
+)
+
+// Route is an auditable description of one endpoint.
+type Route struct {
+	Method     string
+	Pattern    string
+	Permission string
+	Public     bool
+}
+
+// Router owns the mux and the route table.
+type Router struct {
+	env    *app.Env
+	logic  *logic.Logic
+	h      *controller.Handler
+	mux    *http.ServeMux
+	routes []Route
+}
+
+func New(env *app.Env, l *logic.Logic) *Router {
+	rt := &Router{env: env, logic: l, h: controller.New(l), mux: http.NewServeMux()}
+	rt.register()
+	rt.mux.Handle("/", http.HandlerFunc(rt.h.NotFound))
+	return rt
+}
+
+// Routes returns the registered route table (used by contract tests and docs).
+func (rt *Router) Routes() []Route { return rt.routes }
+
+// Handler returns the fully wrapped HTTP handler.
+func (rt *Router) Handler() http.Handler {
+	return rt.recoverer(rt.security(rt.tracer(rt.clientMeta(rt.globalLimit(rt.mux)))))
+}
+
+func (rt *Router) public(method, pattern string, h http.HandlerFunc) {
+	rt.routes = append(rt.routes, Route{Method: method, Pattern: pattern, Public: true})
+	rt.mux.Handle(method+" "+pattern, h)
+}
+
+func (rt *Router) secured(method, pattern, perm string, h http.HandlerFunc) {
+	rt.securedOpt(method, pattern, perm, false, h)
+}
+
+// securedPwd allows access while a password change is pending (self service).
+func (rt *Router) securedPwd(method, pattern, perm string, h http.HandlerFunc) {
+	rt.securedOpt(method, pattern, perm, true, h)
+}
+
+func (rt *Router) securedOpt(method, pattern, perm string, allowPwdChange bool, h http.HandlerFunc) {
+	rt.routes = append(rt.routes, Route{Method: method, Pattern: pattern, Permission: perm})
+	rt.mux.Handle(method+" "+pattern, rt.authenticated(perm, allowPwdChange, h))
+}
+
+func (rt *Router) register() {
+	h := rt.h
+	rt.public("GET", "/healthz", h.Health)
+	rt.public("GET", "/api/v1/version", h.Version)
+	rt.public("GET", "/install/status", h.InstallStatus)
+	rt.public("POST", "/install/token/verify", h.InstallTokenVerify)
+	rt.public("POST", "/install/test-db", h.InstallTestDB)
+	rt.public("POST", "/install/run", h.InstallRun)
+	rt.public("POST", "/api/v1/auth/login", h.Login)
+	rt.public("GET", "/api/v1/auth/sm2-public-key", h.SM2PublicKey)
+
+	rt.securedPwd("POST", "/api/v1/auth/logout", "", h.Logout)
+	rt.securedPwd("GET", "/api/v1/auth/me", "", h.Me)
+	rt.securedPwd("POST", "/api/v1/auth/password/change", "", h.ChangePassword)
+	rt.secured("GET", "/api/v1/menus/mine", "", h.MyMenus)
+	rt.secured("POST", "/api/v1/system/bootstrap/complete", consts.PermBootstrap, h.BootstrapComplete)
+
+	rt.secured("GET", "/api/v1/menus", consts.PermMenuList, h.ListMenus)
+	rt.secured("GET", "/api/v1/roles/catalog", consts.PermRoleList, h.Catalog)
+
+	rt.secured("GET", "/api/v1/users", consts.PermUserList, h.ListUsers)
+	rt.secured("POST", "/api/v1/users", consts.PermUserCreate, h.CreateUser)
+	rt.secured("GET", "/api/v1/users/{id}", consts.PermUserList, h.GetUser)
+	rt.secured("PUT", "/api/v1/users/{id}", consts.PermUserUpdate, h.UpdateUser)
+	rt.secured("PUT", "/api/v1/users/{id}/status", consts.PermUserStatus, h.SetUserStatus)
+	rt.secured("POST", "/api/v1/users/{id}/reset-password", consts.PermUserResetPwd, h.ResetPassword)
+	rt.secured("PUT", "/api/v1/users/{id}/roles", consts.PermUserAssignRole, h.AssignRoles)
+
+	rt.secured("GET", "/api/v1/roles", consts.PermRoleList, h.ListRoles)
+	rt.secured("POST", "/api/v1/roles", consts.PermRoleCreate, h.CreateRole)
+	rt.secured("GET", "/api/v1/roles/{id}", consts.PermRoleList, h.GetRole)
+	rt.secured("PUT", "/api/v1/roles/{id}", consts.PermRoleUpdate, h.UpdateRole)
+	rt.secured("DELETE", "/api/v1/roles/{id}", consts.PermRoleDelete, h.DeleteRole)
+	rt.secured("PUT", "/api/v1/roles/{id}/permissions", consts.PermRoleGrant, h.SetRolePermissions)
+	rt.secured("PUT", "/api/v1/roles/{id}/menus", consts.PermRoleGrant, h.SetRoleMenus)
+
+	rt.secured("GET", "/api/v1/departments", consts.PermDeptList, h.ListDepartments)
+	rt.secured("POST", "/api/v1/departments", consts.PermDeptCreate, h.CreateDepartment)
+	rt.secured("PUT", "/api/v1/departments/{id}", consts.PermDeptUpdate, h.UpdateDepartment)
+	rt.secured("DELETE", "/api/v1/departments/{id}", consts.PermDeptDelete, h.DeleteDepartment)
+
+	rt.secured("GET", "/api/v1/positions", consts.PermPositionList, h.ListPositions)
+	rt.secured("POST", "/api/v1/positions", consts.PermPositionCreate, h.CreatePosition)
+	rt.secured("PUT", "/api/v1/positions/{id}", consts.PermPositionUpdate, h.UpdatePosition)
+	rt.secured("DELETE", "/api/v1/positions/{id}", consts.PermPositionDelete, h.DeletePosition)
+
+	rt.secured("GET", "/api/v1/sessions", consts.PermSessionList, h.ListSessions)
+	rt.secured("DELETE", "/api/v1/sessions/{id}", consts.PermSessionRevoke, h.RevokeSession)
+
+	rt.secured("GET", "/api/v1/config", consts.PermConfigRead, h.ListConfigs)
+	rt.secured("PUT", "/api/v1/config/{key}", consts.PermConfigUpdate, h.UpdateConfig)
+
+	rt.secured("GET", "/api/v1/license", consts.PermLicenseRead, h.GetLicense)
+	rt.secured("POST", "/api/v1/license", consts.PermLicenseUpdate, h.ImportLicense)
+
+	rt.secured("GET", "/api/v1/audit/events", consts.PermAuditList, h.ListAuditEvents)
+	rt.secured("GET", "/api/v1/audit/events/{eventId}", consts.PermAuditRead, h.GetAuditEvent)
+	rt.secured("DELETE", "/api/v1/audit/events/{eventId}", consts.PermAuditList, h.MethodNotAllowed)
+	rt.secured("GET", "/api/v1/audit/export", consts.PermAuditExport, h.ExportAudit)
+	rt.secured("POST", "/api/v1/audit/verify", consts.PermAuditVerify, h.VerifyAudit)
+	rt.secured("GET", "/api/v1/audit/anchors", consts.PermAuditAnchor, h.AuditAnchors)
+	rt.secured("GET", "/api/v1/audit/summary", consts.PermAuditAnchor, h.AuditSummary)
+}
+
+// authenticated enforces installation, session validity, password-change
+// gating and the permission code.
+func (rt *Router) authenticated(perm string, allowPwdChange bool, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !rt.env.Installed() {
+			httpx.Error(w, r, errcode.InstallRequired)
+			return
+		}
+		token := extractToken(r)
+		p, err := rt.logic.Authenticate(r.Context(), token)
+		if err != nil {
+			httpx.Error(w, r, err)
+			return
+		}
+		ctx := authctx.WithPrincipal(r.Context(), p)
+		r = r.WithContext(ctx)
+		if !p.DeptActive && !isSelfService(r) {
+			httpx.Error(w, r, errcode.AccountOrgInactive)
+			return
+		}
+		if p.MustChange || p.PwdExpired {
+			if !allowPwdChange {
+				if p.MustChange {
+					httpx.Error(w, r, errcode.PasswordChangeRequired)
+				} else {
+					httpx.Error(w, r, errcode.PasswordExpired)
+				}
+				return
+			}
+		}
+		if perm != "" && !p.Has(perm) {
+			httpx.Error(w, r, errcode.PermissionDenied.WithDetails(map[string]string{"required": perm}))
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func isSelfService(r *http.Request) bool {
+	switch r.URL.Path {
+	case "/api/v1/auth/me", "/api/v1/auth/logout", "/api/v1/auth/password/change":
+		return true
+	}
+	return false
+}
+
+func extractToken(r *http.Request) string {
+	if header := r.Header.Get("Authorization"); header != "" {
+		parts := strings.SplitN(header, " ", 2)
+		if len(parts) == 2 && strings.EqualFold(parts[0], "Bearer") {
+			return strings.TrimSpace(parts[1])
+		}
+	}
+	if cookie, err := r.Cookie(logic.SessionCookie); err == nil {
+		return cookie.Value
+	}
+	return ""
+}
+
+var tracePattern = regexp.MustCompile(`^[A-Za-z0-9._-]{8,64}$`)
+
+// tracer assigns or propagates a request trace id.
+func (rt *Router) tracer(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		traceID := r.Header.Get("X-Request-Id")
+		if !tracePattern.MatchString(traceID) {
+			buf := make([]byte, 8)
+			_, _ = rand.Read(buf)
+			traceID = hex.EncodeToString(buf)
+		}
+		w.Header().Set("X-Request-Id", traceID)
+		next.ServeHTTP(w, r.WithContext(authctx.WithTraceID(r.Context(), traceID)))
+	})
+}
+
+// clientMeta records the caller address and user agent for auditing.
+func (rt *Router) clientMeta(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ip := controller.ClientIP(r, rt.env.Cfg.Server.TrustProxy)
+		ua := r.UserAgent()
+		if len(ua) > 256 {
+			ua = ua[:256]
+		}
+		ctx := authctx.WithClient(r.Context(), authctx.ClientMeta{IP: ip, UserAgent: ua})
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
+}
+
+// security sets conservative headers on every response.
+func (rt *Router) security(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("X-Frame-Options", "DENY")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		w.Header().Set("Cross-Origin-Resource-Policy", "same-origin")
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
+		next.ServeHTTP(w, r)
+	})
+}
+
+// globalLimit shields the process from request floods per source address.
+func (rt *Router) globalLimit(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		meta, _ := authctx.ClientFrom(r.Context())
+		if ok, wait := rt.env.Limiter.Allow("http:"+meta.IP, 600, 120); !ok {
+			w.Header().Set("Retry-After", "1")
+			httpx.Error(w, r, errcode.TooManyRequests.WithDetails(map[string]any{"retryAfterSeconds": int(wait.Seconds()) + 1}))
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// recoverer converts panics into a JSON 500 without leaking internals.
+func (rt *Router) recoverer(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer func() {
+			if rec := recover(); rec != nil {
+				slog.Error("panic recovered", "err", rec, "path", r.URL.Path, "traceId", authctx.TraceIDFrom(r.Context()))
+				httpx.Error(w, r, errcode.Internal)
+			}
+		}()
+		next.ServeHTTP(w, r)
+	})
+}
+
+// ShutdownContext returns a context bounded by the write timeout.
+func ShutdownContext(parent context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(parent, 15*time.Second)
+}

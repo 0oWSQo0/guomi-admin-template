@@ -1,0 +1,18 @@
+# 开发/测试用镜像：本地可执行 go run，此镜像用于容器化联调。
+FROM golang:1.25 AS build
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go env -w GOPROXY=https://goproxy.cn,direct && go mod download
+COPY . .
+RUN CGO_ENABLED=0 go build -trimpath -o /out/gm_cms ./cmd/server
+
+FROM debian:bookworm-slim
+RUN useradd --system --home /opt/gm_cms --shell /usr/sbin/nologin gmcms \
+    && mkdir -p /opt/gm_cms/data /opt/gm_cms/manifest/config \
+    && chown -R gmcms:gmcms /opt/gm_cms
+COPY --from=build /out/gm_cms /opt/gm_cms/bin/gm_cms
+COPY manifest/config/config.yaml /opt/gm_cms/manifest/config/config.yaml
+WORKDIR /opt/gm_cms
+USER gmcms
+EXPOSE 8080
+ENTRYPOINT ["/opt/gm_cms/bin/gm_cms", "serve"]

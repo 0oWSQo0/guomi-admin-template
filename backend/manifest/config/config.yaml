@@ -1,0 +1,50 @@
+# 国密合规后台管理系统模板 V1.0 — 服务端配置
+# 生产部署位于 /opt/gm_cms/manifest/config/config.yaml，敏感值通过环境变量注入。
+server:
+  address: ":8080"
+  readTimeoutSeconds: 15
+  writeTimeoutSeconds: 30
+  idleTimeoutSeconds: 60
+  env: "dev"          # dev | test | prod
+  trustProxy: false
+
+database:
+  host: "127.0.0.1"
+  port: "3306"
+  name: "gm_cms"
+  user: "gm_app"
+  pass: ""            # 由 GM_DB_PASS 注入；安装向导会写入 data/install.json
+  charset: "utf8mb4"
+  debug: false
+  maxOpen: 50
+  maxIdle: 10
+
+security:
+  sessionIdleMinutes: 30
+  sessionAbsoluteHours: 8
+  maxConcurrentSessions: 3
+  loginFailureLimit: 5
+  loginLockMinutes: 30
+  passwordMinLength: 8
+  passwordExpireDays: 90
+  passwordHistory: 5
+  allowPlaintextPassword: false   # 仅开发/测试可设为 true
+  installAllowPublic: false
+  auditExportMaxRows: 10000
+
+crypto:
+  provider: "soft"    # 生产必须切换为 hsm（M2），soft 在 prod 默认拒绝启动
+  allowSoftInProd: false
+  keyDir: "data/keys"
+  passwordIterations: 120000
+
+install:
+  dataDir: "data"
+  tokenTTLMinutes: 30
+
+audit:
+  dsn: ""
+  batchSize: 100
+
+log:
+  level: "info"

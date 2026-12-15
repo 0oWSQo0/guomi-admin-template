@@ -1,0 +1,92 @@
+// Package errcode defines stable API error codes and HTTP mappings.
+package errcode
+
+import (
+	"errors"
+	"fmt"
+	"net/http"
+)
+
+// Error is a stable, translatable API error. Internal causes are never exposed.
+type Error struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+	Status  int    `json:"-"`
+	Details any    `json:"details,omitempty"`
+	cause   error
+}
+
+func (e *Error) Error() string {
+	if e.cause != nil {
+		return fmt.Sprintf("%s: %v", e.Code, e.cause)
+	}
+	return e.Code + ": " + e.Message
+}
+
+func (e *Error) Unwrap() error { return e.cause }
+
+// WithDetails returns a copy carrying safe, client-facing details.
+func (e *Error) WithDetails(details any) *Error {
+	cp := *e
+	cp.Details = details
+	return &cp
+}
+
+// Wrap attaches an internal cause that is logged but not returned to clients.
+func (e *Error) Wrap(cause error) *Error {
+	cp := *e
+	cp.cause = cause
+	return &cp
+}
+
+var (
+	OK = &Error{Code: "OK", Message: "成功", Status: http.StatusOK}
+
+	InvalidArgument    = &Error{Code: "INVALID_ARGUMENT", Message: "请求参数不合法", Status: http.StatusBadRequest}
+	Unauthenticated    = &Error{Code: "UNAUTHENTICATED", Message: "未登录或登录已失效", Status: http.StatusUnauthorized}
+	PermissionDenied   = &Error{Code: "PERMISSION_DENIED", Message: "无权限执行该操作", Status: http.StatusForbidden}
+	NotFound           = &Error{Code: "NOT_FOUND", Message: "资源不存在", Status: http.StatusNotFound}
+	Conflict           = &Error{Code: "CONFLICT", Message: "资源冲突", Status: http.StatusConflict}
+	TooManyRequests    = &Error{Code: "TOO_MANY_REQUESTS", Message: "请求过于频繁，请稍后重试", Status: http.StatusTooManyRequests}
+	Internal           = &Error{Code: "INTERNAL_ERROR", Message: "系统内部错误", Status: http.StatusInternalServerError}
+	ServiceUnavailable = &Error{Code: "SERVICE_UNAVAILABLE", Message: "服务暂不可用", Status: http.StatusServiceUnavailable}
+
+	AccountLocked          = &Error{Code: "ACCOUNT_LOCKED", Message: "账号已锁定，请稍后重试", Status: http.StatusLocked}
+	AccountDisabled        = &Error{Code: "ACCOUNT_DISABLED", Message: "账号已停用", Status: http.StatusForbidden}
+	AccountOrgInactive     = &Error{Code: "ACCOUNT_ORG_INACTIVE", Message: "所属组织已停用，账号权限已收敛", Status: http.StatusForbidden}
+	PasswordWeak           = &Error{Code: "PASSWORD_WEAK", Message: "口令不满足安全策略", Status: http.StatusBadRequest}
+	PasswordExpired        = &Error{Code: "PASSWORD_EXPIRED", Message: "口令已过期，请修改口令", Status: http.StatusForbidden}
+	PasswordChangeRequired = &Error{Code: "PASSWORD_CHANGE_REQUIRED", Message: "首次登录或口令重置后必须修改口令", Status: http.StatusForbidden}
+	PasswordReused         = &Error{Code: "PASSWORD_REUSED", Message: "不得重复使用最近使用过的口令", Status: http.StatusBadRequest}
+	SessionExpired         = &Error{Code: "SESSION_EXPIRED", Message: "会话已超时或已被强制下线", Status: http.StatusUnauthorized}
+
+	InstallRequired        = &Error{Code: "INSTALL_REQUIRED", Message: "系统尚未安装，请完成安装向导", Status: http.StatusServiceUnavailable}
+	InstallClosed          = &Error{Code: "INSTALL_CLOSED", Message: "系统已完成安装，安装入口已关闭", Status: http.StatusGone}
+	InstallTokenInvalid    = &Error{Code: "INSTALL_TOKEN_INVALID", Message: "安装令牌缺失、错误或已过期", Status: http.StatusForbidden}
+	InstallForbiddenNet    = &Error{Code: "INSTALL_NETWORK_FORBIDDEN", Message: "当前来源地址不允许执行安装", Status: http.StatusForbidden}
+	InstallAlreadyRunning  = &Error{Code: "INSTALL_IN_PROGRESS", Message: "已有安装任务正在执行", Status: http.StatusConflict}
+	InstallDBAuthFailed    = &Error{Code: "INSTALL_DB_FAILED", Message: "数据库连接或权限校验失败", Status: http.StatusBadRequest}
+	InstallMigrationFailed = &Error{Code: "INSTALL_MIGRATION_FAILED", Message: "数据库迁移失败，已回滚到未安装状态", Status: http.StatusInternalServerError}
+
+	CryptoUnavailable     = &Error{Code: "CRYPTO_UNAVAILABLE", Message: "密码服务不可用", Status: http.StatusServiceUnavailable}
+	CryptoPurposeMismatch = &Error{Code: "CRYPTO_PURPOSE_MISMATCH", Message: "密钥用途与调用不匹配，已拒绝", Status: http.StatusBadRequest}
+	CryptoSoftForbidden   = &Error{Code: "CRYPTO_SOFT_FORBIDDEN", Message: "生产模式禁止使用软件密码模块", Status: http.StatusInternalServerError}
+	SM2DecryptFailed      = &Error{Code: "SM2_DECRYPT_FAILED", Message: "口令密文解析失败", Status: http.StatusBadRequest}
+
+	AuditChainBroken = &Error{Code: "AUDIT_CHAIN_BROKEN", Message: "审计链校验失败", Status: http.StatusConflict}
+	AuditImmutable   = &Error{Code: "AUDIT_IMMUTABLE", Message: "审计记录只追加，不允许删除或修改", Status: http.StatusMethodNotAllowed}
+	SodViolation     = &Error{Code: "SOD_VIOLATION", Message: "违反三员分立职责互斥规则", Status: http.StatusForbidden}
+	DefaultAccount   = &Error{Code: "BOOTSTRAP_ONLY", Message: "该操作仅允许初始化超级管理员完成", Status: http.StatusForbidden}
+)
+
+// From converts any error into an API error, defaulting to internal.
+func From(err error) *Error {
+	if err == nil {
+		return nil
+	}
+	var apiErr *Error
+	if errors.As(err, &apiErr) {
+		return apiErr
+	}
+	return Internal.Wrap(err)
+}
