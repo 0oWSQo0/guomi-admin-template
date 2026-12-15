@@ -1,24 +1,16 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import {
-  AlertCircle,
-  ArrowRight,
-  Fingerprint,
-  KeyRound,
-  LockKeyhole,
-  ShieldCheck,
-  UserRound,
-} from 'lucide-react'
+import { AlertCircle, ArrowRight, LockKeyhole, ShieldCheck, UserRound } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { z } from 'zod'
 
-import { BrandLockup } from '@/components/common/brand'
+import { BrandLockup, BrandMark } from '@/components/common/brand'
+import { Reveal, SpotlightCard } from '@/components/motion'
 import { Button } from '@/components/ui/button'
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { ApiError, errorHint } from '@/lib/api/client'
-import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth'
 
 const schema = z.object({
@@ -29,17 +21,13 @@ const schema = z.object({
 type FormValues = z.infer<typeof schema>
 
 const DEMO_ACCOUNTS = [
-  { username: 'admin', label: '超级管理员', password: 'Gm@2026Sec!' },
-  { username: 'sysadmin', label: '系统管理员', password: 'Gm@2026Sec!' },
-  { username: 'secadmin', label: '安全管理员', password: 'Gm@2026Sec!' },
-  { username: 'auditor', label: '审计员', password: 'Gm@2026Sec!' },
+  { username: 'admin', label: '超级管理员' },
+  { username: 'sysadmin', label: '系统管理员' },
+  { username: 'secadmin', label: '安全管理员' },
+  { username: 'auditor', label: '审计员' },
 ]
 
-const HIGHLIGHTS = [
-  { icon: ShieldCheck, title: '三级 RBAC 与三员分立', desc: '菜单、按钮、接口三级授权，服务端强制校验' },
-  { icon: Fingerprint, title: '应用层国密', desc: 'SM2 传输加密、SM4 字段加密、SM3 审计链' },
-  { icon: KeyRound, title: '全链路审计', desc: '11 字段事件模型，链式哈希与批次签名' },
-]
+const DEMO_PASSWORD = 'Gm@2026Sec!'
 
 export function LoginPage({ allowPlaintext }: { allowPlaintext: boolean }) {
   const status = useAuthStore((state) => state.status)
@@ -91,51 +79,29 @@ export function LoginPage({ allowPlaintext }: { allowPlaintext: boolean }) {
 
   return (
     <div className="flex min-h-screen bg-background">
-      <aside className="surface-grid relative hidden w-[46%] flex-col justify-between overflow-hidden border-r border-border bg-card p-10 lg:flex">
+      <aside className="surface-grid relative hidden w-[44%] flex-col justify-between overflow-hidden border-r border-border bg-card p-10 lg:flex">
         <div
           aria-hidden
-          className="pointer-events-none absolute -top-32 -left-24 size-[420px] rounded-full opacity-20 blur-3xl"
+          className="animate-drift pointer-events-none absolute -top-40 -left-28 size-[460px] rounded-full opacity-25 blur-3xl"
           style={{ background: 'var(--brand-gradient-from)' }}
         />
-        <div className="relative">
-          <BrandLockup subtitle="国密合规管理基座" />
-          <div className="mt-16 max-w-md space-y-4">
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background/60 px-2.5 py-1 text-[11px] text-muted-foreground">
-              <span className="size-1.5 rounded-full bg-success animate-pulse-soft" />
-              等保三级 · 密评三级 · 应用侧合规
-            </div>
-            <h1 className="text-[28px] leading-[1.25] font-semibold tracking-tight text-balance">
-              可配置、可扩展、
-              <br />
-              可持续演进的管理基座
-            </h1>
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              组织、用户、角色、菜单、审计与安全基线开箱即用；国密能力默认内建，布局与主题只改令牌。
-            </p>
+        <div
+          aria-hidden
+          className="animate-drift pointer-events-none absolute -right-24 bottom-0 size-[360px] rounded-full opacity-20 blur-3xl [animation-delay:-7s]"
+          style={{ background: 'var(--brand-gradient-to)' }}
+        />
+        <Reveal className="relative">
+          <BrandLockup />
+        </Reveal>
+        <Reveal className="relative flex flex-col items-start gap-3" delay={0.08}>
+          <BrandMark size="lg" />
+          <div className="flex items-center gap-1.5 rounded-full border border-border bg-background/70 px-2.5 py-1 text-[11px] text-muted-foreground">
+            <ShieldCheck className="size-3 text-success" />
+            SM2 传输加密 · SM3 审计链
           </div>
-        </div>
-        <div className="relative space-y-4">
-          {HIGHLIGHTS.map((item, index) => {
-            const Icon = item.icon
-            return (
-              <div
-                key={item.title}
-                className="flex animate-rise items-start gap-3 stagger"
-                style={{ '--stagger-index': index } as React.CSSProperties}
-              >
-                <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                  <Icon className="size-4" />
-                </div>
-                <div>
-                  <div className="text-[13px] font-medium">{item.title}</div>
-                  <div className="text-[11px] leading-relaxed text-muted-foreground">{item.desc}</div>
-                </div>
-              </div>
-            )
-          })}
-        </div>
+        </Reveal>
         <div className="relative flex items-center justify-between text-[11px] text-muted-foreground">
-          <span>V1.0 · M1 · React 19 + shadcn/ui</span>
+          <span>V1.0 · M1</span>
           <span className="font-mono">SM2 / SM3 / SM4</span>
         </div>
       </aside>
@@ -144,13 +110,6 @@ export function LoginPage({ allowPlaintext }: { allowPlaintext: boolean }) {
         <div className="w-full max-w-[380px] space-y-6">
           <div className="lg:hidden">
             <BrandLockup />
-          </div>
-
-          <div className="space-y-1.5">
-            <h2 className="text-xl font-semibold tracking-tight">登录管理后台</h2>
-            <p className="text-[13px] text-muted-foreground">
-              口令经 SM2 公钥加密后传输；连续失败 5 次将锁定账号 30 分钟。
-            </p>
           </div>
 
           {expired && (
@@ -173,50 +132,62 @@ export function LoginPage({ allowPlaintext }: { allowPlaintext: boolean }) {
             </div>
           )}
 
-          <form onSubmit={submit} className="space-y-4" noValidate>
-            <div className="space-y-1.5">
-              <Label htmlFor="username">账号</Label>
-              <div className="relative">
-                <UserRound className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  id="username"
-                  autoComplete="username"
-                  autoFocus
-                  placeholder="请输入账号"
-                  className="pl-8"
-                  aria-invalid={Boolean(form.formState.errors.username)}
-                  {...form.register('username')}
+          <SpotlightCard className="rounded-xl">
+            <Form {...form}>
+              <form onSubmit={submit} className="space-y-4 rounded-xl border border-border bg-card p-5" noValidate>
+                <FormField
+                  control={form.control}
+                  name="username"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>账号</FormLabel>
+                      <FormControl>
+                        <div className="relative">
+                          <UserRound className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+                          <Input
+                            autoComplete="username"
+                            autoFocus
+                            placeholder="请输入账号"
+                            className="pl-8"
+                            {...field}
+                          />
+                        </div>
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
                 />
-              </div>
-              {form.formState.errors.username && (
-                <div className="text-[11px] text-destructive">{form.formState.errors.username.message}</div>
-              )}
-            </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="password">口令</Label>
-              <div className="relative">
-                <LockKeyhole className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  id="password"
-                  type="password"
-                  autoComplete="current-password"
-                  placeholder="请输入口令"
-                  className="pl-8"
-                  aria-invalid={Boolean(form.formState.errors.password)}
-                  {...form.register('password')}
+                <FormField
+                  control={form.control}
+                  name="password"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>口令</FormLabel>
+                      <FormControl>
+                        <div className="relative">
+                          <LockKeyhole className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+                          <Input
+                            type="password"
+                            autoComplete="current-password"
+                            placeholder="请输入口令"
+                            className="pl-8"
+                            {...field}
+                          />
+                        </div>
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
                 />
-              </div>
-              {form.formState.errors.password && (
-                <div className="text-[11px] text-destructive">{form.formState.errors.password.message}</div>
-              )}
-            </div>
 
-            <Button type="submit" className="w-full" disabled={form.formState.isSubmitting}>
-              {form.formState.isSubmitting ? '正在登录…' : '登录'}
-              {!form.formState.isSubmitting && <ArrowRight className="size-4" />}
-            </Button>
-          </form>
+                <Button type="submit" className="w-full" disabled={form.formState.isSubmitting}>
+                  {form.formState.isSubmitting ? '正在登录…' : '登录'}
+                  {!form.formState.isSubmitting && <ArrowRight className="size-4" />}
+                </Button>
+              </form>
+            </Form>
+          </SpotlightCard>
 
           <div className="flex items-center justify-between text-[11px] text-muted-foreground">
             <span className="flex items-center gap-1">
@@ -229,31 +200,31 @@ export function LoginPage({ allowPlaintext }: { allowPlaintext: boolean }) {
           {import.meta.env.DEV && (
             <div className="space-y-2 rounded-lg border border-dashed border-border bg-muted/40 p-3">
               <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-                <span className="font-medium">开发联调 Mock · 演示账号</span>
-                <span className="font-mono">Gm@2026Sec!</span>
+                <span className="font-medium">演示账号</span>
+                <span className="font-mono">{DEMO_PASSWORD}</span>
               </div>
               <div className="grid grid-cols-2 gap-1.5">
                 {DEMO_ACCOUNTS.map((account) => (
-                  <button
+                  <Button
                     key={account.username}
                     type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-auto flex-col items-start gap-0.5 px-2 py-1.5 font-normal"
                     onClick={() => {
                       form.setValue('username', account.username)
-                      form.setValue('password', account.password)
+                      form.setValue('password', DEMO_PASSWORD)
                       setServerError(null)
                     }}
-                    className={cn(
-                      'rounded-md border border-border bg-background px-2 py-1.5 text-left text-[11px] transition-colors hover:border-primary/40 hover:bg-accent/50',
-                    )}
                   >
-                    <div className="font-medium">{account.label}</div>
-                    <div className="font-mono text-[10px] text-muted-foreground">{account.username}</div>
-                  </button>
+                    <span className="text-[11px] font-medium">{account.label}</span>
+                    <span className="font-mono text-[10px] text-muted-foreground">{account.username}</span>
+                  </Button>
                 ))}
               </div>
               <div className="flex items-center justify-between text-[10px] text-muted-foreground">
                 <Link to="/install" className="underline-offset-2 hover:underline">
-                  查看安装向导 →
+                  安装向导
                 </Link>
                 <span>安装令牌 GM-INSTALL-2026</span>
               </div>

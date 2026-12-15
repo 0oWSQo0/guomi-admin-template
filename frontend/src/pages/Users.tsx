@@ -1,24 +1,24 @@
+import { zodResolver } from '@hookform/resolvers/zod'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Check,
-  ChevronLeft,
-  ChevronRight,
   KeyRound,
-  MoreHorizontal,
   Pencil,
   Plus,
-  RotateCcw,
-  Search,
+  RefreshCw,
   ShieldAlert,
   ShieldCheck,
   UserRoundCog,
   X,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { ComponentProps, ReactNode } from 'react'
+import type { ComponentProps } from 'react'
+import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
+import { z } from 'zod'
 
-import { EmptyState, ErrorState, ForbiddenState, LoadingBlock, PageHeader } from '@/components/common/states'
+import { ForbiddenState } from '@/components/common/states'
+import { DataTable, type ColumnDef, type FilterDef, type RowAction } from '@/components/data-table'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -32,28 +32,12 @@ import {
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { ApiError } from '@/lib/api/client'
 import { api } from '@/lib/api/endpoints'
@@ -72,6 +56,10 @@ const STATUS_META: Record<UserStatus, { label: string; variant: BadgeVariant }> 
 }
 
 const DUTY_ROLE_CODES = ['sys_admin', 'sec_admin', 'aud_admin']
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const PHONE_PATTERN = /^[0-9+\-\s]{6,20}$/
+const USERNAME_PATTERN = /^[A-Za-z][A-Za-z0-9_.-]{2,31}$/
 
 type FlatDept = { id: number; name: string; depth: number; label: string }
 
@@ -117,32 +105,6 @@ function describeError(error: unknown) {
   return undefined
 }
 
-function Field({
-  label,
-  htmlFor,
-  error,
-  hint,
-  children,
-}: {
-  label: string
-  htmlFor?: string
-  error?: string
-  hint?: ReactNode
-  children: ReactNode
-}) {
-  return (
-    <div className="space-y-1.5">
-      <Label htmlFor={htmlFor}>{label}</Label>
-      {children}
-      {error ? (
-        <div className="text-[11px] text-destructive">{error}</div>
-      ) : (
-        hint && <div className="text-[11px] leading-relaxed text-muted-foreground">{hint}</div>
-      )}
-    </div>
-  )
-}
-
 const PASSWORD_RULES = [
   { key: 'length', text: '长度不少于 8 位' },
   { key: 'classes', text: '大写字母、小写字母、数字、特殊字符至少 3 类' },
@@ -160,6 +122,11 @@ function passwordChecks(password: string, identity: string[]) {
     identity: !hits.some((value) => lower.includes(value)),
     whitespace: password.length > 0 && !/\s/.test(password),
   }
+}
+
+function passwordPassed(password: string, identity: string[]) {
+  const checks = passwordChecks(password, identity)
+  return checks.length && checks.classes && checks.identity && checks.whitespace
 }
 
 function PasswordRules({ password, identity }: { password: string; identity: string[] }) {
@@ -195,99 +162,52 @@ function StatusBadge({ status, lockedUntil }: { status: string; lockedUntil?: st
   )
 }
 
-function Pagination({
-  page,
-  pageSize,
-  total,
-  onPage,
-  onPageSize,
-}: {
-  page: number
-  pageSize: number
-  total: number
-  onPage: (page: number) => void
-  onPageSize: (size: number) => void
-}) {
-  const pages = Math.max(1, Math.ceil(total / pageSize))
+function ServerError({ message }: { message: string }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-2.5 text-[12px] text-muted-foreground">
-      <div>
-        共 <span className="tabular font-medium text-foreground">{total}</span> 条 · 第 {page} / {pages} 页
-      </div>
-      <div className="flex items-center gap-2">
-        <span className="hidden sm:inline">每页</span>
-        <Select value={String(pageSize)} onValueChange={(value) => onPageSize(Number(value))}>
-          <SelectTrigger size="sm" className="w-[84px]">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {[10, 20, 50].map((size) => (
-              <SelectItem key={size} value={String(size)}>
-                {size} 条
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => onPage(page - 1)}>
-          <ChevronLeft className="size-3.5" />
-          上一页
-        </Button>
-        <Button variant="outline" size="sm" disabled={page >= pages} onClick={() => onPage(page + 1)}>
-          下一页
-          <ChevronRight className="size-3.5" />
-        </Button>
-      </div>
+    <div className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/[0.06] px-3 py-2 text-[11px] leading-relaxed text-destructive">
+      <ShieldAlert className="mt-0.5 size-3.5 shrink-0" />
+      <span className="break-all">{message}</span>
     </div>
   )
 }
 
-function GatedMenuItem({
-  allowed,
-  permission,
-  onSelect,
-  variant,
-  children,
-}: {
-  allowed: boolean
-  permission: string
-  onSelect: () => void
-  variant?: 'default' | 'destructive'
-  children: ReactNode
-}) {
-  if (allowed) {
-    return (
-      <DropdownMenuItem variant={variant} onSelect={onSelect}>
-        {children}
-      </DropdownMenuItem>
-    )
-  }
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <span className="block">
-          <DropdownMenuItem disabled variant={variant}>
-            {children}
-          </DropdownMenuItem>
-        </span>
-      </TooltipTrigger>
-      <TooltipContent>需要权限 {permission}</TooltipContent>
-    </Tooltip>
-  )
-}
+const userSchema = (creating: boolean) =>
+  z
+    .object({
+      username: z.string(),
+      displayName: z.string().refine((value) => value.trim().length > 0, '请输入姓名'),
+      email: z
+        .string()
+        .refine((value) => !value.trim() || EMAIL_PATTERN.test(value.trim()), '邮箱格式不正确'),
+      phone: z
+        .string()
+        .refine((value) => !value.trim() || PHONE_PATTERN.test(value.trim()), '手机号格式不正确'),
+      deptId: z.string(),
+      positionId: z.string(),
+      password: z.string(),
+      confirm: z.string(),
+      roleIds: z.array(z.number()),
+    })
+    .superRefine((values, ctx) => {
+      if (!creating) return
+      if (!USERNAME_PATTERN.test(values.username.trim())) {
+        ctx.addIssue({
+          code: 'custom',
+          message: '3-32 位，以字母开头，仅允许字母、数字、下划线、点与短横线',
+          path: ['username'],
+        })
+      }
+      if (!passwordPassed(values.password, [values.username, values.displayName, values.phone])) {
+        ctx.addIssue({ code: 'custom', message: '口令不满足下列规则', path: ['password'] })
+      }
+      if (values.confirm !== values.password) {
+        ctx.addIssue({ code: 'custom', message: '两次输入的口令不一致', path: ['confirm'] })
+      }
+    })
 
-type UserFormState = {
-  username: string
-  displayName: string
-  email: string
-  phone: string
-  deptId: string
-  positionId: string
-  password: string
-  confirm: string
-  roleIds: number[]
-}
+type UserFormValues = z.infer<ReturnType<typeof userSchema>>
 
-const EMPTY_FORM: UserFormState = {
+const EMPTY_FORM: UserFormValues = {
   username: '',
   displayName: '',
   email: '',
@@ -297,6 +217,266 @@ const EMPTY_FORM: UserFormState = {
   password: '',
   confirm: '',
   roleIds: [],
+}
+
+function UserFormBody({
+  editing,
+  departments,
+  positions,
+  roles,
+  busy,
+  serverError,
+  onCancel,
+  onSubmit,
+}: {
+  editing: UserView | null
+  departments: FlatDept[]
+  positions: Position[]
+  roles: RoleView[]
+  busy: boolean
+  serverError: string | null
+  onCancel: () => void
+  onSubmit: (values: UserFormValues) => void
+}) {
+  const creating = !editing
+  const form = useForm<UserFormValues>({
+    resolver: zodResolver(userSchema(creating)),
+    defaultValues: editing
+      ? {
+          username: editing.username,
+          displayName: editing.displayName,
+          email: editing.email ?? '',
+          phone: editing.phone ?? '',
+          deptId: editing.deptId ? String(editing.deptId) : '',
+          positionId: editing.positionId ? String(editing.positionId) : '',
+          password: '',
+          confirm: '',
+          roleIds: editing.roles.map((role) => role.id),
+        }
+      : EMPTY_FORM,
+  })
+  const password = form.watch('password')
+
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>{editing ? '编辑用户' : '新建用户'}</DialogTitle>
+      </DialogHeader>
+
+      <Form {...form}>
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-3.5" noValidate>
+          <div className="grid max-h-[60vh] gap-3.5 overflow-y-auto pr-1 sm:grid-cols-2 scrollbar-thin">
+            <FormField
+              control={form.control}
+              name="username"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>账号</FormLabel>
+                  <FormControl>
+                    <Input
+                      {...field}
+                      readOnly={!creating}
+                      disabled={!creating}
+                      placeholder="如 zhangsan"
+                      autoComplete="off"
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="displayName"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>姓名</FormLabel>
+                  <FormControl>
+                    <Input {...field} placeholder="真实姓名" autoComplete="off" />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="email"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>邮箱</FormLabel>
+                  <FormControl>
+                    <Input {...field} placeholder="name@example.cn" autoComplete="off" />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="phone"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>手机号</FormLabel>
+                  <FormControl>
+                    <Input {...field} placeholder="11 位手机号" autoComplete="off" />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="deptId"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>所属组织</FormLabel>
+                  <Select value={field.value} onValueChange={field.onChange}>
+                    <FormControl>
+                      <SelectTrigger className="w-full">
+                        <SelectValue placeholder="选择所属组织" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {departments.map((dept) => (
+                        <SelectItem key={dept.id} value={String(dept.id)}>
+                          {dept.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="positionId"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>岗位</FormLabel>
+                  <Select value={field.value} onValueChange={field.onChange}>
+                    <FormControl>
+                      <SelectTrigger className="w-full">
+                        <SelectValue placeholder="选择岗位" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {positions.map((position) => (
+                        <SelectItem key={position.id} value={String(position.id)}>
+                          {position.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            {creating && (
+              <>
+                <FormField
+                  control={form.control}
+                  name="password"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>初始口令</FormLabel>
+                      <FormControl>
+                        <Input {...field} type="password" autoComplete="new-password" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="confirm"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>确认口令</FormLabel>
+                      <FormControl>
+                        <Input {...field} type="password" autoComplete="new-password" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <div className="sm:col-span-2">
+                  <PasswordRules
+                    password={password}
+                    identity={[form.watch('username'), form.watch('displayName'), form.watch('phone')]}
+                  />
+                </div>
+                <FormField
+                  control={form.control}
+                  name="roleIds"
+                  render={({ field }) => (
+                    <FormItem className="sm:col-span-2">
+                      <FormLabel>初始角色</FormLabel>
+                      <div className="grid gap-1.5 sm:grid-cols-2">
+                        {roles.map((role) => {
+                          const id = `create-role-${role.id}`
+                          const checked = field.value.includes(role.id)
+                          return (
+                            <Label
+                              key={role.id}
+                              htmlFor={id}
+                              className="flex cursor-pointer items-start gap-2 rounded-md border border-border px-2.5 py-1.5 text-[12px] leading-snug font-normal transition-colors hover:bg-accent/40"
+                            >
+                              <Checkbox
+                                id={id}
+                                className="mt-0.5"
+                                checked={checked}
+                                onCheckedChange={(next) =>
+                                  field.onChange(
+                                    next === true
+                                      ? [...field.value, role.id]
+                                      : field.value.filter((value) => value !== role.id),
+                                  )
+                                }
+                              />
+                              <span className="min-w-0">
+                                <span className="block font-medium">{role.name}</span>
+                                <span className="block truncate font-mono text-[10px] text-muted-foreground">
+                                  {role.code}
+                                </span>
+                              </span>
+                            </Label>
+                          )
+                        })}
+                      </div>
+                      <p className="text-[11px] text-muted-foreground">
+                        三员分立：系统管理员、安全管理员、审计员不可同时授予同一账号。
+                      </p>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </>
+            )}
+
+            {editing && (
+              <div className="rounded-lg border border-dashed border-border px-3 py-2 text-[11px] leading-relaxed text-muted-foreground sm:col-span-2">
+                当前角色：{editing.roles.map((role) => role.name).join('、') || '未分配'}
+                。变更角色请使用行操作「分配角色」。
+              </div>
+            )}
+          </div>
+
+          {serverError && <ServerError message={serverError} />}
+
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onCancel} disabled={busy}>
+              取消
+            </Button>
+            <Button type="submit" disabled={busy}>
+              {busy ? '正在保存…' : editing ? '保存修改' : '创建用户'}
+            </Button>
+          </DialogFooter>
+        </form>
+      </Form>
+    </>
+  )
 }
 
 function UserFormDialog({
@@ -318,228 +498,125 @@ function UserFormDialog({
   busy: boolean
   serverError: string | null
   onOpenChange: (open: boolean) => void
-  onSubmit: (values: UserFormState) => void
+  onSubmit: (values: UserFormValues) => void
 }) {
-  const [values, setValues] = useState<UserFormState>(EMPTY_FORM)
-  const [errors, setErrors] = useState<Partial<Record<keyof UserFormState, string>>>({})
-
-  useEffect(() => {
-    if (!open) return
-    setErrors({})
-    setValues(
-      editing
-        ? {
-            username: editing.username,
-            displayName: editing.displayName,
-            email: editing.email ?? '',
-            phone: editing.phone ?? '',
-            deptId: editing.deptId ? String(editing.deptId) : '',
-            positionId: editing.positionId ? String(editing.positionId) : '',
-            password: '',
-            confirm: '',
-            roleIds: editing.roles.map((role) => role.id),
-          }
-        : EMPTY_FORM,
-    )
-  }, [open, editing])
-
-  const patch = (next: Partial<UserFormState>) => setValues((prev) => ({ ...prev, ...next }))
-
-  const submit = () => {
-    const next: Partial<Record<keyof UserFormState, string>> = {}
-    if (!editing && !/^[A-Za-z][A-Za-z0-9_.-]{2,31}$/.test(values.username.trim())) {
-      next.username = '3-32 位，以字母开头，仅允许字母、数字、下划线、点与短横线'
-    }
-    if (!values.displayName.trim()) next.displayName = '请输入姓名'
-    if (values.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim())) {
-      next.email = '邮箱格式不正确'
-    }
-    if (values.phone.trim() && !/^[0-9+\-\s]{6,20}$/.test(values.phone.trim())) {
-      next.phone = '手机号格式不正确'
-    }
-    if (!editing) {
-      const checks = passwordChecks(values.password, [values.username, values.displayName, values.phone])
-      if (!checks.length || !checks.classes || !checks.identity || !checks.whitespace) {
-        next.password = '口令不满足下列规则'
-      }
-      if (values.confirm !== values.password) next.confirm = '两次输入的口令不一致'
-    }
-    setErrors(next)
-    if (Object.keys(next).length > 0) return
-    onSubmit(values)
-  }
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>{editing ? '编辑用户' : '新建用户'}</DialogTitle>
-          <DialogDescription>
-            {editing
-              ? '仅支持修改基础资料与所属组织、岗位；角色通过「分配角色」单独调整。'
-              : '账号全局唯一；口令通过 SM2 公钥加密后传输，初始口令要求用户首次登录时修改。'}
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="grid max-h-[60vh] gap-3.5 overflow-y-auto pr-1 sm:grid-cols-2 scrollbar-thin">
-          <Field label="账号" htmlFor="user-username" error={errors.username}>
-            <Input
-              id="user-username"
-              value={values.username}
-              readOnly={Boolean(editing)}
-              disabled={Boolean(editing)}
-              placeholder="如 zhangsan"
-              aria-invalid={Boolean(errors.username)}
-              onChange={(event) => patch({ username: event.target.value })}
-            />
-          </Field>
-          <Field label="姓名" htmlFor="user-display-name" error={errors.displayName}>
-            <Input
-              id="user-display-name"
-              value={values.displayName}
-              placeholder="真实姓名"
-              aria-invalid={Boolean(errors.displayName)}
-              onChange={(event) => patch({ displayName: event.target.value })}
-            />
-          </Field>
-          <Field label="邮箱" htmlFor="user-email" error={errors.email}>
-            <Input
-              id="user-email"
-              value={values.email}
-              placeholder="name@example.cn"
-              aria-invalid={Boolean(errors.email)}
-              onChange={(event) => patch({ email: event.target.value })}
-            />
-          </Field>
-          <Field label="手机号" htmlFor="user-phone" error={errors.phone}>
-            <Input
-              id="user-phone"
-              value={values.phone}
-              placeholder="11 位手机号"
-              aria-invalid={Boolean(errors.phone)}
-              onChange={(event) => patch({ phone: event.target.value })}
-            />
-          </Field>
-          <Field label="所属组织" hint="组织停用后该账号权限自动收敛">
-            <Select value={values.deptId} onValueChange={(value) => patch({ deptId: value })}>
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="选择所属组织" />
-              </SelectTrigger>
-              <SelectContent>
-                {departments.map((dept) => (
-                  <SelectItem key={dept.id} value={String(dept.id)}>
-                    {dept.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
-          <Field label="岗位">
-            <Select value={values.positionId} onValueChange={(value) => patch({ positionId: value })}>
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="选择岗位" />
-              </SelectTrigger>
-              <SelectContent>
-                {positions.map((position) => (
-                  <SelectItem key={position.id} value={String(position.id)}>
-                    {position.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
-
-          {!editing && (
-            <>
-              <Field label="初始口令" htmlFor="user-password" error={errors.password}>
-                <Input
-                  id="user-password"
-                  type="password"
-                  autoComplete="new-password"
-                  value={values.password}
-                  aria-invalid={Boolean(errors.password)}
-                  onChange={(event) => patch({ password: event.target.value })}
-                />
-              </Field>
-              <Field label="确认口令" htmlFor="user-confirm" error={errors.confirm}>
-                <Input
-                  id="user-confirm"
-                  type="password"
-                  autoComplete="new-password"
-                  value={values.confirm}
-                  aria-invalid={Boolean(errors.confirm)}
-                  onChange={(event) => patch({ confirm: event.target.value })}
-                />
-              </Field>
-              <div className="sm:col-span-2">
-                <PasswordRules
-                  password={values.password}
-                  identity={[values.username, values.displayName, values.phone]}
-                />
-              </div>
-              <div className="space-y-2 sm:col-span-2">
-                <Label>初始角色</Label>
-                <div className="grid gap-1.5 sm:grid-cols-2">
-                  {roles.map((role) => {
-                    const checked = values.roleIds.includes(role.id)
-                    return (
-                      <label
-                        key={role.id}
-                        className="flex cursor-pointer items-start gap-2 rounded-md border border-border px-2.5 py-1.5 text-[12px] transition-colors hover:bg-accent/40"
-                      >
-                        <Checkbox
-                          className="mt-0.5"
-                          checked={checked}
-                          onCheckedChange={() =>
-                            patch({
-                              roleIds: checked
-                                ? values.roleIds.filter((id) => id !== role.id)
-                                : [...values.roleIds, role.id],
-                            })
-                          }
-                        />
-                        <span className="min-w-0">
-                          <span className="block font-medium">{role.name}</span>
-                          <span className="block truncate font-mono text-[10px] text-muted-foreground">
-                            {role.code}
-                          </span>
-                        </span>
-                      </label>
-                    )
-                  })}
-                </div>
-                <p className="text-[11px] text-muted-foreground">
-                  三员分立：系统管理员、安全管理员、审计员不可同时授予同一账号。
-                </p>
-              </div>
-            </>
-          )}
-
-          {editing && (
-            <div className="sm:col-span-2 rounded-lg border border-dashed border-border px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
-              当前角色：{editing.roles.map((role) => role.name).join('、') || '未分配'}。
-              角色变更请使用操作菜单中的「分配角色」，需 system:user:assign-role 权限。
-            </div>
-          )}
-        </div>
-
-        {serverError && (
-          <div className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/[0.06] px-3 py-2 text-[12px] text-destructive">
-            <ShieldAlert className="mt-0.5 size-3.5 shrink-0" />
-            <span className="break-all">{serverError}</span>
-          </div>
+      <DialogContent aria-describedby={undefined} className="sm:max-w-2xl">
+        {open && (
+          <UserFormBody
+            editing={editing}
+            departments={departments}
+            positions={positions}
+            roles={roles}
+            busy={busy}
+            serverError={serverError}
+            onCancel={() => onOpenChange(false)}
+            onSubmit={onSubmit}
+          />
         )}
-
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
-            取消
-          </Button>
-          <Button onClick={submit} disabled={busy}>
-            {busy ? '正在保存…' : editing ? '保存修改' : '创建用户'}
-          </Button>
-        </DialogFooter>
       </DialogContent>
     </Dialog>
+  )
+}
+
+function ResetPasswordBody({
+  target,
+  busy,
+  serverError,
+  onCancel,
+  onSubmit,
+}: {
+  target: UserView
+  busy: boolean
+  serverError: string | null
+  onCancel: () => void
+  onSubmit: (password: string) => void
+}) {
+  const identity = useMemo(
+    () => [target.username, target.displayName, target.phone],
+    [target.username, target.displayName, target.phone],
+  )
+  const schema = useMemo(
+    () =>
+      z.object({ password: z.string(), confirm: z.string() }).superRefine((values, ctx) => {
+        if (!passwordPassed(values.password, identity)) {
+          ctx.addIssue({ code: 'custom', message: '口令不满足下列规则', path: ['password'] })
+        }
+        if (values.confirm !== values.password) {
+          ctx.addIssue({ code: 'custom', message: '两次输入的口令不一致', path: ['confirm'] })
+        }
+      }),
+    [identity],
+  )
+  const form = useForm<{ password: string; confirm: string }>({
+    resolver: zodResolver(schema),
+    defaultValues: { password: '', confirm: '' },
+  })
+  const password = form.watch('password')
+
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>重置口令</DialogTitle>
+        <p className="text-[12px] text-muted-foreground">
+          {target.displayName}（@{target.username}）
+        </p>
+      </DialogHeader>
+
+      <Form {...form}>
+        <form
+          onSubmit={form.handleSubmit((values) => onSubmit(values.password))}
+          className="space-y-3"
+          noValidate
+        >
+          <FormField
+            control={form.control}
+            name="password"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>新口令</FormLabel>
+                <FormControl>
+                  <Input {...field} type="password" autoComplete="new-password" />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="confirm"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>确认新口令</FormLabel>
+                <FormControl>
+                  <Input {...field} type="password" autoComplete="new-password" />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+
+          <PasswordRules password={password} identity={identity} />
+
+          <div className="flex items-start gap-2 rounded-lg border border-warning/35 bg-warning/10 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
+            <KeyRound className="mt-0.5 size-3.5 shrink-0 text-warning" />
+            口令需经安全渠道告知本人，该账号下次登录必须修改口令。
+          </div>
+
+          {serverError && <ServerError message={serverError} />}
+
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onCancel} disabled={busy}>
+              取消
+            </Button>
+            <Button type="submit" disabled={busy}>
+              {busy ? '正在重置…' : '确认重置'}
+            </Button>
+          </DialogFooter>
+        </form>
+      </Form>
+    </>
   )
 }
 
@@ -556,85 +633,124 @@ function ResetPasswordDialog({
   onOpenChange: (open: boolean) => void
   onSubmit: (password: string) => void
 }) {
-  const [password, setPassword] = useState('')
-  const [confirm, setConfirm] = useState('')
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    if (target) {
-      setPassword('')
-      setConfirm('')
-      setError(null)
-    }
-  }, [target])
-
-  const identity = target ? [target.username, target.displayName, target.phone] : []
-
   return (
     <Dialog open={Boolean(target)} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>重置口令</DialogTitle>
-          <DialogDescription>
-            为 {target?.displayName}（@{target?.username}
-            ）设置新的临时口令；重置后该账号下次登录必须修改口令， 现有会话不会自动下线。
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="space-y-3">
-          <Field label="新口令" error={error ?? undefined}>
-            <Input
-              type="password"
-              autoComplete="new-password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-            />
-          </Field>
-          <Field label="确认新口令">
-            <Input
-              type="password"
-              autoComplete="new-password"
-              value={confirm}
-              onChange={(event) => setConfirm(event.target.value)}
-            />
-          </Field>
-          <PasswordRules password={password} identity={identity} />
-          <div className="flex items-start gap-2 rounded-lg border border-warning/35 bg-warning/10 px-3 py-2 text-[11px] leading-relaxed text-warning">
-            <KeyRound className="mt-0.5 size-3.5 shrink-0" />
-            口令未经人工传递：请通过安全渠道告知本人，并提示其首次登录立即修改。
-          </div>
-          {serverError && (
-            <div className="rounded-lg border border-destructive/30 bg-destructive/[0.06] px-3 py-2 text-[11px] break-all text-destructive">
-              {serverError}
-            </div>
-          )}
-        </div>
-
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
-            取消
-          </Button>
-          <Button
-            disabled={busy}
-            onClick={() => {
-              const checks = passwordChecks(password, identity)
-              if (!checks.length || !checks.classes || !checks.identity || !checks.whitespace) {
-                setError('口令不满足下列规则')
-                return
-              }
-              if (password !== confirm) {
-                setError('两次输入的口令不一致')
-                return
-              }
-              setError(null)
-              onSubmit(password)
-            }}
-          >
-            {busy ? '正在重置…' : '确认重置'}
-          </Button>
-        </DialogFooter>
+      <DialogContent aria-describedby={undefined}>
+        {target && (
+          <ResetPasswordBody
+            target={target}
+            busy={busy}
+            serverError={serverError}
+            onCancel={() => onOpenChange(false)}
+            onSubmit={onSubmit}
+          />
+        )}
       </DialogContent>
     </Dialog>
+  )
+}
+
+function AssignRoleBody({
+  target,
+  roles,
+  loading,
+  busy,
+  serverError,
+  onCancel,
+  onSubmit,
+}: {
+  target: UserView
+  roles: RoleView[]
+  loading: boolean
+  busy: boolean
+  serverError: string | null
+  onCancel: () => void
+  onSubmit: (roleIds: number[]) => void
+}) {
+  const [selected, setSelected] = useState<number[]>(target.roles.map((role) => role.id))
+
+  const sodConflict = useMemo(() => {
+    const count = roles.filter(
+      (role) => selected.includes(role.id) && DUTY_ROLE_CODES.includes(role.code),
+    ).length
+    return count >= 2
+  }, [roles, selected])
+
+  const toggle = (id: number) =>
+    setSelected((prev) => (prev.includes(id) ? prev.filter((value) => value !== id) : [...prev, id]))
+
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>分配角色</DialogTitle>
+        <p className="text-[12px] text-muted-foreground">
+          {target.displayName}（@{target.username}）
+        </p>
+      </DialogHeader>
+
+      <div className="max-h-[46vh] space-y-1.5 overflow-y-auto pr-1 scrollbar-thin">
+        {loading && <div className="py-6 text-center text-[12px] text-muted-foreground">正在加载角色…</div>}
+        {!loading && roles.length === 0 && (
+          <div className="py-6 text-center text-[12px] text-muted-foreground">
+            无可分配角色（需 system:role:list 权限）
+          </div>
+        )}
+        {roles.map((role) => {
+          const id = `assign-role-${role.id}`
+          const isDuty = DUTY_ROLE_CODES.includes(role.code)
+          return (
+            <Label
+              key={role.id}
+              htmlFor={id}
+              className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-border px-3 py-2 leading-snug font-normal transition-colors hover:bg-accent/40"
+            >
+              <Checkbox
+                id={id}
+                className="mt-0.5"
+                checked={selected.includes(role.id)}
+                onCheckedChange={() => toggle(role.id)}
+              />
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-1.5">
+                  <span className="text-[13px] font-medium">{role.name}</span>
+                  {isDuty && (
+                    <Badge variant="outline" className="font-mono text-[10px]">
+                      互斥
+                    </Badge>
+                  )}
+                  {role.builtin && (
+                    <Badge variant="secondary" className="text-[10px]">
+                      内置
+                    </Badge>
+                  )}
+                </span>
+                <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">
+                  {role.description || role.code}
+                </span>
+              </span>
+            </Label>
+          )
+        })}
+      </div>
+
+      {sodConflict && (
+        <div className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/[0.06] px-3 py-2 text-[11px] leading-relaxed text-destructive">
+          <ShieldAlert className="mt-0.5 size-3.5 shrink-0" />
+          违反三员分立：系统管理员、安全管理员、审计员职责互斥，同一账号最多授予其中一个（服务端将返回 403
+          SOD_VIOLATION）。
+        </div>
+      )}
+      {serverError && !sodConflict && <ServerError message={serverError} />}
+
+      <DialogFooter>
+        <Button variant="outline" onClick={onCancel} disabled={busy}>
+          取消
+        </Button>
+        <Button disabled={busy || sodConflict} onClick={() => onSubmit(selected)}>
+          {busy ? '正在保存…' : '保存角色'}
+        </Button>
+      </DialogFooter>
+    </>
   )
 }
 
@@ -655,94 +771,20 @@ function AssignRoleDialog({
   onOpenChange: (open: boolean) => void
   onSubmit: (roleIds: number[]) => void
 }) {
-  const [selected, setSelected] = useState<number[]>([])
-
-  useEffect(() => {
-    if (target) setSelected(target.roles.map((role) => role.id))
-  }, [target])
-
-  const chosen = useMemo(() => roles.filter((role) => selected.includes(role.id)), [roles, selected])
-  const dutyCount = chosen.filter((role) => DUTY_ROLE_CODES.includes(role.code)).length
-  const sodConflict = dutyCount >= 2
-
   return (
     <Dialog open={Boolean(target)} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>分配角色</DialogTitle>
-          <DialogDescription>
-            为 {target?.displayName}（@{target?.username}）调整角色；服务端会再次校验三员分立职责互斥。
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="max-h-[46vh] space-y-1.5 overflow-y-auto pr-1 scrollbar-thin">
-          {loading && <div className="py-6 text-center text-[12px] text-muted-foreground">正在加载角色…</div>}
-          {!loading && roles.length === 0 && (
-            <div className="py-6 text-center text-[12px] text-muted-foreground">
-              无可分配角色（需 system:role:list 权限）
-            </div>
-          )}
-          {roles.map((role) => {
-            const checked = selected.includes(role.id)
-            const isDuty = DUTY_ROLE_CODES.includes(role.code)
-            return (
-              <label
-                key={role.id}
-                className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-border px-3 py-2 transition-colors hover:bg-accent/40"
-              >
-                <Checkbox
-                  className="mt-0.5"
-                  checked={checked}
-                  onCheckedChange={() =>
-                    setSelected((prev) =>
-                      prev.includes(role.id) ? prev.filter((id) => id !== role.id) : [...prev, role.id],
-                    )
-                  }
-                />
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-1.5">
-                    <span className="text-[13px] font-medium">{role.name}</span>
-                    {isDuty && (
-                      <Badge variant="outline" className="font-mono text-[10px]">
-                        互斥
-                      </Badge>
-                    )}
-                    {role.builtin && (
-                      <Badge variant="secondary" className="text-[10px]">
-                        内置
-                      </Badge>
-                    )}
-                  </span>
-                  <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">
-                    {role.description || role.code}
-                  </span>
-                </span>
-              </label>
-            )
-          })}
-        </div>
-
-        {sodConflict && (
-          <div className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/[0.06] px-3 py-2 text-[11px] leading-relaxed text-destructive">
-            <ShieldAlert className="mt-0.5 size-3.5 shrink-0" />
-            违反三员分立：系统管理员、安全管理员、审计员职责互斥，同一账号最多授予其中一个（服务端将返回 403
-            SOD_VIOLATION）。
-          </div>
+      <DialogContent aria-describedby={undefined}>
+        {target && (
+          <AssignRoleBody
+            target={target}
+            roles={roles}
+            loading={loading}
+            busy={busy}
+            serverError={serverError}
+            onCancel={() => onOpenChange(false)}
+            onSubmit={onSubmit}
+          />
         )}
-        {serverError && !sodConflict && (
-          <div className="rounded-lg border border-destructive/30 bg-destructive/[0.06] px-3 py-2 text-[11px] break-all text-destructive">
-            {serverError}
-          </div>
-        )}
-
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
-            取消
-          </Button>
-          <Button disabled={busy || sodConflict} onClick={() => onSubmit(selected)}>
-            {busy ? '正在保存…' : '保存角色'}
-          </Button>
-        </DialogFooter>
       </DialogContent>
     </Dialog>
   )
@@ -752,6 +794,7 @@ export function UsersPage() {
   const can = usePermission()
   const queryClient = useQueryClient()
   const allowed = can('system:user:list')
+  const canCreate = can('system:user:create')
 
   const { filters, setFilter, resetFilters } = usePersistentFilters('/system/users', {
     keyword: '',
@@ -842,7 +885,7 @@ export function UsersPage() {
   }
 
   const createMutation = useMutation({
-    mutationFn: async (values: UserFormState) => {
+    mutationFn: async (values: UserFormValues) => {
       const payload = await passwordPayload(values.password, false)
       return api.users.create({
         username: values.username.trim(),
@@ -869,7 +912,7 @@ export function UsersPage() {
   })
 
   const updateMutation = useMutation({
-    mutationFn: async (values: UserFormState) => {
+    mutationFn: async (values: UserFormValues) => {
       if (!editing) throw new Error('缺少待编辑用户')
       return api.users.update(editing.id, {
         displayName: values.displayName.trim(),
@@ -939,6 +982,24 @@ export function UsersPage() {
     },
   })
 
+  const openCreate = () => {
+    setEditing(null)
+    setFormError(null)
+    setFormOpen(true)
+  }
+
+  const openEdit = (user: UserView) => {
+    setEditing(user)
+    setFormError(null)
+    setFormOpen(true)
+  }
+
+  const resetAll = () => {
+    setKeywordInput('')
+    committedRef.current = ''
+    resetFilters()
+  }
+
   if (!allowed) {
     return <ForbiddenState permission="system:user:list" />
   }
@@ -948,10 +1009,164 @@ export function UsersPage() {
     return <ForbiddenState permission="system:user:list" />
   }
 
-  const data = usersQuery.data
-  const items = data?.items ?? []
-  const total = data?.total ?? 0
+  const items = usersQuery.data?.items ?? []
+  const total = usersQuery.data?.total ?? 0
   const filtering = Boolean(committedKeyword || status || deptId)
+
+  const columns: ColumnDef<UserView>[] = [
+    {
+      id: 'user',
+      header: '用户',
+      sortValue: (row) => row.username,
+      width: '15rem',
+      cell: (row) => (
+        <div className="flex items-center gap-2.5">
+          <Avatar className="size-8">
+            <AvatarFallback>{initials(row.displayName || row.username)}</AvatarFallback>
+          </Avatar>
+          <div className="min-w-0">
+            <div className="truncate text-[13px] font-medium">{row.displayName}</div>
+            <div className="truncate font-mono text-[11px] text-muted-foreground">@{row.username}</div>
+          </div>
+        </div>
+      ),
+    },
+    {
+      id: 'dept',
+      header: '组织',
+      width: '10rem',
+      className: 'text-muted-foreground',
+      cell: (row) => deptName(row.deptId),
+    },
+    {
+      id: 'position',
+      header: '岗位',
+      width: '8rem',
+      className: 'text-muted-foreground',
+      cell: (row) => positionName(row.positionId),
+    },
+    {
+      id: 'roles',
+      header: '角色',
+      cell: (row) =>
+        row.roles.length === 0 ? (
+          <span className="text-[11px] text-muted-foreground">未分配</span>
+        ) : (
+          <div className="flex flex-wrap gap-1">
+            {row.roles.map((role) => (
+              <Badge key={role.id} variant="secondary" className="font-normal">
+                {role.name}
+              </Badge>
+            ))}
+          </div>
+        ),
+    },
+    {
+      id: 'status',
+      header: '状态',
+      width: '6rem',
+      sortValue: (row) => row.status,
+      cell: (row) => <StatusBadge status={row.status} lockedUntil={row.lockedUntil} />,
+    },
+    {
+      id: 'lastLoginAt',
+      header: '最近登录',
+      width: '10rem',
+      sortValue: (row) => row.lastLoginAt ?? '',
+      className: 'whitespace-nowrap',
+      cell: (row) => (
+        <>
+          <div className="tabular">{formatDateTime(row.lastLoginAt)}</div>
+          <div className="text-[10px] text-muted-foreground">
+            {row.lastLoginAt ? formatRelative(row.lastLoginAt) : '从未登录'}
+          </div>
+        </>
+      ),
+    },
+  ]
+
+  const rowActions: RowAction<UserView>[] = [
+    {
+      id: 'edit',
+      label: '编辑资料',
+      icon: Pencil,
+      permission: 'system:user:update',
+      onSelect: openEdit,
+    },
+    {
+      id: 'assign-role',
+      label: '分配角色',
+      icon: UserRoundCog,
+      permission: 'system:user:assign-role',
+      onSelect: (user) => {
+        setRoleError(null)
+        setRoleTarget(user)
+      },
+    },
+    {
+      id: 'reset-password',
+      label: '重置口令',
+      icon: KeyRound,
+      permission: 'system:user:reset-password',
+      onSelect: (user) => {
+        setResetError(null)
+        setResetTarget(user)
+      },
+    },
+    {
+      id: 'enable',
+      label: '启用账号',
+      icon: ShieldCheck,
+      permission: 'system:user:status',
+      hidden: (user) => user.status === 'active',
+      onSelect: (user) => setStatusTarget({ user, status: 'active' }),
+    },
+    {
+      id: 'lock',
+      label: '锁定账号',
+      icon: ShieldAlert,
+      permission: 'system:user:status',
+      hidden: (user) => user.status === 'locked',
+      onSelect: (user) => setStatusTarget({ user, status: 'locked' }),
+    },
+    {
+      id: 'disable',
+      label: '停用账号',
+      icon: X,
+      variant: 'destructive',
+      permission: 'system:user:status',
+      hidden: (user) => user.status === 'disabled',
+      onSelect: (user) => setStatusTarget({ user, status: 'disabled' }),
+    },
+  ]
+
+  const filterDefs: FilterDef[] = [
+    {
+      kind: 'text',
+      id: 'keyword',
+      label: '关键字',
+      placeholder: '账号、姓名、邮箱或手机号',
+      width: '14rem',
+    },
+    {
+      kind: 'select',
+      id: 'status',
+      label: '状态',
+      allLabel: '全部状态',
+      options: [
+        { value: 'active', label: '正常' },
+        { value: 'locked', label: '锁定' },
+        { value: 'disabled', label: '停用' },
+      ],
+    },
+    {
+      kind: 'select',
+      id: 'deptId',
+      label: '所属组织',
+      allLabel: '全部组织',
+      options: departments.map((dept) => ({ value: String(dept.id), label: dept.label })),
+    },
+  ]
 
   const confirmTitle =
     statusTarget?.status === 'disabled'
@@ -961,291 +1176,90 @@ export function UsersPage() {
         : '确认启用账号？'
   const confirmDescription =
     statusTarget?.status === 'disabled'
-      ? `停用后 ${statusTarget.user.displayName}（@${statusTarget.user.username}）的在线会话立即失效，且无法再次登录，直到重新启用。该操作将写入审计并触发权限收敛。`
+      ? `停用后 ${statusTarget.user.displayName}（@${statusTarget.user.username}）的在线会话立即失效且无法登录，直到重新启用。该操作将写入审计。`
       : statusTarget?.status === 'locked'
         ? `锁定后 ${statusTarget?.user.displayName}（@${statusTarget?.user.username}）无法登录，需管理员重新启用或等待锁定到期。操作将写入审计。`
-        : `启用后 ${statusTarget?.user.displayName}（@${statusTarget?.user.username}）恢复登录能力；所属组织停用时权限仍会自动收敛。`
+        : `启用后 ${statusTarget?.user.displayName}（@${statusTarget?.user.username}）恢复登录能力。`
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        eyebrow="系统管理 · 账号与授权"
-        title="用户管理"
-        description="账号全局唯一，停用后立即失效；系统管理员、安全管理员、审计员遵循三员分立，职责互斥。"
-        actions={
-          can('system:user:create') ? (
-            <Button
-              size="sm"
-              onClick={() => {
-                setEditing(null)
-                setFormError(null)
-                setFormOpen(true)
-              }}
-            >
+      <DataTable
+        columns={columns}
+        rows={usersQuery.data ? items : undefined}
+        rowKey={(row) => row.id}
+        loading={usersQuery.isPending}
+        error={usersQuery.isError ? usersQuery.error : undefined}
+        onRetry={() => void usersQuery.refetch()}
+        empty={
+          filtering
+            ? {
+                title: '没有匹配的用户',
+                description: '可调整关键词或重置筛选条件。',
+                action: (
+                  <Button variant="outline" size="sm" onClick={resetAll}>
+                    重置筛选
+                  </Button>
+                ),
+              }
+            : { title: '暂无用户' }
+        }
+        filters={filterDefs}
+        filterValues={{ keyword: keywordInput, status, deptId }}
+        onFilterChange={(id, value) => {
+          if (id === 'keyword') {
+            setKeywordInput(value)
+            return
+          }
+          if (id === 'status') {
+            setFilter({ status: value, page: 1 })
+            return
+          }
+          if (id === 'deptId') {
+            setFilter({ deptId: value, page: 1 })
+            return
+          }
+        }}
+        onFilterReset={resetAll}
+        actions={rowActions}
+        pagination={{
+          page,
+          pageSize,
+          total,
+          onPageChange: (next) => setFilter({ page: Math.max(1, next) }),
+          onPageSizeChange: (size) => setFilter({ pageSize: size, page: 1 }),
+        }}
+        toolbarLeading={
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={usersQuery.isFetching}
+            onClick={() => void usersQuery.refetch()}
+          >
+            <RefreshCw className={cn('size-3.5', usersQuery.isFetching && 'animate-spin')} />
+            刷新
+          </Button>
+        }
+        toolbar={
+          canCreate ? (
+            <Button size="sm" onClick={openCreate}>
               <Plus className="size-3.5" />
               新建用户
             </Button>
           ) : (
             <Tooltip>
               <TooltipTrigger asChild>
-                <span>
+                <span tabIndex={0}>
                   <Button size="sm" disabled>
                     <Plus className="size-3.5" />
                     新建用户
                   </Button>
                 </span>
               </TooltipTrigger>
-              <TooltipContent>需要权限 system:user:create</TooltipContent>
+              <TooltipContent>需要 system:user:create 权限</TooltipContent>
             </Tooltip>
           )
         }
       />
-
-      <Card className="animate-rise gap-3 py-3">
-        <div className="flex flex-wrap items-end gap-2.5 px-4">
-          <div className="relative min-w-[220px] flex-1">
-            <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={keywordInput}
-              className="h-9 pl-8"
-              placeholder="搜索账号、姓名、邮箱或手机号"
-              onChange={(event) => setKeywordInput(event.target.value)}
-            />
-          </div>
-          <Select
-            value={status || 'all'}
-            onValueChange={(value) => setFilter({ status: value === 'all' ? '' : value, page: 1 })}
-          >
-            <SelectTrigger className="w-[132px]">
-              <SelectValue placeholder="状态" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">全部状态</SelectItem>
-              <SelectItem value="active">正常</SelectItem>
-              <SelectItem value="locked">锁定</SelectItem>
-              <SelectItem value="disabled">停用</SelectItem>
-            </SelectContent>
-          </Select>
-          <Select
-            value={deptId || 'all'}
-            onValueChange={(value) => setFilter({ deptId: value === 'all' ? '' : value, page: 1 })}
-          >
-            <SelectTrigger className="w-[190px]">
-              <SelectValue placeholder="所属组织" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">全部组织</SelectItem>
-              {departments.map((dept) => (
-                <SelectItem key={dept.id} value={String(dept.id)}>
-                  {dept.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={!filtering && !keywordInput}
-            onClick={() => {
-              setKeywordInput('')
-              committedRef.current = ''
-              resetFilters()
-              setFilter({ keyword: '', status: '', deptId: '', page: 1 })
-            }}
-          >
-            <RotateCcw className="size-3.5" />
-            重置
-          </Button>
-          {usersQuery.isFetching && !usersQuery.isPending && (
-            <span className="text-[11px] text-muted-foreground">正在刷新…</span>
-          )}
-        </div>
-      </Card>
-
-      <Card className="animate-rise gap-0 overflow-hidden py-0">
-        {usersQuery.isPending ? (
-          <LoadingBlock rows={7} />
-        ) : usersQuery.isError ? (
-          <ErrorState error={usersQuery.error} onRetry={() => void usersQuery.refetch()} />
-        ) : items.length === 0 ? (
-          <EmptyState
-            title={filtering ? '没有匹配的用户' : '暂无用户'}
-            description={
-              filtering
-                ? '当前筛选条件下没有账号，可调整关键词或重置筛选条件。'
-                : '新建用户后即可分配角色与组织，账号首次登录需修改初始口令。'
-            }
-            action={
-              filtering ? (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    setKeywordInput('')
-                    committedRef.current = ''
-                    resetFilters()
-                    setFilter({ keyword: '', status: '', deptId: '', page: 1 })
-                  }}
-                >
-                  重置筛选
-                </Button>
-              ) : undefined
-            }
-          />
-        ) : (
-          <>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="min-w-[220px]">用户</TableHead>
-                  <TableHead className="min-w-[140px]">组织</TableHead>
-                  <TableHead className="min-w-[120px]">岗位</TableHead>
-                  <TableHead className="min-w-[180px]">角色</TableHead>
-                  <TableHead className="min-w-[110px]">状态</TableHead>
-                  <TableHead className="min-w-[150px]">最近登录</TableHead>
-                  <TableHead className="w-[60px] text-right">操作</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {items.map((user) => (
-                  <TableRow key={user.id}>
-                    <TableCell>
-                      <div className="flex items-center gap-2.5">
-                        <Avatar className="size-8">
-                          <AvatarFallback>{initials(user.displayName || user.username)}</AvatarFallback>
-                        </Avatar>
-                        <div className="min-w-0">
-                          <div className="truncate text-[13px] font-medium">{user.displayName}</div>
-                          <div className="truncate font-mono text-[11px] text-muted-foreground">
-                            @{user.username}
-                          </div>
-                        </div>
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-[12px] text-muted-foreground">
-                      {deptName(user.deptId)}
-                    </TableCell>
-                    <TableCell className="text-[12px] text-muted-foreground">
-                      {positionName(user.positionId)}
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex flex-wrap gap-1">
-                        {user.roles.length === 0 && (
-                          <span className="text-[11px] text-muted-foreground">未分配</span>
-                        )}
-                        {user.roles.map((role) => (
-                          <Badge key={role.id} variant="secondary">
-                            {role.name}
-                          </Badge>
-                        ))}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <StatusBadge status={user.status} lockedUntil={user.lockedUntil} />
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex flex-col">
-                        <span className="text-[12px]">{formatDateTime(user.lastLoginAt)}</span>
-                        <span className="text-[10px] text-muted-foreground">
-                          {user.lastLoginAt ? formatRelative(user.lastLoginAt) : '从未登录'}
-                        </span>
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon-sm" aria-label={`操作 ${user.username}`}>
-                            <MoreHorizontal className="size-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-48">
-                          <DropdownMenuLabel className="font-mono text-[10px]">
-                            @{user.username}
-                          </DropdownMenuLabel>
-                          <DropdownMenuSeparator />
-                          <GatedMenuItem
-                            allowed={can('system:user:update')}
-                            permission="system:user:update"
-                            onSelect={() => {
-                              setEditing(user)
-                              setFormError(null)
-                              setFormOpen(true)
-                            }}
-                          >
-                            <Pencil className="size-3.5" />
-                            编辑资料
-                          </GatedMenuItem>
-                          <GatedMenuItem
-                            allowed={can('system:user:assign-role')}
-                            permission="system:user:assign-role"
-                            onSelect={() => {
-                              setRoleError(null)
-                              setRoleTarget(user)
-                            }}
-                          >
-                            <UserRoundCog className="size-3.5" />
-                            分配角色
-                          </GatedMenuItem>
-                          <GatedMenuItem
-                            allowed={can('system:user:reset-password')}
-                            permission="system:user:reset-password"
-                            onSelect={() => {
-                              setResetError(null)
-                              setResetTarget(user)
-                            }}
-                          >
-                            <KeyRound className="size-3.5" />
-                            重置口令
-                          </GatedMenuItem>
-                          <DropdownMenuSeparator />
-                          {user.status !== 'active' && (
-                            <GatedMenuItem
-                              allowed={can('system:user:status')}
-                              permission="system:user:status"
-                              onSelect={() => setStatusTarget({ user, status: 'active' })}
-                            >
-                              <ShieldCheck className="size-3.5" />
-                              启用账号
-                            </GatedMenuItem>
-                          )}
-                          {user.status !== 'locked' && (
-                            <GatedMenuItem
-                              allowed={can('system:user:status')}
-                              permission="system:user:status"
-                              onSelect={() => setStatusTarget({ user, status: 'locked' })}
-                            >
-                              <ShieldAlert className="size-3.5" />
-                              锁定账号
-                            </GatedMenuItem>
-                          )}
-                          {user.status !== 'disabled' && (
-                            <GatedMenuItem
-                              allowed={can('system:user:status')}
-                              permission="system:user:status"
-                              variant="destructive"
-                              onSelect={() => setStatusTarget({ user, status: 'disabled' })}
-                            >
-                              <X className="size-3.5" />
-                              停用账号
-                            </GatedMenuItem>
-                          )}
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-            <Pagination
-              page={page}
-              pageSize={pageSize}
-              total={total}
-              onPage={(next) => setFilter({ page: Math.max(1, next) })}
-              onPageSize={(size) => setFilter({ pageSize: size, page: 1 })}
-            />
-          </>
-        )}
-      </Card>
 
       <UserFormDialog
         open={formOpen}

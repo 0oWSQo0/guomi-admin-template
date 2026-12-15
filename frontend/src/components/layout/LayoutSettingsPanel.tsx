@@ -2,53 +2,45 @@ import { RotateCcw, X } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Slider } from '@/components/ui/slider'
 import { Switch } from '@/components/ui/switch'
-import { useLayoutStore, MODE_META, SYSTEM_DEFAULT, type LayoutMode } from '@/stores/layout'
-import { useAuthStore } from '@/stores/auth'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { useLayoutStore, MODE_META, type LayoutMode } from '@/stores/layout'
 import { cn } from '@/lib/utils'
 
-function Row({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-4 py-2.5">
-      <div className="min-w-0">
-        <div className="text-[13px] font-medium">{label}</div>
-        {hint && <div className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">{hint}</div>}
-      </div>
+      <div className="text-[13px] font-medium">{label}</div>
       <div className="shrink-0">{children}</div>
     </div>
   )
 }
 
 function Segmented<T extends string>({
+  label,
   value,
   options,
   onChange,
 }: {
+  label: string
   value: T
   options: Array<{ value: T; label: string }>
   onChange: (value: T) => void
 }) {
   return (
-    <div className="inline-flex rounded-md bg-muted p-0.5">
-      {options.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          onClick={() => onChange(option.value)}
-          className={cn(
-            'rounded px-2.5 py-1 text-[12px] transition-colors duration-150',
-            value === option.value
-              ? 'bg-background font-medium text-foreground shadow-xs'
-              : 'text-muted-foreground hover:text-foreground',
-          )}
-        >
-          {option.label}
-        </button>
-      ))}
-    </div>
+    <Tabs value={value} onValueChange={(next) => onChange(next as T)}>
+      <TabsList className="h-7" aria-label={label}>
+        {options.map((option) => (
+          <TabsTrigger key={option.value} value={option.value} className="px-2.5 text-[12px]">
+            {option.label}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+    </Tabs>
   )
 }
 
@@ -95,22 +87,13 @@ function ModePreview({ mode }: { mode: LayoutMode }) {
 }
 
 export function LayoutSettingsPanel() {
-  const { config, userLayer, panelOpen, setPanelOpen, setUserLayer, resetUserLayer } = useLayoutStore()
-  const roleLayer = useLayoutStore((state) => state.roleLayer)
-  const roles = useAuthStore((state) => state.profile?.roles ?? [])
-  const overrides = Object.keys(userLayer).length
-  const roleOverrides = Object.keys(roleLayer).length
+  const { config, panelOpen, setPanelOpen, setUserLayer, resetUserLayer } = useLayoutStore()
 
   return (
     <Dialog open={panelOpen} onOpenChange={setPanelOpen}>
       <DialogContent className="max-h-[86vh] overflow-y-auto sm:max-w-xl" showCloseButton={false}>
-        <DialogHeader className="flex-row items-start justify-between">
-          <div>
-            <DialogTitle>布局与主题</DialogTitle>
-            <DialogDescription>
-              切换即时生效，不改变地址、不卸载页面、不重新请求数据；偏好保存在本地缓存。
-            </DialogDescription>
-          </div>
+        <DialogHeader className="flex-row items-center justify-between">
+          <DialogTitle>布局与主题</DialogTitle>
           <Button variant="ghost" size="icon-sm" onClick={() => setPanelOpen(false)} aria-label="关闭">
             <X className="size-4" />
           </Button>
@@ -123,33 +106,30 @@ export function LayoutSettingsPanel() {
               {MODES.map((mode) => {
                 const active = config.layout === mode
                 return (
-                  <button
+                  <Button
                     key={mode}
-                    type="button"
+                    variant="outline"
+                    aria-pressed={active}
                     onClick={() => setUserLayer({ layout: mode })}
                     className={cn(
-                      'flex flex-col items-start gap-2 rounded-lg border p-2.5 text-left transition-all duration-150',
+                      'h-auto flex-col items-start gap-2 rounded-lg p-2.5 text-left transition-all duration-300',
                       active
                         ? 'border-primary/60 bg-primary/[0.06] shadow-xs'
                         : 'border-border hover:border-primary/30 hover:bg-accent/40',
                     )}
                   >
                     <ModePreview mode={mode} />
-                    <div>
-                      <div className="text-[12px] font-medium">{MODE_META[mode].label}</div>
-                      <div className="mt-0.5 line-clamp-2 text-[10px] leading-snug text-muted-foreground">
-                        {MODE_META[mode].description}
-                      </div>
-                    </div>
-                  </button>
+                    <span className="text-[12px] font-medium">{MODE_META[mode].label}</span>
+                  </Button>
                 )
               })}
             </div>
           </section>
 
           <section className="divide-y divide-border rounded-lg border border-border px-3">
-            <Row label="主题" hint="令牌驱动，浅色与深色均可用">
+            <Row label="主题">
               <Segmented
+                label="主题"
                 value={config.theme}
                 onChange={(theme) => setUserLayer({ theme })}
                 options={[
@@ -159,8 +139,9 @@ export function LayoutSettingsPanel() {
                 ]}
               />
             </Row>
-            <Row label="动效" hint="尊重 prefers-reduced-motion；关闭后仍保留状态反馈">
+            <Row label="动效">
               <Segmented
+                label="动效"
                 value={config.motion}
                 onChange={(motion) => setUserLayer({ motion })}
                 options={[
@@ -172,6 +153,7 @@ export function LayoutSettingsPanel() {
             </Row>
             <Row label="内容密度">
               <Segmented
+                label="内容密度"
                 value={config.density}
                 onChange={(density) => setUserLayer({ density })}
                 options={[
@@ -182,6 +164,7 @@ export function LayoutSettingsPanel() {
             </Row>
             <Row label="内容宽度">
               <Segmented
+                label="内容宽度"
                 value={config.contentWidth}
                 onChange={(contentWidth) => setUserLayer({ contentWidth })}
                 options={[
@@ -193,7 +176,7 @@ export function LayoutSettingsPanel() {
           </section>
 
           <section className="divide-y divide-border rounded-lg border border-border px-3">
-            <Row label="页签栏" hint="默认开启，上限 12；切换布局不丢失页签">
+            <Row label="页签栏">
               <Switch
                 checked={config.tabs.enabled}
                 onCheckedChange={(enabled) => setUserLayer({ tabs: { ...config.tabs, enabled } })}
@@ -206,7 +189,7 @@ export function LayoutSettingsPanel() {
                     value={String(config.tabs.max)}
                     onValueChange={(value) => setUserLayer({ tabs: { ...config.tabs, max: Number(value) } })}
                   >
-                    <SelectTrigger size="sm" className="w-24">
+                    <SelectTrigger size="sm" className="w-24" aria-label="页签上限">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -218,7 +201,7 @@ export function LayoutSettingsPanel() {
                     </SelectContent>
                   </Select>
                 </Row>
-                <Row label="页签持久化" hint="刷新后恢复已打开页签">
+                <Row label="页签持久化">
                   <Switch
                     checked={config.tabs.persist}
                     onCheckedChange={(persist) => setUserLayer({ tabs: { ...config.tabs, persist } })}
@@ -244,8 +227,9 @@ export function LayoutSettingsPanel() {
           </section>
 
           <section className="divide-y divide-border rounded-lg border border-border px-3">
-            <Row label="侧栏宽度" hint="仅侧边、双栏、混合布局生效">
+            <Row label="侧栏宽度">
               <Segmented
+                label="侧栏宽度"
                 value={String(config.sidebarWidth)}
                 onChange={(value) => setUserLayer({ sidebarWidth: Number(value) })}
                 options={[
@@ -257,6 +241,7 @@ export function LayoutSettingsPanel() {
             </Row>
             <Row label="侧栏配色">
               <Segmented
+                label="侧栏配色"
                 value={config.sidebarTheme}
                 onChange={(sidebarTheme) => setUserLayer({ sidebarTheme })}
                 options={[
@@ -271,19 +256,21 @@ export function LayoutSettingsPanel() {
                 onCheckedChange={(sidebarCollapsed) => setUserLayer({ sidebarCollapsed })}
               />
             </Row>
-            <Row label="圆角" hint={`${config.radius}px · 令牌 --radius`}>
-              <input
-                type="range"
-                min={0}
-                max={16}
-                step={2}
-                value={config.radius}
-                onChange={(event) => setUserLayer({ radius: Number(event.target.value) })}
-                className="h-1.5 w-32 cursor-pointer appearance-none rounded-full bg-muted accent-[var(--primary)]"
-                aria-label="圆角"
-              />
+            <Row label="圆角">
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-[11px] text-muted-foreground tabular">{config.radius}px</span>
+                <Slider
+                  className="w-32"
+                  min={0}
+                  max={16}
+                  step={2}
+                  value={[config.radius]}
+                  aria-label="圆角"
+                  onValueChange={([radius]) => setUserLayer({ radius })}
+                />
+              </div>
             </Row>
-            <Row label="明水印" hint={`字段：${config.watermark.fields.join(' / ')}（PRD 默认开启）`}>
+            <Row label="明水印">
               <Switch
                 checked={config.watermark.enabled}
                 onCheckedChange={(enabled) => setUserLayer({ watermark: { ...config.watermark, enabled } })}
@@ -291,27 +278,7 @@ export function LayoutSettingsPanel() {
             </Row>
           </section>
 
-          <section className="rounded-lg bg-muted/50 p-3 text-[11px] leading-relaxed text-muted-foreground">
-            <div className="mb-1 font-medium text-foreground">配置合并顺序（逐字段）</div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="rounded bg-background px-1.5 py-0.5">系统默认</span>
-              <span>→</span>
-              <span className="rounded bg-background px-1.5 py-0.5">
-                角色默认（{roles.map((role) => role.name).join(' / ') || '无角色'} · {roleOverrides} 项）
-              </span>
-              <span>→</span>
-              <span className="rounded bg-background px-1.5 py-0.5">用户偏好（{overrides} 项）</span>
-            </div>
-            <div className="mt-2">
-              契约缺口：/auth/me
-              未下发布局配置，角色默认层暂为空；取值确认前不臆造差异，接口补齐后可直接注入。
-            </div>
-          </section>
-
-          <div className="flex items-center justify-between">
-            <div className="text-[11px] text-muted-foreground">
-              系统默认布局：{MODE_META[SYSTEM_DEFAULT.layout].label}
-            </div>
+          <div className="flex items-center justify-end">
             <Button variant="outline" size="sm" onClick={resetUserLayer}>
               <RotateCcw className="size-3.5" />
               恢复默认

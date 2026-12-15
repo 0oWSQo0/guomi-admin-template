@@ -1,19 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import {
-  Building2,
-  CheckCircle2,
-  ChevronRight,
-  MoreHorizontal,
-  Pencil,
-  Plus,
-  ShieldAlert,
-  Trash2,
-} from 'lucide-react'
+import { ChevronRight, Pencil, Plus, ShieldAlert, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import type { CSSProperties, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { toast } from 'sonner'
 
-import { EmptyState, ErrorState, ForbiddenState, LoadingBlock, PageHeader } from '@/components/common/states'
+import { ForbiddenState } from '@/components/common/states'
+import { DataTable, type ColumnDef, type RowAction } from '@/components/data-table'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -26,7 +18,6 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
 import {
   Dialog,
   DialogContent,
@@ -35,18 +26,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { ApiError } from '@/lib/api/client'
 import { api } from '@/lib/api/endpoints'
@@ -230,19 +212,12 @@ function DepartmentDialog({
         <DialogHeader>
           <DialogTitle>{target ? '编辑组织' : '新建组织'}</DialogTitle>
           <DialogDescription>
-            {target
-              ? '服务端 PUT 仅接收名称、负责人与排序，组织编码创建后不可变更。'
-              : '组织层级决定数据与权限范围；组织停用后，其下账号权限自动收敛。'}
+            {target ? '保存仅提交名称、负责人与排序，组织编码不可变更。' : '组织编码创建后不可变更。'}
           </DialogDescription>
         </DialogHeader>
 
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field
-            label="上级组织"
-            hint={
-              target ? '当前接口 PUT 仅接收名称、负责人与排序，上级变更不会保存' : '组织层级决定权限收敛范围'
-            }
-          >
+          <Field label="上级组织" hint={target ? '编辑不会变更上级组织' : undefined}>
             <Select
               value={values.parentId}
               onValueChange={(value) => setValues((prev) => ({ ...prev, parentId: value }))}
@@ -275,7 +250,7 @@ function DepartmentDialog({
             label="组织编码"
             htmlFor="dept-code"
             error={errors.code}
-            hint={target ? '编码由服务端保持，编辑请求不会生效' : '全局唯一，建议使用大写字母与短横线'}
+            hint={target ? '编码由服务端保持' : '全局唯一'}
           >
             <Input
               id="dept-code"
@@ -327,40 +302,6 @@ function DepartmentDialog({
   )
 }
 
-function GatedAction({
-  allowed,
-  permission,
-  onSelect,
-  destructive,
-  children,
-}: {
-  allowed: boolean
-  permission: string
-  onSelect: () => void
-  destructive?: boolean
-  children: ReactNode
-}) {
-  if (allowed) {
-    return (
-      <DropdownMenuItem variant={destructive ? 'destructive' : 'default'} onSelect={onSelect}>
-        {children}
-      </DropdownMenuItem>
-    )
-  }
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <span className="block">
-          <DropdownMenuItem disabled variant={destructive ? 'destructive' : 'default'}>
-            {children}
-          </DropdownMenuItem>
-        </span>
-      </TooltipTrigger>
-      <TooltipContent>需要权限 {permission}</TooltipContent>
-    </Tooltip>
-  )
-}
-
 export function DepartmentsPage() {
   const can = usePermission()
   const queryClient = useQueryClient()
@@ -381,7 +322,6 @@ export function DepartmentsPage() {
 
   const departments = useMemo(() => departmentsQuery.data ?? [], [departmentsQuery.data])
   const rows = useMemo(() => buildRows(departments, new Set(collapsed)), [departments, collapsed])
-  const activeCount = departments.filter((item) => item.status === 'active').length
   const childCount = (id: number) => departments.filter((item) => item.parentId === id).length
 
   const invalidate = () => {
@@ -449,19 +389,151 @@ export function DepartmentsPage() {
     return <ForbiddenState permission="system:dept:list" />
   }
 
-  const createDisabled = !can('system:dept:create')
+  const canCreate = can('system:dept:create')
+
+  const openCreateRoot = () => {
+    setDialogTarget(null)
+    setDialogError(null)
+    setDialogParentId(0)
+  }
+
+  const createButton = (
+    <Button size="sm" onClick={openCreateRoot}>
+      <Plus className="size-3.5" />
+      新建组织
+    </Button>
+  )
+
+  const columns: ColumnDef<DeptRow>[] = [
+    {
+      id: 'name',
+      header: '组织名称',
+      className: 'min-w-[260px]',
+      cell: ({ dept, depth, hasChildren }) => {
+        const isCollapsed = collapsed.includes(dept.id)
+        return (
+          <div className="flex items-center gap-1" style={{ paddingLeft: depth * 18 }}>
+            {hasChildren ? (
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="size-5 shrink-0"
+                aria-label={isCollapsed ? '展开下级' : '收起下级'}
+                aria-expanded={!isCollapsed}
+                onClick={() =>
+                  setCollapsed((prev) =>
+                    prev.includes(dept.id) ? prev.filter((id) => id !== dept.id) : [...prev, dept.id],
+                  )
+                }
+              >
+                <ChevronRight
+                  className={cn('size-3.5 transition-transform duration-200', !isCollapsed && 'rotate-90')}
+                />
+              </Button>
+            ) : (
+              <span className="size-5 shrink-0" />
+            )}
+            <span className="truncate text-[13px] font-medium">{dept.name}</span>
+            {hasChildren && (
+              <span className="ml-1 shrink-0 text-[10px] text-muted-foreground">
+                {childCount(dept.id)} 个子级
+              </span>
+            )}
+          </div>
+        )
+      },
+    },
+    {
+      id: 'code',
+      header: '编码',
+      className: 'font-mono text-[11px] text-muted-foreground',
+      cell: (row) => row.dept.code,
+    },
+    {
+      id: 'leader',
+      header: '负责人',
+      width: '120px',
+      className: 'text-[12px] text-muted-foreground',
+      cell: (row) => row.dept.leader || '—',
+    },
+    {
+      id: 'sort',
+      header: '排序',
+      align: 'right',
+      width: '80px',
+      className: 'tabular text-[11px] text-muted-foreground',
+      cell: (row) => row.dept.sort,
+    },
+    {
+      id: 'status',
+      header: '状态',
+      width: '100px',
+      cell: (row) => (
+        <Badge variant={row.dept.status === 'active' ? 'success' : 'destructive'}>
+          {row.dept.status === 'active' ? '启用' : '停用'}
+        </Badge>
+      ),
+    },
+  ]
+
+  const actions: RowAction<DeptRow>[] = [
+    {
+      id: 'create-child',
+      label: '新增子级',
+      icon: Plus,
+      permission: 'system:dept:create',
+      onSelect: ({ dept }) => {
+        setDialogTarget(null)
+        setDialogError(null)
+        setDialogParentId(dept.id)
+      },
+    },
+    {
+      id: 'edit',
+      label: '编辑组织',
+      icon: Pencil,
+      permission: 'system:dept:update',
+      onSelect: ({ dept }) => {
+        setDialogParentId(null)
+        setDialogError(null)
+        setDialogTarget(dept)
+      },
+    },
+    {
+      id: 'delete',
+      label: '删除组织',
+      icon: Trash2,
+      variant: 'destructive',
+      permission: 'system:dept:delete',
+      onSelect: ({ dept }) => {
+        setDeleteError(null)
+        setDeleteTarget(dept)
+      },
+    },
+  ]
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        eyebrow="系统管理 · 组织架构"
-        title="组织架构"
-        description="组织层级决定数据可见范围；组织或上级组织停用后，其下账号与岗位的权限自动收敛，无需逐个回收。"
-        actions={
-          createDisabled ? (
+      <DataTable
+        columns={columns}
+        rows={departmentsQuery.data ? rows : undefined}
+        rowKey={(row) => row.dept.id}
+        loading={departmentsQuery.isPending}
+        error={departmentsQuery.isError ? departmentsQuery.error : undefined}
+        onRetry={() => void departmentsQuery.refetch()}
+        empty={{
+          title: '暂无组织',
+          action: canCreate ? createButton : undefined,
+        }}
+        actions={actions}
+        actionsWidth="w-12"
+        toolbar={
+          canCreate ? (
+            createButton
+          ) : (
             <Tooltip>
               <TooltipTrigger asChild>
-                <span>
+                <span tabIndex={0}>
                   <Button size="sm" disabled>
                     <Plus className="size-3.5" />
                     新建组织
@@ -470,191 +542,9 @@ export function DepartmentsPage() {
               </TooltipTrigger>
               <TooltipContent>需要权限 system:dept:create</TooltipContent>
             </Tooltip>
-          ) : (
-            <Button
-              size="sm"
-              onClick={() => {
-                setDialogTarget(null)
-                setDialogError(null)
-                setDialogParentId(0)
-              }}
-            >
-              <Plus className="size-3.5" />
-              新建组织
-            </Button>
           )
         }
       />
-
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {[
-          { label: '组织总数', value: departments.length, icon: Building2, hint: '含启用与停用组织' },
-          { label: '启用组织', value: activeCount, icon: CheckCircle2, hint: '停用组织下的权限自动收敛' },
-        ].map((item, index) => {
-          const Icon = item.icon
-          return (
-            <Card
-              key={item.label}
-              className="animate-rise gap-2 py-4 stagger"
-              style={{ '--stagger-index': index } as CSSProperties}
-            >
-              <CardContent className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] tracking-wide text-muted-foreground">{item.label}</span>
-                  <span className="flex size-7 items-center justify-center rounded-md bg-primary/10 text-primary">
-                    <Icon className="size-3.5" />
-                  </span>
-                </div>
-                <div className="text-xl font-semibold tabular">
-                  {departmentsQuery.isPending ? '—' : item.value}
-                </div>
-                <div className="text-[11px] text-muted-foreground">{item.hint}</div>
-              </CardContent>
-            </Card>
-          )
-        })}
-      </div>
-
-      <Card className="animate-rise gap-0 overflow-hidden py-0">
-        {departmentsQuery.isPending ? (
-          <LoadingBlock rows={6} />
-        ) : departmentsQuery.isError ? (
-          <ErrorState error={departmentsQuery.error} onRetry={() => void departmentsQuery.refetch()} />
-        ) : rows.length === 0 ? (
-          <EmptyState
-            title="暂无组织"
-            description="建议先建立根组织，再逐级建立部门，账号与岗位将归属到对应组织。"
-            action={
-              can('system:dept:create') ? (
-                <Button
-                  size="sm"
-                  onClick={() => {
-                    setDialogTarget(null)
-                    setDialogError(null)
-                    setDialogParentId(0)
-                  }}
-                >
-                  <Plus className="size-3.5" />
-                  新建组织
-                </Button>
-              ) : undefined
-            }
-          />
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="min-w-[260px]">组织名称</TableHead>
-                <TableHead className="min-w-[120px]">编码</TableHead>
-                <TableHead className="min-w-[110px]">负责人</TableHead>
-                <TableHead className="w-[80px]">排序</TableHead>
-                <TableHead className="w-[100px]">状态</TableHead>
-                <TableHead className="w-[60px] text-right">操作</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map(({ dept, depth, hasChildren }) => {
-                const isCollapsed = collapsed.includes(dept.id)
-                return (
-                  <TableRow key={dept.id}>
-                    <TableCell>
-                      <div className="flex items-center gap-1" style={{ paddingLeft: depth * 18 }}>
-                        {hasChildren ? (
-                          <button
-                            type="button"
-                            aria-label={isCollapsed ? '展开下级' : '收起下级'}
-                            aria-expanded={!isCollapsed}
-                            onClick={() =>
-                              setCollapsed((prev) =>
-                                prev.includes(dept.id)
-                                  ? prev.filter((id) => id !== dept.id)
-                                  : [...prev, dept.id],
-                              )
-                            }
-                            className="flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                          >
-                            <ChevronRight
-                              className={cn(
-                                'size-3.5 transition-transform duration-200',
-                                !isCollapsed && 'rotate-90',
-                              )}
-                            />
-                          </button>
-                        ) : (
-                          <span className="size-5 shrink-0" />
-                        )}
-                        <span className="truncate text-[13px] font-medium">{dept.name}</span>
-                        {hasChildren && (
-                          <span className="ml-1 shrink-0 text-[10px] text-muted-foreground">
-                            {childCount(dept.id)} 个子级
-                          </span>
-                        )}
-                      </div>
-                    </TableCell>
-                    <TableCell className="font-mono text-[11px] text-muted-foreground">{dept.code}</TableCell>
-                    <TableCell className="text-[12px] text-muted-foreground">{dept.leader || '—'}</TableCell>
-                    <TableCell className="text-[12px] tabular text-muted-foreground">{dept.sort}</TableCell>
-                    <TableCell>
-                      <Badge variant={dept.status === 'active' ? 'success' : 'destructive'}>
-                        {dept.status === 'active' ? '启用' : '停用'}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon-sm" aria-label={`操作 ${dept.name}`}>
-                            <MoreHorizontal className="size-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-44">
-                          <DropdownMenuLabel className="font-mono text-[10px]">{dept.code}</DropdownMenuLabel>
-                          <DropdownMenuSeparator />
-                          <GatedAction
-                            allowed={can('system:dept:create')}
-                            permission="system:dept:create"
-                            onSelect={() => {
-                              setDialogTarget(null)
-                              setDialogError(null)
-                              setDialogParentId(dept.id)
-                            }}
-                          >
-                            <Plus className="size-3.5" />
-                            新增子级
-                          </GatedAction>
-                          <GatedAction
-                            allowed={can('system:dept:update')}
-                            permission="system:dept:update"
-                            onSelect={() => {
-                              setDialogParentId(null)
-                              setDialogError(null)
-                              setDialogTarget(dept)
-                            }}
-                          >
-                            <Pencil className="size-3.5" />
-                            编辑组织
-                          </GatedAction>
-                          <GatedAction
-                            allowed={can('system:dept:delete')}
-                            permission="system:dept:delete"
-                            destructive
-                            onSelect={() => {
-                              setDeleteError(null)
-                              setDeleteTarget(dept)
-                            }}
-                          >
-                            <Trash2 className="size-3.5" />
-                            删除组织
-                          </GatedAction>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </TableCell>
-                  </TableRow>
-                )
-              })}
-            </TableBody>
-          </Table>
-        )}
-      </Card>
 
       <DepartmentDialog
         target={dialogTarget}

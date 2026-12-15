@@ -13,12 +13,13 @@ import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 
-import { EmptyState, ErrorState, ForbiddenState, PageHeader } from '@/components/common/states'
+import { EmptyState, ErrorState, ForbiddenState } from '@/components/common/states'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -86,10 +87,18 @@ function PermissionRow({
   return (
     <div className="flex items-start gap-2 rounded-md px-2 py-1.5 transition-colors hover:bg-muted/50">
       <Checkbox className="mt-0.5" checked={checked} aria-label={item.name} onCheckedChange={onToggle} />
-      <button type="button" onClick={onToggle} className="min-w-0 flex-1 text-left outline-none">
-        <span className="block truncate text-[12px]">{item.name}</span>
-        <span className="block truncate font-mono text-[10px] text-muted-foreground">{item.code}</span>
-      </button>
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        onClick={onToggle}
+        className="h-auto min-w-0 flex-1 flex-col items-start justify-center gap-0 px-1.5 py-1 font-normal"
+      >
+        <span className="block max-w-full truncate text-[12px]">{item.name}</span>
+        <span className="block max-w-full truncate font-mono text-[10px] text-muted-foreground">
+          {item.code}
+        </span>
+      </Button>
       <Badge variant="outline" className="shrink-0">
         {TYPE_META[item.type] ?? item.type}
       </Badge>
@@ -413,46 +422,42 @@ export function RoleDetailPage() {
     <div className="space-y-4">
       {backLink}
 
-      <PageHeader
-        eyebrow="身份与权限 · 角色授权"
-        title={
-          <span className="flex flex-wrap items-center gap-2">
-            {role.name}
-            {role.builtin ? (
-              <Badge variant="warning">内置角色</Badge>
-            ) : (
-              <Badge variant="outline">自定义角色</Badge>
-            )}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <span className="flex flex-wrap items-center gap-2 text-[15px] font-medium">
+          {role.name}
+          {role.builtin ? (
+            <Badge variant="warning" className="font-normal">
+              内置角色
+            </Badge>
+          ) : (
+            <Badge variant="outline" className="font-normal">
+              自定义角色
+            </Badge>
+          )}
+        </span>
+        <div className="flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
+          <span className="flex items-center gap-1">
+            <KeyRound className="size-3.5" />
+            权限点 <span className="tabular text-foreground">{selectedPermissionCount}</span>
+            {totalPermissionCount > 0 && <span className="tabular">/ {totalPermissionCount}</span>}
           </span>
-        }
-        description={role.description || '未填写角色描述'}
-        actions={
-          <div className="flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
-            <span className="flex items-center gap-1">
-              <KeyRound className="size-3.5" />
-              权限点 <span className="tabular text-foreground">{selectedPermissionCount}</span>
-              {totalPermissionCount > 0 && <span className="tabular">/ {totalPermissionCount}</span>}
-            </span>
-            <span className="flex items-center gap-1">
-              <ListTree className="size-3.5" />
-              菜单 <span className="tabular text-foreground">{menuSelected.size}</span>
-            </span>
-            <span className="flex items-center gap-1">
-              <ShieldCheck className="size-3.5" />
-              用户 <span className="tabular text-foreground">{role.userCount}</span>
-            </span>
-          </div>
-        }
-      />
+          <span className="flex items-center gap-1">
+            <ListTree className="size-3.5" />
+            菜单 <span className="tabular text-foreground">{menuSelected.size}</span>
+          </span>
+          <span className="flex items-center gap-1">
+            <ShieldCheck className="size-3.5" />
+            用户 <span className="tabular text-foreground">{role.userCount}</span>
+          </span>
+        </div>
+      </div>
 
       <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card px-3.5 py-2 text-[11px] text-muted-foreground">
         <span className="font-mono text-[11px] text-foreground">{role.code}</span>
         <span className="opacity-40">·</span>
         <span>继承自 {role.parentId > 0 ? `角色 #${role.parentId}` : '无（顶级角色）'}</span>
         <span className="opacity-40">·</span>
-        <span>
-          授权变更即时生效，保存后写入审计链（SYS_ROLE_GRANTED），权限变更可能导致在线会话权限收敛。
-        </span>
+        <span>保存后写入审计链（SYS_ROLE_GRANTED），在线会话权限随之收敛。</span>
       </div>
 
       {isSuperAdmin && (
@@ -461,8 +466,7 @@ export function RoleDetailPage() {
           <div>
             <div className="font-medium text-warning">super_admin 为初始化专用角色</div>
             <div className="text-muted-foreground">
-              建议完成系统管理员、安全管理员与审计员的账号配置后，对初始超管执行降权（AUTHZ-04 /
-              OPS-03）。本页仍可查看并调整授权，保存需具备{' '}
+              完成三员账号配置后应对初始超管降权（AUTHZ-04 / OPS-03）；保存本页授权需具备{' '}
               <span className="font-mono">system:role:grant</span>。
             </div>
           </div>
@@ -502,13 +506,17 @@ export function RoleDetailPage() {
                   placeholder="按名称、code 或模块过滤"
                   className="h-8 w-52 text-[12px]"
                 />
-                <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-muted-foreground">
+                <Label
+                  htmlFor="perm-only-selected"
+                  className="cursor-pointer text-[11px] font-normal text-muted-foreground"
+                >
                   <Checkbox
+                    id="perm-only-selected"
                     checked={onlySelected}
                     onCheckedChange={(value) => setOnlySelected(value === true)}
                   />
                   仅看已选
-                </label>
+                </Label>
               </div>
             </CardHeader>
 
@@ -649,10 +657,6 @@ export function RoleDetailPage() {
           </Card>
         </TabsContent>
       </Tabs>
-
-      <div className="text-[10px] text-muted-foreground">
-        菜单授权决定左侧导航可见性，权限点授权决定按钮与接口可用性；两者同时生效才可完成一次受控操作。
-      </div>
     </div>
   )
 }

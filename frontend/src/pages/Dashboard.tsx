@@ -3,7 +3,6 @@ import {
   Activity,
   ArrowUpRight,
   BadgeCheck,
-  CheckCircle2,
   Clock3,
   LayoutTemplate,
   MonitorSmartphone,
@@ -16,46 +15,52 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 
-import { PageHeader } from '@/components/common/states'
+import { CountUp, Reveal, SpotlightCard, StaggerGroup, StaggerItem } from '@/components/motion'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Progress } from '@/components/ui/progress'
 import { Skeleton } from '@/components/ui/skeleton'
 import { api } from '@/lib/api/endpoints'
-import { formatDate, formatDateTime, formatRelative, percent } from '@/lib/utils'
+import { cn, formatDate, formatRelative, percent } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth'
 import { MODE_META, useLayoutConfig, useLayoutStore, type LayoutMode } from '@/stores/layout'
-import { cn } from '@/lib/utils'
 
 function StatCard({
   label,
   value,
-  hint,
+  suffix,
+  denied,
   icon: Icon,
-  index,
 }: {
   label: string
-  value: React.ReactNode
-  hint?: string
+  value?: number
+  suffix?: string
+  denied?: boolean
   icon: React.ComponentType<{ className?: string }>
-  index: number
 }) {
   return (
-    <Card
-      className="animate-rise gap-3 py-4 stagger transition-shadow hover:shadow-md"
-      style={{ '--stagger-index': index } as React.CSSProperties}
-    >
-      <CardContent className="space-y-2">
+    <SpotlightCard className="rounded-xl border border-border bg-card p-4 text-card-foreground shadow-xs">
+      <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <span className="text-[11px] tracking-wide text-muted-foreground">{label}</span>
+          <span className="text-[11px] text-muted-foreground">{label}</span>
           <span className="flex size-7 items-center justify-center rounded-md bg-primary/10 text-primary">
             <Icon className="size-3.5" />
           </span>
         </div>
-        <div className="text-2xl font-semibold tracking-tight tabular">{value}</div>
-        {hint && <div className="text-[11px] text-muted-foreground">{hint}</div>}
-      </CardContent>
-    </Card>
+        <div className="text-2xl font-semibold tracking-tight tabular">
+          {denied ? (
+            '无权限'
+          ) : value === undefined ? (
+            '—'
+          ) : (
+            <>
+              <CountUp value={value} />
+              {suffix}
+            </>
+          )}
+        </div>
+      </div>
+    </SpotlightCard>
   )
 }
 
@@ -130,25 +135,25 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader
-        eyebrow={`${formatDate(new Date().toISOString())} · ${profile.roles.map((role) => role.name).join(' / ') || '未分配角色'}`}
-        title={`欢迎回来，${profile.displayName}`}
-        description="工作台汇总账号、会话、审计与安全基线状态；所有数字来自后端接口，切换布局不会重新请求。"
-        actions={
-          <>
-            <Button variant="outline" size="sm" onClick={() => setPanelOpen(true)}>
-              <LayoutTemplate className="size-3.5" />
-              布局与主题
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[12px] text-muted-foreground">
+          <span className="font-medium text-foreground">{profile.displayName}</span>
+          <span className="tabular">{formatDate(new Date().toISOString())}</span>
+          <span>{profile.roles.map((role) => role.name).join(' / ') || '未分配角色'}</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" onClick={() => setPanelOpen(true)}>
+            <LayoutTemplate className="size-3.5" />
+            布局与主题
+          </Button>
+          {can('audit:event:list') && (
+            <Button size="sm" onClick={() => navigate('/audit/events')}>
+              <ScrollText className="size-3.5" />
+              审计检索
             </Button>
-            {can('audit:event:list') && (
-              <Button size="sm" onClick={() => navigate('/audit/events')}>
-                <ScrollText className="size-3.5" />
-                审计检索
-              </Button>
-            )}
-          </>
-        }
-      />
+          )}
+        </div>
+      </div>
 
       {profile.bootstrapRequired && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/35 bg-warning/10 px-3.5 py-2.5">
@@ -172,114 +177,108 @@ export function DashboardPage() {
         </div>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          index={0}
-          label="在线会话"
-          icon={MonitorSmartphone}
-          value={sessions.data ? sessions.data.total : can('system:session:list') ? '—' : '无权限'}
-          hint={
-            sessions.data
-              ? `并发上限 ${concurrent ?? 3} · 会话超时 ${idle ?? 30} 分钟`
-              : '需要 system:session:list'
-          }
-        />
-        <StatCard
-          index={1}
-          label="用户账号"
-          icon={Users}
-          value={users.data ? users.data.total : can('system:user:list') ? '—' : '无权限'}
-          hint={users.data ? '含启用、锁定与停用账号' : '需要 system:user:list'}
-        />
-        <StatCard
-          index={2}
-          label="审计事件"
-          icon={ScrollText}
-          value={
-            auditSummary.data ? auditSummary.data.totalEvents : can('audit:anchor:list') ? '—' : '无权限'
-          }
-          hint={
-            auditSummary.data
-              ? `${auditSummary.data.anchors} 个批次锚定 · 在线留存 ${auditSummary.data.retentionDays} 天`
-              : '需要 audit:anchor:list'
-          }
-        />
-        <StatCard
-          index={3}
-          label="许可使用率"
-          icon={BadgeCheck}
-          value={license.data ? `${usage}%` : can('system:license:read') ? '—' : '无权限'}
-          hint={
-            license.data
-              ? `${license.data.userCount} / ${license.data.maxUsers} 授权用户 · ${license.data.licenseType}`
-              : '需要 system:license:read'
-          }
-        />
-      </div>
+      <StaggerGroup className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <StaggerItem>
+          <StatCard
+            label="在线会话"
+            icon={MonitorSmartphone}
+            value={sessions.data?.total}
+            denied={!can('system:session:list')}
+          />
+        </StaggerItem>
+        <StaggerItem>
+          <StatCard
+            label="用户账号"
+            icon={Users}
+            value={users.data?.total}
+            denied={!can('system:user:list')}
+          />
+        </StaggerItem>
+        <StaggerItem>
+          <StatCard
+            label="审计事件"
+            icon={ScrollText}
+            value={auditSummary.data?.totalEvents}
+            denied={!can('audit:anchor:list')}
+          />
+        </StaggerItem>
+        <StaggerItem>
+          <StatCard
+            label="许可使用率"
+            icon={BadgeCheck}
+            value={license.data ? usage : undefined}
+            suffix="%"
+            denied={!can('system:license:read')}
+          />
+        </StaggerItem>
+      </StaggerGroup>
 
       <div className="grid gap-4 xl:grid-cols-3">
-        <Card className="animate-rise xl:col-span-2">
-          <CardHeader className="flex-row items-center justify-between">
-            <CardTitle className="flex items-center gap-2 text-sm">
-              <Activity className="size-4 text-primary" />
-              最近认证与高风险操作
-            </CardTitle>
-            {can('audit:event:list') && (
-              <Link
-                to="/audit/events"
-                className="flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground"
-              >
-                全部事件 <ArrowUpRight className="size-3" />
-              </Link>
-            )}
-          </CardHeader>
-          <CardContent className="space-y-1">
-            {!can('audit:event:list') && (
-              <div className="rounded-md border border-dashed border-border px-3 py-6 text-center text-[12px] text-muted-foreground">
-                当前角色无审计查询权限（三员分立：审计日志仅审计员可读）
-              </div>
-            )}
-            {can('audit:event:list') && recentAudit.isPending && (
-              <div className="space-y-2">
-                {Array.from({ length: 5 }).map((_, index) => (
-                  <Skeleton key={index} className="h-10 w-full" />
-                ))}
-              </div>
-            )}
-            {recentAudit.data?.items.map((event, index) => (
-              <div
-                key={event.eventId}
-                className="flex animate-rise items-center gap-3 rounded-md px-1.5 py-2 transition-colors hover:bg-muted/50 stagger"
-                style={{ '--stagger-index': index } as React.CSSProperties}
-              >
-                <span
-                  className={cn(
-                    'size-1.5 shrink-0 rounded-full',
-                    event.result === 'success' ? 'bg-success' : 'bg-destructive',
-                  )}
-                />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <span className="truncate font-mono text-[11px]">{event.action}</span>
-                    <span className="shrink-0 text-[10px] text-muted-foreground">{event.actorName}</span>
-                  </div>
-                  <div className="truncate text-[10px] text-muted-foreground">
-                    {event.targetType} / {event.targetId} · {event.ip}
-                  </div>
+        <Reveal className="xl:col-span-2">
+          <Card>
+            <CardHeader className="flex-row items-center justify-between">
+              <CardTitle className="flex items-center gap-2 text-sm">
+                <Activity className="size-4 text-primary" />
+                最近认证与高风险操作
+              </CardTitle>
+              {can('audit:event:list') && (
+                <Link
+                  to="/audit/events"
+                  className="flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground"
+                >
+                  全部事件 <ArrowUpRight className="size-3" />
+                </Link>
+              )}
+            </CardHeader>
+            <CardContent className="space-y-1">
+              {!can('audit:event:list') && (
+                <div className="rounded-md border border-dashed border-border px-3 py-6 text-center text-[12px] text-muted-foreground">
+                  需要 audit:event:list
                 </div>
-                <span className="shrink-0 text-[10px] text-muted-foreground">
-                  {formatRelative(event.occurredAt)}
-                </span>
-              </div>
-            ))}
-            {recentAudit.data?.items.length === 0 && (
-              <div className="py-8 text-center text-[12px] text-muted-foreground">暂无审计事件</div>
-            )}
-          </CardContent>
-        </Card>
+              )}
+              {can('audit:event:list') && recentAudit.isPending && (
+                <div className="space-y-2">
+                  {Array.from({ length: 5 }).map((_, index) => (
+                    <Skeleton key={index} className="h-10 w-full" />
+                  ))}
+                </div>
+              )}
+              <StaggerGroup className="space-y-1">
+                {recentAudit.data?.items.map((event) => (
+                  <StaggerItem
+                    key={event.eventId}
+                    className="flex items-center gap-3 rounded-md px-1.5 py-2 transition-colors hover:bg-muted/50"
+                  >
+                    <span
+                      className={cn(
+                        'size-1.5 shrink-0 rounded-full',
+                        event.result === 'success' ? 'bg-success' : 'bg-destructive',
+                      )}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <span className="truncate font-mono text-[11px]">{event.action}</span>
+                        <span className="shrink-0 text-[10px] text-muted-foreground">{event.actorName}</span>
+                      </div>
+                      <div className="truncate text-[10px] text-muted-foreground">
+                        {event.targetType} / {event.targetId} · {event.ip}
+                      </div>
+                    </div>
+                    <span className="shrink-0 text-[10px] text-muted-foreground">
+                      {formatRelative(event.occurredAt)}
+                    </span>
+                  </StaggerItem>
+                ))}
+              </StaggerGroup>
+              {recentAudit.data?.items.length === 0 && (
+                <div className="py-8 text-center text-[12px] text-muted-foreground">暂无审计事件</div>
+              )}
+            </CardContent>
+          </Card>
+        </Reveal>
 
-        <div className="space-y-4">
-          <Card className="animate-rise">
+        <Reveal delay={0.06}>
+          <Card className="h-full">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-sm">
                 <ShieldCheck className="size-4 text-primary" />
@@ -298,6 +297,12 @@ export function DashboardPage() {
                   <span className="font-medium">{item.value}</span>
                 </div>
               ))}
+              <div className="flex items-center justify-between text-[12px]">
+                <span className="text-muted-foreground">并发上限</span>
+                <span className="font-medium">
+                  {concurrent ? `${concurrent} 个/账号` : '需 system:config:read'}
+                </span>
+              </div>
               {can('system:config:read') && (
                 <Button
                   variant="outline"
@@ -310,16 +315,17 @@ export function DashboardPage() {
               )}
             </CardContent>
           </Card>
+        </Reveal>
+      </div>
 
-          <Card className="animate-rise">
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Reveal>
+          <Card className="h-full">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-sm">
                 <Sparkles className="size-4 text-primary" />
-                布局模式快速切换
+                布局模式
               </CardTitle>
-              <p className="text-[11px] text-muted-foreground">
-                当前：{MODE_META[config.layout].label} · 切换不改变 URL、不重载数据
-              </p>
             </CardHeader>
             <CardContent>
               <div className="grid grid-cols-2 gap-2">
@@ -328,112 +334,76 @@ export function DashboardPage() {
                     key={mode}
                     type="button"
                     onClick={() => switchLayout(mode)}
+                    aria-pressed={config.layout === mode}
                     className={cn(
-                      'rounded-md border px-2.5 py-2 text-left transition-all duration-200',
+                      'rounded-md border px-2.5 py-2 text-left text-[12px] font-medium transition-all duration-200',
                       config.layout === mode
                         ? 'border-primary/60 bg-primary/[0.06] text-primary'
                         : 'border-border hover:border-primary/30 hover:bg-accent/40',
                       switching === mode && 'scale-[0.98]',
                     )}
                   >
-                    <div className="text-[12px] font-medium">{MODE_META[mode].label}</div>
-                    <div className="mt-0.5 line-clamp-1 text-[10px] text-muted-foreground">
-                      {MODE_META[mode].description}
-                    </div>
+                    {MODE_META[mode].label}
                   </button>
                 ))}
               </div>
             </CardContent>
           </Card>
-        </div>
-      </div>
+        </Reveal>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card className="animate-rise">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-sm">
-              <CheckCircle2 className="size-4 text-primary" />
-              M1 已落地能力
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="grid gap-2 sm:grid-cols-2">
-            {[
-              ['UI-01', 'shadcn 令牌体系与深浅色'],
-              ['UI-02', '四布局配置引擎（三级合并）'],
-              ['UI-03', 'Motion + CSS 动效与开关'],
-              ['AUTH-06', '首次/过期/重置强制改密'],
-              ['OPS-08', 'Web 安装向导与一次性令牌'],
-              ['AUDIT-03', '审计链与批次签名校验'],
-            ].map(([code, label], index) => (
-              <div
-                key={code}
-                className="flex animate-rise items-center gap-2 rounded-md border border-border/70 px-2.5 py-2 stagger"
-                style={{ '--stagger-index': index } as React.CSSProperties}
-              >
-                <span className="rounded bg-primary/10 px-1.5 py-0.5 font-mono text-[10px] text-primary">
-                  {code}
-                </span>
-                <span className="text-[11px]">{label}</span>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-
-        <Card className="animate-rise">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-sm">
-              <Clock3 className="size-4 text-primary" />
-              许可与版本
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {license.data ? (
-              <>
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between text-[11px]">
-                    <span className="text-muted-foreground">授权用户</span>
-                    <span className="tabular">
-                      {license.data.userCount} / {license.data.maxUsers}
-                    </span>
+        <Reveal delay={0.06}>
+          <Card className="h-full">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-sm">
+                <Clock3 className="size-4 text-primary" />
+                许可与版本
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {license.data ? (
+                <>
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="text-muted-foreground">授权用户</span>
+                      <span className="tabular">
+                        {license.data.userCount} / {license.data.maxUsers}
+                      </span>
+                    </div>
+                    <Progress value={usage} className="h-1.5" />
                   </div>
-                  <Progress value={usage} className="h-1.5" />
+                  <div className="grid grid-cols-2 gap-2 text-[11px]">
+                    <div>
+                      <div className="text-muted-foreground">许可类型</div>
+                      <div className="font-medium">{license.data.licenseType}</div>
+                    </div>
+                    <div>
+                      <div className="text-muted-foreground">到期时间</div>
+                      <div className="font-medium">{formatDate(license.data.expiresAt)}</div>
+                    </div>
+                    <div className="col-span-2">
+                      <div className="text-muted-foreground">授权主体</div>
+                      <div className="font-medium">{license.data.licensedTo || '—'}</div>
+                    </div>
+                  </div>
+                  {can('system:license:read') && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="w-full"
+                      onClick={() => navigate('/system/license')}
+                    >
+                      查看许可详情
+                    </Button>
+                  )}
+                </>
+              ) : (
+                <div className="py-6 text-center text-[12px] text-muted-foreground">
+                  {can('system:license:read') ? '加载中…' : '需要 system:license:read'}
                 </div>
-                <div className="grid grid-cols-2 gap-2 text-[11px]">
-                  <div>
-                    <div className="text-muted-foreground">许可类型</div>
-                    <div className="font-medium">{license.data.licenseType}</div>
-                  </div>
-                  <div>
-                    <div className="text-muted-foreground">到期时间</div>
-                    <div className="font-medium">{formatDate(license.data.expiresAt)}</div>
-                  </div>
-                  <div className="col-span-2">
-                    <div className="text-muted-foreground">授权主体</div>
-                    <div className="font-medium">{license.data.licensedTo || '—'}</div>
-                  </div>
-                </div>
-                {can('system:license:read') && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="w-full"
-                    onClick={() => navigate('/system/license')}
-                  >
-                    查看许可详情
-                  </Button>
-                )}
-              </>
-            ) : (
-              <div className="py-6 text-center text-[12px] text-muted-foreground">
-                {can('system:license:read') ? '加载中…' : '需要 system:license:read'}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-
-      <div className="text-[10px] text-muted-foreground">
-        最近刷新：{formatDateTime(new Date().toISOString())} · 数据缓存 20 秒，切换布局不会触发重新请求
+              )}
+            </CardContent>
+          </Card>
+        </Reveal>
       </div>
     </div>
   )

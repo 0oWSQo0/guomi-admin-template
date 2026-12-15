@@ -1,21 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import {
-  ArrowRight,
-  KeyRound,
-  LogIn,
-  MonitorSmartphone,
-  ScrollText,
-  ServerCog,
-  Sliders,
-  Wrench,
-} from 'lucide-react'
-import { useState, type CSSProperties } from 'react'
+import { ArrowRight, ShieldAlert, Wrench } from 'lucide-react'
+import { useState } from 'react'
 import { toast } from 'sonner'
 
-import { EmptyState, ErrorState, ForbiddenState, PageHeader } from '@/components/common/states'
+import { ForbiddenState } from '@/components/common/states'
+import { DataTable, type ColumnDef, type FilterDef, type RowAction } from '@/components/data-table'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
   Dialog,
@@ -28,14 +19,12 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Skeleton } from '@/components/ui/skeleton'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { ApiError } from '@/lib/api/client'
 import { api } from '@/lib/api/endpoints'
 import type { ConfigItem } from '@/lib/api/types'
 import { cn, formatDateTime } from '@/lib/utils'
 import { usePermission } from '@/stores/auth'
+import { usePersistentFilters } from '@/stores/filters'
 
 /** 与后端 ranges 保持一致，越界就地禁止保存。 */
 const RANGES: Record<string, [number, number]> = {
@@ -72,36 +61,45 @@ const LABELS: Record<string, string> = {
   'system.bootstrap_completed': '初始超管已完成降权',
 }
 
-const GROUPS = [
+const OTHER_GROUP = '其他'
+
+const GROUPS: { title: string; match: (key: string) => boolean }[] = [
+  { title: '口令策略', match: (key) => key.startsWith('security.password.') },
+  { title: '登录与锁定', match: (key) => key.startsWith('security.login.') },
+  { title: '会话控制', match: (key) => key.startsWith('security.session.') },
+  { title: '审计留存与锚定', match: (key) => key.startsWith('audit.') },
+  { title: '系统与密码服务', match: (key) => key.startsWith('system.') || key.startsWith('crypto.') },
+]
+
+type RiskKey = 'sensitive' | 'normal' | 'readonly'
+
+const RISK_META: Record<RiskKey, { label: string; variant: 'warning' | 'secondary' | 'outline' }> = {
+  sensitive: { label: '安全参数', variant: 'warning' },
+  normal: { label: '常规参数', variant: 'secondary' },
+  readonly: { label: '只读', variant: 'outline' },
+}
+
+const FILTERS: FilterDef[] = [
+  { kind: 'text', id: 'keyword', label: '关键字', placeholder: '键或名称', width: '11rem' },
   {
-    title: '口令策略',
-    description: '口令复杂度、有效期与历史复用限制',
-    icon: KeyRound,
-    match: (key: string) => key.startsWith('security.password.'),
+    kind: 'select',
+    id: 'group',
+    label: '分类',
+    allLabel: '全部分类',
+    options: [
+      ...GROUPS.map((group) => ({ value: group.title, label: group.title })),
+      { value: OTHER_GROUP, label: OTHER_GROUP },
+    ],
   },
   {
-    title: '登录与锁定',
-    description: '连续失败锁定阈值与锁定时长',
-    icon: LogIn,
-    match: (key: string) => key.startsWith('security.login.'),
-  },
-  {
-    title: '会话控制',
-    description: '空闲超时、绝对有效期与并发上限',
-    icon: MonitorSmartphone,
-    match: (key: string) => key.startsWith('security.session.'),
-  },
-  {
-    title: '审计留存与锚定',
-    description: '在线留存天数与批次签名条数',
-    icon: ScrollText,
-    match: (key: string) => key.startsWith('audit.'),
-  },
-  {
-    title: '系统与密码服务',
-    description: '密码服务模式、版本与初始化状态（只读）',
-    icon: ServerCog,
-    match: (key: string) => key.startsWith('system.') || key.startsWith('crypto.'),
+    kind: 'select',
+    id: 'risk',
+    label: '风险',
+    allLabel: '全部风险',
+    options: (Object.keys(RISK_META) as RiskKey[]).map((key) => ({
+      value: key,
+      label: RISK_META[key].label,
+    })),
   },
 ]
 
@@ -115,6 +113,15 @@ function isBooleanKey(key: string) {
 
 function isSensitive(key: string) {
   return key.startsWith('security.') || key.startsWith('audit.')
+}
+
+function groupOf(key: string) {
+  return GROUPS.find((group) => group.match(key))?.title ?? OTHER_GROUP
+}
+
+function riskOf(key: string): RiskKey {
+  if (isReadOnly(key)) return 'readonly'
+  return isSensitive(key) ? 'sensitive' : 'normal'
 }
 
 function validateValue(key: string, value: string): string | null {
@@ -147,6 +154,11 @@ function renderValue(key: string, value: string) {
 export function ConfigPage() {
   const can = usePermission()
   const queryClient = useQueryClient()
+  const { filters, setFilter, resetFilters } = usePersistentFilters('/system/config', {
+    keyword: '',
+    group: '',
+    risk: '',
+  })
   const [editing, setEditing] = useState<ConfigItem | null>(null)
   const [draft, setDraft] = useState('')
   const [ack, setAck] = useState(false)
@@ -178,16 +190,16 @@ export function ConfigPage() {
 
   if (!allowed) return <ForbiddenState permission="system:config:read" />
 
-  const items = configs.data ?? []
-  const groups = GROUPS.map((group) => ({
-    ...group,
-    items: items.filter((item) => group.match(item.key)),
-  })).filter((group) => group.items.length > 0)
-
-  const matched = new Set(
-    GROUPS.flatMap((group) => items.filter((item) => group.match(item.key)).map((item) => item.key)),
-  )
-  const others = items.filter((item) => !matched.has(item.key))
+  const keyword = filters.keyword.trim().toLowerCase()
+  const items = (configs.data ?? []).filter((item) => {
+    if (keyword) {
+      const label = (LABELS[item.key] ?? '').toLowerCase()
+      if (!item.key.toLowerCase().includes(keyword) && !label.includes(keyword)) return false
+    }
+    if (filters.group && groupOf(item.key) !== filters.group) return false
+    if (filters.risk && riskOf(item.key) !== filters.risk) return false
+    return true
+  })
 
   const openEditor = (item: ConfigItem) => {
     update.reset()
@@ -205,156 +217,90 @@ export function ConfigPage() {
     Boolean(editing) && !invalid && !unchanged && (!needAck || ack) && !update.isPending && canUpdate
   const range = editing ? RANGES[editing.key] : undefined
 
-  const renderTable = (rows: ConfigItem[]) => (
-    <CardContent className="px-0">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead className="pl-5">参数名</TableHead>
-            <TableHead>当前值</TableHead>
-            <TableHead>说明</TableHead>
-            <TableHead>最近修改</TableHead>
-            <TableHead className="pr-5 text-right">操作</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {rows.map((item) => {
-            const readOnly = isReadOnly(item.key)
-            return (
-              <TableRow key={item.key} className={cn('text-[12px]', readOnly && 'text-muted-foreground')}>
-                <TableCell className="pl-5">
-                  <div className="font-medium">{LABELS[item.key] ?? item.key}</div>
-                  <div className="font-mono text-[10px] text-muted-foreground">{item.key}</div>
-                </TableCell>
-                <TableCell>{renderValue(item.key, item.value)}</TableCell>
-                <TableCell className="max-w-[280px] text-[11px] text-muted-foreground">
-                  {item.description || '—'}
-                </TableCell>
-                <TableCell className="whitespace-nowrap text-[11px]">
-                  <div>{item.updatedBy || '—'}</div>
-                  <div className="text-[10px] text-muted-foreground">{formatDateTime(item.updatedAt)}</div>
-                </TableCell>
-                <TableCell className="pr-5 text-right">
-                  {readOnly ? (
-                    <div className="flex items-center justify-end gap-2">
-                      <Badge variant="outline" className="font-normal">
-                        只读
-                      </Badge>
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <span tabIndex={0}>
-                            <Button variant="outline" size="sm" disabled>
-                              <Wrench className="size-3.5" />
-                              修改
-                            </Button>
-                          </span>
-                        </TooltipTrigger>
-                        <TooltipContent>该参数由系统维护，不允许在此修改</TooltipContent>
-                      </Tooltip>
-                    </div>
-                  ) : canUpdate ? (
-                    <Button variant="outline" size="sm" onClick={() => openEditor(item)}>
-                      <Wrench className="size-3.5" />
-                      修改
-                    </Button>
-                  ) : (
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <span tabIndex={0}>
-                          <Button variant="outline" size="sm" disabled>
-                            <Wrench className="size-3.5" />
-                            修改
-                          </Button>
-                        </span>
-                      </TooltipTrigger>
-                      <TooltipContent>需要 system:config:update 权限</TooltipContent>
-                    </Tooltip>
-                  )}
-                </TableCell>
-              </TableRow>
-            )
-          })}
-        </TableBody>
-      </Table>
-    </CardContent>
-  )
+  const columns: ColumnDef<ConfigItem>[] = [
+    {
+      id: 'key',
+      header: '键',
+      sortValue: (row) => row.key,
+      cell: (row) => (
+        <div className="min-w-0">
+          <div className="font-medium">{LABELS[row.key] ?? row.key}</div>
+          <div className="truncate font-mono text-[10px] text-muted-foreground">{row.key}</div>
+        </div>
+      ),
+    },
+    { id: 'value', header: '值', cell: (row) => renderValue(row.key, row.value) },
+    {
+      id: 'risk',
+      header: '分类 / 风险',
+      sortValue: (row) => groupOf(row.key),
+      cell: (row) => {
+        const risk = RISK_META[riskOf(row.key)]
+        return (
+          <div className="flex items-center gap-1.5">
+            <span className="text-[11px] text-muted-foreground">{groupOf(row.key)}</span>
+            <Badge variant={risk.variant} className="font-normal">
+              {risk.label}
+            </Badge>
+          </div>
+        )
+      },
+    },
+    {
+      id: 'updatedAt',
+      header: '更新时间',
+      sortValue: (row) => row.updatedAt,
+      className: 'whitespace-nowrap',
+      cell: (row) => (
+        <>
+          <div className="tabular">{formatDateTime(row.updatedAt)}</div>
+          <div className="text-[10px] text-muted-foreground">{row.updatedBy || '—'}</div>
+        </>
+      ),
+    },
+  ]
+
+  const actions: RowAction<ConfigItem>[] = [
+    {
+      id: 'edit',
+      label: '编辑',
+      icon: Wrench,
+      inline: true,
+      permission: 'system:config:update',
+      disabled: (row) => (isReadOnly(row.key) ? '该参数由系统维护，不允许修改' : false),
+      onSelect: openEditor,
+    },
+  ]
 
   return (
-    <div className="space-y-5">
-      <PageHeader
-        eyebrow="SYS · 安全基线"
-        title="安全基线"
-        description="参数变更会记录变更前后值并写入审计；security.* 与 audit.* 属安全参数，需二次确认；取值范围由前后端一致校验，越界禁止保存。"
+    <div className="space-y-4">
+      <div className="flex items-start gap-2 rounded-lg border border-warning/35 bg-warning/10 px-3.5 py-2.5 text-[12px] text-warning">
+        <ShieldAlert className="mt-0.5 size-4 shrink-0" />
+        <span className="text-muted-foreground">
+          安全参数（security.* / audit.*）变更需二次确认，变更前后值写入审计；只读参数由系统维护。
+        </span>
+      </div>
+
+      <DataTable
+        columns={columns}
+        rows={configs.data ? items : undefined}
+        rowKey={(row) => row.key}
+        loading={configs.isPending}
+        error={configs.isError ? configs.error : undefined}
+        onRetry={() => void configs.refetch()}
+        empty={{ title: '没有匹配的配置项' }}
+        filters={FILTERS}
+        filterValues={{ keyword: filters.keyword, group: filters.group, risk: filters.risk }}
+        onFilterChange={(id, value) => {
+          if (id === 'keyword') setFilter({ keyword: value })
+          else if (id === 'group') setFilter({ group: value })
+          else if (id === 'risk') setFilter({ risk: value })
+        }}
+        onFilterReset={resetFilters}
+        actions={actions}
+        actionsWidth="w-28"
+        rowClassName={(row) => (isReadOnly(row.key) ? 'text-muted-foreground' : undefined)}
       />
-
-      {configs.isPending && (
-        <Card className="animate-rise">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-sm">
-              <Sliders className="size-4 text-primary" />
-              正在加载安全基线
-            </CardTitle>
-          </CardHeader>
-          <div className="space-y-2 px-5">
-            {Array.from({ length: 6 }).map((_, index) => (
-              <Skeleton key={index} className="h-10 w-full" />
-            ))}
-          </div>
-        </Card>
-      )}
-
-      {configs.isError && (
-        <Card className="animate-rise">
-          <CardContent className="pt-1">
-            <ErrorState error={configs.error} onRetry={() => void configs.refetch()} />
-          </CardContent>
-        </Card>
-      )}
-
-      {configs.data && items.length === 0 && (
-        <Card className="animate-rise">
-          <EmptyState
-            title="暂无安全基线参数"
-            description="服务端未返回任何配置项，请确认初始化迁移已执行。"
-          />
-        </Card>
-      )}
-
-      {configs.data &&
-        groups.map((group, index) => {
-          const Icon = group.icon
-          return (
-            <Card
-              key={group.title}
-              className="animate-rise overflow-hidden stagger"
-              style={{ '--stagger-index': index } as CSSProperties}
-            >
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-sm">
-                  <Icon className="size-4 text-primary" />
-                  {group.title}
-                  <span className="text-[11px] font-normal text-muted-foreground">
-                    {group.items.length} 项
-                  </span>
-                </CardTitle>
-                <p className="text-[11px] text-muted-foreground">{group.description}</p>
-              </CardHeader>
-              {renderTable(group.items)}
-            </Card>
-          )
-        })}
-
-      {configs.data && others.length > 0 && (
-        <Card className="animate-rise overflow-hidden">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-sm">
-              <Sliders className="size-4 text-primary" />
-              其他参数
-            </CardTitle>
-          </CardHeader>
-          {renderTable(others)}
-        </Card>
-      )}
 
       <Dialog
         open={Boolean(editing)}
@@ -364,10 +310,7 @@ export function ConfigPage() {
       >
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Wrench className="size-4 text-primary" />
-              修改安全参数
-            </DialogTitle>
+            <DialogTitle>修改参数</DialogTitle>
             <DialogDescription>
               {editing ? `${LABELS[editing.key] ?? editing.key} · ${editing.key}` : ''}
             </DialogDescription>

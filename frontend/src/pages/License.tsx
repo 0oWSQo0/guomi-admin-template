@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { BadgeCheck, CalendarClock, Info, KeyRound, ShieldCheck, Upload, Users } from 'lucide-react'
-import { useState, type CSSProperties } from 'react'
+import { Info, KeyRound, Upload, Users } from 'lucide-react'
+import { useState } from 'react'
 import { toast } from 'sonner'
 
 import { KeyValue } from '@/components/common/brand'
-import { ErrorState, ForbiddenState, LoadingBlock, PageHeader } from '@/components/common/states'
+import { ErrorState, ForbiddenState, LoadingBlock } from '@/components/common/states'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -56,10 +56,7 @@ function LicenseSummary({ license }: { license: LicenseView }) {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="text-lg font-semibold tracking-tight">{license.licenseType || '—'}</div>
-        <Badge variant="secondary" className="font-normal">
-          示例口径
-        </Badge>
+        <div className="text-sm font-medium">{license.licenseType || '—'}</div>
         {license.expired ? (
           <Badge variant="destructive" className="font-normal">
             已过期
@@ -212,45 +209,28 @@ export function LicensePage() {
   )
 
   return (
-    <div className="space-y-5">
-      <PageHeader
-        eyebrow="OPS · 授权"
-        title="许可与版本"
-        description="查看授权主体、授权用户上限与到期状态，并导入新的许可密钥；导入行为会写入审计。"
-        actions={
-          canImport ? (
-            importButton
-          ) : (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <span tabIndex={0}>{importButton}</span>
-              </TooltipTrigger>
-              <TooltipContent>需要 system:license:update 权限</TooltipContent>
-            </Tooltip>
-          )
-        }
-      />
-
-      <div className="flex items-start gap-2 rounded-lg border border-warning/35 bg-warning/10 px-3.5 py-2.5 text-[12px]">
-        <Info className="mt-0.5 size-4 shrink-0 text-warning" />
+    <div className="space-y-4">
+      <div className="flex items-start gap-2 rounded-lg border border-warning/35 bg-warning/10 px-3.5 py-2.5 text-[12px] text-warning">
+        <Info className="mt-0.5 size-4 shrink-0" />
         <span className="text-muted-foreground">
-          许可类型枚举与授权用户数单位待产品确认（P-05），界面按“示例”口径展示，不作为最终枚举依据。
+          许可类型枚举与授权用户数单位待产品确认（P-05），当前按示例口径展示。
         </span>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <Card
-          className="animate-rise stagger lg:col-span-2"
-          style={{ '--stagger-index': 0 } as CSSProperties}
-        >
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-sm">
-              <BadgeCheck className="size-4 text-primary" />
-              许可信息
-            </CardTitle>
-            <p className="text-[11px] text-muted-foreground">
-              授权数单位与枚举以产品确认为准；过期后仅收紧写入能力，历史数据保留。
-            </p>
+        <Card className="animate-rise stagger lg:col-span-2">
+          <CardHeader className="flex-row items-center justify-between gap-2">
+            <CardTitle className="text-sm">许可信息</CardTitle>
+            {canImport ? (
+              importButton
+            ) : (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span tabIndex={0}>{importButton}</span>
+                </TooltipTrigger>
+                <TooltipContent>需要 system:license:update 权限</TooltipContent>
+              </Tooltip>
+            )}
           </CardHeader>
           <CardContent>
             {license.isPending && <LoadingBlock rows={4} className="p-0" />}
@@ -261,12 +241,9 @@ export function LicensePage() {
           </CardContent>
         </Card>
 
-        <Card className="animate-rise stagger" style={{ '--stagger-index': 1 } as CSSProperties}>
+        <Card className="animate-rise stagger">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-sm">
-              <ShieldCheck className="size-4 text-primary" />
-              版本信息
-            </CardTitle>
+            <CardTitle className="text-sm">版本信息</CardTitle>
           </CardHeader>
           <CardContent>
             {version.isPending && <LoadingBlock rows={4} className="p-0" />}
@@ -294,12 +271,6 @@ export function LicensePage() {
                   ))}
               </div>
             )}
-            {version.data && (
-              <div className="mt-2 flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                <CalendarClock className="size-3" />
-                取自 /api/v1/version（免鉴权探活接口）
-              </div>
-            )}
           </CardContent>
         </Card>
       </div>
@@ -307,10 +278,7 @@ export function LicensePage() {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[86vh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Upload className="size-4 text-primary" />
-              导入许可
-            </DialogTitle>
+            <DialogTitle>导入许可</DialogTitle>
             <DialogDescription>
               许可密钥仅提交一次，后端加密存储且不回显；导入成功后立即生效并写入审计。
             </DialogDescription>
@@ -323,7 +291,7 @@ export function LicensePage() {
               </Label>
               <Input
                 id="license-type"
-                placeholder="示例：正式版（示例）"
+                placeholder="许可类型"
                 value={form.licenseType}
                 aria-invalid={Boolean(errors.licenseType)}
                 onChange={(event) => setForm((prev) => ({ ...prev, licenseType: event.target.value }))}
@@ -337,7 +305,7 @@ export function LicensePage() {
               </Label>
               <Input
                 id="license-to"
-                placeholder="示例：示例单位 · 某某科技有限公司"
+                placeholder="授权单位名称"
                 value={form.licensedTo}
                 aria-invalid={Boolean(errors.licensedTo)}
                 onChange={(event) => setForm((prev) => ({ ...prev, licensedTo: event.target.value }))}

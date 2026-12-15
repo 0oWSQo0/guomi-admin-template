@@ -1,18 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
-import { ChevronRight, Info, KeyRound, Layers, ListTree, Search } from 'lucide-react'
-import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import { ChevronRight, Info } from 'lucide-react'
+import { useMemo, useState } from 'react'
 
-import { EmptyState, ErrorState, ForbiddenState, PageHeader } from '@/components/common/states'
+import { ForbiddenState } from '@/components/common/states'
+import { DataTable, type ColumnDef, type FilterDef } from '@/components/data-table'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Skeleton } from '@/components/ui/skeleton'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { api } from '@/lib/api/endpoints'
-import type { MenuNode } from '@/lib/api/types'
+import type { MenuNode, PermissionItem } from '@/lib/api/types'
 import { cn } from '@/lib/utils'
 import { usePermission } from '@/stores/auth'
 
@@ -28,44 +24,14 @@ const TYPE_LABEL: Record<string, string> = {
   menu: '菜单',
 }
 
+type MenuRow = { node: MenuNode; depth: number }
+
 function moduleLabel(module: string) {
   return MODULE_LABEL[module] ?? module
 }
 
 function flattenMenus(nodes: MenuNode[]): MenuNode[] {
   return nodes.flatMap((node) => [node, ...flattenMenus(node.children)])
-}
-
-function StatCard({
-  label,
-  value,
-  hint,
-  icon: Icon,
-  index,
-}: {
-  label: string
-  value: ReactNode
-  hint: string
-  icon: React.ComponentType<{ className?: string }>
-  index: number
-}) {
-  return (
-    <Card
-      className="animate-rise stagger gap-3 py-4 transition-shadow hover:shadow-md"
-      style={{ '--stagger-index': index } as CSSProperties}
-    >
-      <CardContent className="space-y-2">
-        <div className="flex items-center justify-between">
-          <span className="text-[11px] tracking-wide text-muted-foreground">{label}</span>
-          <span className="flex size-7 items-center justify-center rounded-md bg-primary/10 text-primary">
-            <Icon className="size-3.5" />
-          </span>
-        </div>
-        <div className="text-2xl font-semibold tracking-tight tabular">{value}</div>
-        <div className="text-[11px] text-muted-foreground">{hint}</div>
-      </CardContent>
-    </Card>
-  )
 }
 
 export function MenusPage() {
@@ -88,20 +54,13 @@ export function MenusPage() {
   const [tab, setTab] = useState('tree')
   const [collapsedIds, setCollapsedIds] = useState<number[]>([])
   const [keyword, setKeyword] = useState('')
-  const [moduleFilter, setModuleFilter] = useState('all')
+  const [moduleFilter, setModuleFilter] = useState('')
 
   const allMenus = useMemo(() => flattenMenus(menusQuery.data ?? []), [menusQuery.data])
   const permissions = useMemo(() => catalogQuery.data?.permissions ?? [], [catalogQuery.data])
 
-  const moduleCount = useMemo(() => {
-    const modules = new Set<string>()
-    for (const menu of allMenus) if (menu.module) modules.add(menu.module)
-    for (const item of permissions) if (item.module) modules.add(item.module)
-    return modules.size
-  }, [allMenus, permissions])
-
   const visibleRows = useMemo(() => {
-    const rows: Array<{ node: MenuNode; depth: number }> = []
+    const rows: MenuRow[] = []
     const walk = (nodes: MenuNode[], depth: number) => {
       for (const node of nodes) {
         rows.push({ node, depth })
@@ -120,7 +79,7 @@ export function MenusPage() {
   const filteredPermissions = useMemo(() => {
     const kw = keyword.trim().toLowerCase()
     return permissions.filter((item) => {
-      if (moduleFilter !== 'all' && item.module !== moduleFilter) return false
+      if (moduleFilter && item.module !== moduleFilter) return false
       if (!kw) return true
       return item.code.toLowerCase().includes(kw) || item.name.toLowerCase().includes(kw)
     })
@@ -132,47 +91,137 @@ export function MenusPage() {
 
   if (!allowed) return <ForbiddenState permission="system:menu:list" />
 
+  const treeColumns: ColumnDef<MenuRow>[] = [
+    {
+      id: 'name',
+      header: '名称',
+      className: 'min-w-[260px]',
+      cell: ({ node, depth }) => {
+        const hasChildren = node.children.length > 0
+        const collapsed = collapsedIds.includes(node.id)
+        return (
+          <span className="flex items-center gap-1" style={{ paddingLeft: depth * 16 }}>
+            {hasChildren ? (
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="size-5 shrink-0"
+                aria-label={collapsed ? `展开 ${node.name}` : `收起 ${node.name}`}
+                aria-expanded={!collapsed}
+                onClick={() => toggleCollapse(node.id)}
+              >
+                <ChevronRight
+                  className={cn('size-3.5 transition-transform duration-200', !collapsed && 'rotate-90')}
+                />
+              </Button>
+            ) : (
+              <span className="size-5 shrink-0" />
+            )}
+            <span className="text-[12px] whitespace-nowrap">{node.name}</span>
+          </span>
+        )
+      },
+    },
+    {
+      id: 'code',
+      header: '编码',
+      className: 'font-mono text-[11px] text-muted-foreground',
+      cell: (row) => row.node.code,
+    },
+    {
+      id: 'path',
+      header: '路径',
+      className: 'font-mono text-[11px] text-muted-foreground',
+      cell: (row) => row.node.path || '—',
+    },
+    {
+      id: 'type',
+      header: '类型',
+      cell: (row) => (
+        <Badge variant={row.node.type === 'dir' ? 'secondary' : 'outline'}>
+          {row.node.type === 'dir' ? '目录' : '菜单'}
+        </Badge>
+      ),
+    },
+    {
+      id: 'icon',
+      header: '图标',
+      className: 'font-mono text-[11px] text-muted-foreground',
+      cell: (row) => row.node.icon || '—',
+    },
+    {
+      id: 'sort',
+      header: '排序',
+      align: 'right',
+      width: '80px',
+      className: 'tabular text-[11px] text-muted-foreground',
+      cell: (row) => row.node.sort,
+    },
+    {
+      id: 'visible',
+      header: '可见',
+      width: '90px',
+      cell: (row) => (
+        <Badge variant={row.node.visible ? 'success' : 'outline'}>
+          {row.node.visible ? '显示' : '隐藏'}
+        </Badge>
+      ),
+    },
+    {
+      id: 'module',
+      header: '模块',
+      className: 'text-[11px] text-muted-foreground',
+      cell: (row) => moduleLabel(row.node.module),
+    },
+  ]
+
+  const permissionColumns: ColumnDef<PermissionItem>[] = [
+    {
+      id: 'code',
+      header: '权限编码',
+      sortValue: (row) => row.code,
+      className: 'font-mono text-[11px]',
+      cell: (row) => row.code,
+    },
+    {
+      id: 'name',
+      header: '名称',
+      sortValue: (row) => row.name,
+      cell: (row) => row.name,
+    },
+    {
+      id: 'module',
+      header: '模块',
+      sortValue: (row) => row.module,
+      className: 'text-[11px] text-muted-foreground',
+      cell: (row) => moduleLabel(row.module),
+    },
+    {
+      id: 'type',
+      header: '类型',
+      sortValue: (row) => row.type,
+      cell: (row) => <Badge variant="outline">{TYPE_LABEL[row.type] ?? row.type}</Badge>,
+    },
+  ]
+
+  const permissionFilters: FilterDef[] = [
+    { kind: 'text', id: 'keyword', label: '关键字', placeholder: 'code 或名称', width: '11rem' },
+    {
+      kind: 'select',
+      id: 'module',
+      label: '模块',
+      allLabel: '全部模块',
+      options: permissionModules.map((module) => ({ value: module, label: moduleLabel(module) })),
+    },
+  ]
+
   return (
-    <div className="space-y-5">
-      <PageHeader
-        eyebrow="身份与权限 · AUTHZ-01"
-        title="菜单与权限"
-        description="菜单与权限点在构建期随模块注册（路由、菜单、权限码同源声明），运行期按当前账号的授权装配导航与按钮，不做远程模块加载。"
-      />
-
-      <div className="flex items-start gap-2 rounded-lg border border-info/30 bg-info/10 px-3.5 py-2.5 text-[12px]">
-        <Info className="mt-0.5 size-4 shrink-0 text-info" />
-        <div>
-          <div className="font-medium text-info">M1 只读：契约未覆盖菜单与权限点写入</div>
-          <div className="text-muted-foreground">
-            当前 OpenAPI
-            契约（1.0.0-M1）仅提供菜单查询与权限点目录，未定义菜单/权限点的增删改接口，因此本页不提供新增或编辑入口；模块变更需随版本发布（构建期注册）。
-          </div>
-        </div>
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-3">
-        <StatCard
-          index={0}
-          label="菜单数"
-          icon={ListTree}
-          value={menusQuery.isPending ? '—' : allMenus.length}
-          hint="含目录（dir）与菜单（menu）节点"
-        />
-        <StatCard
-          index={1}
-          label="权限点数"
-          icon={KeyRound}
-          value={catalogQuery.isPending ? '—' : permissions.length}
-          hint="接口与按钮级权限码总量"
-        />
-        <StatCard
-          index={2}
-          label="模块数"
-          icon={Layers}
-          value={menusQuery.isPending && catalogQuery.isPending ? '—' : moduleCount}
-          hint="菜单与权限点覆盖的注册模块"
-        />
+    <div className="space-y-4">
+      <div className="flex items-start gap-2 rounded-lg border border-warning/35 bg-warning/10 px-3.5 py-2.5 text-[12px]">
+        <Info className="mt-0.5 size-4 shrink-0 text-warning" />
+        <span className="text-muted-foreground">
+          当前契约只提供菜单与权限点查询，节点随构建期注册表发布，本页不提供写入入口。
+        </span>
       </div>
 
       <Tabs value={tab} onValueChange={setTab}>
@@ -182,16 +231,16 @@ export function MenusPage() {
         </TabsList>
 
         <TabsContent value="tree">
-          <Card className="animate-rise gap-0 py-0">
-            <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 border-b border-border py-3">
-              <CardTitle className="flex items-center gap-2 text-sm">
-                <ListTree className="size-4 text-primary" />
-                菜单树
-                <span className="text-[11px] font-normal text-muted-foreground">
-                  共 {allMenus.length} 个节点
-                </span>
-              </CardTitle>
-              <div className="flex items-center gap-1.5">
+          <DataTable
+            columns={treeColumns}
+            rows={menusQuery.data ? visibleRows : undefined}
+            rowKey={(row) => row.node.id}
+            loading={menusQuery.isPending}
+            error={menusQuery.isError ? menusQuery.error : undefined}
+            onRetry={() => void menusQuery.refetch()}
+            empty={{ title: '暂无菜单' }}
+            toolbarLeading={
+              <>
                 <Button
                   variant="outline"
                   size="sm"
@@ -212,190 +261,41 @@ export function MenusPage() {
                 >
                   全部收起
                 </Button>
-              </div>
-            </CardHeader>
-
-            <CardContent className="py-2">
-              {menusQuery.isPending && (
-                <div className="space-y-2 p-3">
-                  {Array.from({ length: 6 }).map((_, index) => (
-                    <Skeleton key={index} className="h-8 w-full" />
-                  ))}
-                </div>
-              )}
-
-              {menusQuery.isError && (
-                <ErrorState compact error={menusQuery.error} onRetry={() => void menusQuery.refetch()} />
-              )}
-
-              {menusQuery.isSuccess && allMenus.length === 0 && (
-                <EmptyState title="暂无菜单" description="后端未返回任何菜单节点。" />
-              )}
-
-              {allMenus.length > 0 && (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>名称</TableHead>
-                      <TableHead>编码</TableHead>
-                      <TableHead>路径</TableHead>
-                      <TableHead>类型</TableHead>
-                      <TableHead>图标</TableHead>
-                      <TableHead className="text-right">排序</TableHead>
-                      <TableHead>可见</TableHead>
-                      <TableHead>模块</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {visibleRows.map(({ node, depth }) => {
-                      const hasChildren = node.children.length > 0
-                      const collapsed = collapsedIds.includes(node.id)
-                      return (
-                        <TableRow key={node.id}>
-                          <TableCell>
-                            <span className="flex items-center gap-1.5" style={{ paddingLeft: depth * 16 }}>
-                              {hasChildren ? (
-                                <button
-                                  type="button"
-                                  aria-label={collapsed ? `展开 ${node.name}` : `收起 ${node.name}`}
-                                  onClick={() => toggleCollapse(node.id)}
-                                  className="flex size-4 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:text-foreground"
-                                >
-                                  <ChevronRight
-                                    className={cn(
-                                      'size-3.5 transition-transform duration-200',
-                                      !collapsed && 'rotate-90',
-                                    )}
-                                  />
-                                </button>
-                              ) : (
-                                <span className="size-4 shrink-0" />
-                              )}
-                              <span className="text-[12px] whitespace-nowrap">{node.name}</span>
-                            </span>
-                          </TableCell>
-                          <TableCell className="font-mono text-[11px] text-muted-foreground">
-                            {node.code}
-                          </TableCell>
-                          <TableCell className="font-mono text-[11px] text-muted-foreground">
-                            {node.path || '—'}
-                          </TableCell>
-                          <TableCell>
-                            <Badge variant={node.type === 'dir' ? 'secondary' : 'outline'}>
-                              {node.type === 'dir' ? '目录' : '菜单'}
-                            </Badge>
-                          </TableCell>
-                          <TableCell className="font-mono text-[11px] text-muted-foreground">
-                            {node.icon || '—'}
-                          </TableCell>
-                          <TableCell className="text-right tabular text-[11px] text-muted-foreground">
-                            {node.sort}
-                          </TableCell>
-                          <TableCell>
-                            <Badge variant={node.visible ? 'success' : 'outline'}>
-                              {node.visible ? '显示' : '隐藏'}
-                            </Badge>
-                          </TableCell>
-                          <TableCell className="text-[11px] text-muted-foreground">
-                            {moduleLabel(node.module)}
-                          </TableCell>
-                        </TableRow>
-                      )
-                    })}
-                  </TableBody>
-                </Table>
-              )}
-            </CardContent>
-          </Card>
+              </>
+            }
+            toolbar={
+              <span className="text-[11px] text-muted-foreground">共 {allMenus.length} 个节点</span>
+            }
+          />
         </TabsContent>
 
         <TabsContent value="permissions">
-          <Card className="animate-rise gap-0 py-0">
-            <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 border-b border-border py-3">
-              <CardTitle className="flex items-center gap-2 text-sm">
-                <KeyRound className="size-4 text-primary" />
-                权限点目录
-                <span className="text-[11px] font-normal text-muted-foreground">
-                  {filteredPermissions.length} / {permissions.length}
-                </span>
-              </CardTitle>
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="relative">
-                  <Search className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-                  <Input
-                    value={keyword}
-                    onChange={(event) => setKeyword(event.target.value)}
-                    placeholder="按 code 或名称过滤"
-                    className="h-8 w-52 pl-7 text-[12px]"
-                  />
-                </div>
-                <Select value={moduleFilter} onValueChange={setModuleFilter}>
-                  <SelectTrigger size="sm" className="w-36 text-[12px]">
-                    <SelectValue placeholder="全部模块" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">全部模块</SelectItem>
-                    {permissionModules.map((module) => (
-                      <SelectItem key={module} value={module}>
-                        {moduleLabel(module)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </CardHeader>
-
-            <CardContent className="py-2">
-              {catalogQuery.isPending && (
-                <div className="space-y-2 p-3">
-                  {Array.from({ length: 6 }).map((_, index) => (
-                    <Skeleton key={index} className="h-8 w-full" />
-                  ))}
-                </div>
-              )}
-
-              {catalogQuery.isError && (
-                <ErrorState compact error={catalogQuery.error} onRetry={() => void catalogQuery.refetch()} />
-              )}
-
-              {catalogQuery.isSuccess && filteredPermissions.length === 0 && (
-                <EmptyState title="没有匹配的权限点" description="请调整关键词或模块筛选条件后重试。" />
-              )}
-
-              {filteredPermissions.length > 0 && (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>权限编码</TableHead>
-                      <TableHead>名称</TableHead>
-                      <TableHead>模块</TableHead>
-                      <TableHead>类型</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {filteredPermissions.map((item) => (
-                      <TableRow key={item.code}>
-                        <TableCell className="font-mono text-[11px]">{item.code}</TableCell>
-                        <TableCell className="text-[12px]">{item.name}</TableCell>
-                        <TableCell className="text-[11px] text-muted-foreground">
-                          {moduleLabel(item.module)}
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant="outline">{TYPE_LABEL[item.type] ?? item.type}</Badge>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              )}
-            </CardContent>
-          </Card>
+          <DataTable
+            columns={permissionColumns}
+            rows={catalogQuery.data ? filteredPermissions : undefined}
+            rowKey={(row) => row.code}
+            loading={catalogQuery.isPending}
+            error={catalogQuery.isError ? catalogQuery.error : undefined}
+            onRetry={() => void catalogQuery.refetch()}
+            empty={{ title: '没有匹配的权限点' }}
+            filters={permissionFilters}
+            filterValues={{ keyword, module: moduleFilter }}
+            onFilterChange={(id, value) => {
+              if (id === 'keyword') setKeyword(value)
+              else setModuleFilter(value)
+            }}
+            onFilterReset={() => {
+              setKeyword('')
+              setModuleFilter('')
+            }}
+            toolbar={
+              <span className="text-[11px] text-muted-foreground">
+                {filteredPermissions.length} / {permissions.length}
+              </span>
+            }
+          />
         </TabsContent>
       </Tabs>
-
-      <div className="text-[10px] text-muted-foreground">
-        新增模块或权限点时需同步更新构建期注册表与后端 seed，前端不提供运行期写入口。
-      </div>
     </div>
   )
 }

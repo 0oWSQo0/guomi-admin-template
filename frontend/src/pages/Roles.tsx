@@ -1,20 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import {
-  KeyRound,
-  ListTree,
-  LockKeyhole,
-  Pencil,
-  Plus,
-  ShieldCheck,
-  Sparkles,
-  Trash2,
-  Users,
-} from 'lucide-react'
-import { useState, type CSSProperties, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { Pencil, Plus, RefreshCw, ShieldAlert, ShieldCheck, Trash2 } from 'lucide-react'
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 
-import { EmptyState, ErrorState, ForbiddenState, PageHeader } from '@/components/common/states'
+import { ForbiddenState } from '@/components/common/states'
+import {
+  DataTable,
+  type ColumnDef,
+  type FilterDef,
+  type RowAction,
+  type SortState,
+} from '@/components/data-table'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -27,19 +24,10 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { ApiError } from '@/lib/api/client'
@@ -47,6 +35,7 @@ import { api } from '@/lib/api/endpoints'
 import type { RoleInput, RoleView } from '@/lib/api/types'
 import { cn } from '@/lib/utils'
 import { usePermission } from '@/stores/auth'
+import { usePersistentFilters } from '@/stores/filters'
 
 const CODE_PATTERN = /^[a-z][a-z0-9_]{2,31}$/
 
@@ -70,6 +59,17 @@ function reportError(error: unknown) {
   toast.error(error instanceof Error ? error.message : '操作失败，请稍后重试')
 }
 
+const FILTERS: FilterDef[] = [
+  { kind: 'text', id: 'keyword', label: '关键字', placeholder: '角色名称或编码', width: '11rem' },
+  {
+    kind: 'select',
+    id: 'status',
+    label: '状态',
+    allLabel: '全部状态',
+    options: Object.entries(STATUS_META).map(([value, meta]) => ({ value, label: meta.label })),
+  },
+]
+
 type RoleForm = {
   code: string
   name: string
@@ -79,58 +79,19 @@ type RoleForm = {
 
 const EMPTY_FORM: RoleForm = { code: '', name: '', description: '', parentId: 0 }
 
-function SummaryCard({
-  label,
-  value,
-  hint,
-  icon: Icon,
-  index,
-}: {
-  label: string
-  value: ReactNode
-  hint: string
-  icon: React.ComponentType<{ className?: string }>
-  index: number
-}) {
-  return (
-    <Card
-      className="animate-rise stagger gap-3 py-4 transition-shadow hover:shadow-md"
-      style={{ '--stagger-index': index } as CSSProperties}
-    >
-      <CardContent className="space-y-2">
-        <div className="flex items-center justify-between">
-          <span className="text-[11px] tracking-wide text-muted-foreground">{label}</span>
-          <span className="flex size-7 items-center justify-center rounded-md bg-primary/10 text-primary">
-            <Icon className="size-3.5" />
-          </span>
-        </div>
-        <div className="text-2xl font-semibold tracking-tight tabular">{value}</div>
-        <div className="text-[11px] text-muted-foreground">{hint}</div>
-      </CardContent>
-    </Card>
-  )
-}
-
-/** 无权限时禁用按钮并给出原因提示（禁用按钮不派发事件，用 span 承载悬浮） */
-function Guarded({ hint, children }: { hint?: string; children: ReactNode }) {
-  if (!hint) return <>{children}</>
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <span className="inline-flex">{children}</span>
-      </TooltipTrigger>
-      <TooltipContent>{hint}</TooltipContent>
-    </Tooltip>
-  )
-}
-
 export function RolesPage() {
   const can = usePermission()
   const allowed = can('system:role:list')
   const canCreate = can('system:role:create')
-  const canUpdate = can('system:role:update')
-  const canDelete = can('system:role:delete')
   const queryClient = useQueryClient()
+  const navigate = useNavigate()
+
+  const { filters, setFilter, resetFilters } = usePersistentFilters('/system/roles', {
+    keyword: '',
+    status: '',
+    page: 1,
+    pageSize: 10,
+  })
 
   const rolesQuery = useQuery({
     queryKey: ['roles', 'list'],
@@ -142,6 +103,7 @@ export function RolesPage() {
   const [form, setForm] = useState<RoleForm>(EMPTY_FORM)
   const [formError, setFormError] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<RoleView | null>(null)
+  const [sort, setSort] = useState<SortState | null>(null)
 
   const invalidateRoles = () => void queryClient.invalidateQueries({ queryKey: ['roles'] })
 
@@ -150,7 +112,7 @@ export function RolesPage() {
     onSuccess: () => {
       invalidateRoles()
       setDialog(null)
-      toast.success('角色已创建', { description: '可在详情页继续配置权限点与菜单授权' })
+      toast.success('角色已创建')
     },
     onError: reportError,
   })
@@ -170,15 +132,14 @@ export function RolesPage() {
     onSuccess: () => {
       invalidateRoles()
       setDeleting(null)
-      toast.success('角色已删除', { description: '相关授权关系已解除' })
+      toast.success('角色已删除')
     },
     onError: reportError,
   })
 
   const roles = rolesQuery.data ?? []
-  const total = roles.length
   const builtinCount = roles.filter((role) => role.builtin).length
-  const customCount = total - builtinCount
+  const customCount = roles.length - builtinCount
 
   const openCreate = () => {
     setForm(EMPTY_FORM)
@@ -225,178 +186,210 @@ export function RolesPage() {
     createRole.mutate({ ...input, code })
   }
 
+  const keyword = filters.keyword.trim().toLowerCase()
+  const filtering = Boolean(keyword || filters.status)
+  const filtered = roles.filter((role) => {
+    if (filters.status && role.status !== filters.status) return false
+    if (!keyword) return true
+    return role.name.toLowerCase().includes(keyword) || role.code.toLowerCase().includes(keyword)
+  })
+
+  const page = Math.max(1, Number(filters.page) || 1)
+  const pageSize = Number(filters.pageSize) || 10
+
+  const parentName = (id: number) => roles.find((role) => role.id === id)?.name ?? `#${id}`
+
+  const columns: ColumnDef<RoleView>[] = [
+    {
+      id: 'name',
+      header: '角色',
+      sortValue: (row) => row.name,
+      cell: (row) => (
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="font-medium">{row.name}</span>
+            <Badge variant={row.builtin ? 'warning' : 'outline'} className="font-normal">
+              {row.builtin ? '内置' : '自定义'}
+            </Badge>
+          </div>
+          <div className="font-mono text-[10px] text-muted-foreground">{row.code}</div>
+        </div>
+      ),
+    },
+    {
+      id: 'description',
+      header: '描述',
+      className: 'max-w-[220px]',
+      cell: (row) => (
+        <span className="block max-w-[220px] truncate text-[11px] text-muted-foreground">
+          {row.description || '—'}
+        </span>
+      ),
+    },
+    {
+      id: 'userCount',
+      header: '用户',
+      align: 'right',
+      sortValue: (row) => row.userCount,
+      className: 'tabular',
+      cell: (row) => row.userCount,
+    },
+    {
+      id: 'permissionCount',
+      header: '权限点',
+      align: 'right',
+      sortValue: (row) => row.permissions?.length ?? 0,
+      className: 'tabular',
+      cell: (row) => row.permissions?.length ?? 0,
+    },
+    {
+      id: 'parentId',
+      header: '上级角色',
+      sortValue: (row) => row.parentId,
+      cell: (row) => (row.parentId > 0 ? parentName(row.parentId) : '—'),
+    },
+    {
+      id: 'status',
+      header: '状态',
+      sortValue: (row) => row.status,
+      cell: (row) => {
+        const status = statusMeta(row.status)
+        return (
+          <Badge variant={status.variant} className="font-normal">
+            {status.label}
+          </Badge>
+        )
+      },
+    },
+  ]
+
+  const actions: RowAction<RoleView>[] = [
+    {
+      id: 'grant',
+      label: '配置权限',
+      icon: ShieldCheck,
+      inline: true,
+      permission: 'system:role:list',
+      onSelect: (row) => navigate(`/system/roles/${row.id}`),
+    },
+    {
+      id: 'edit',
+      label: '编辑',
+      icon: Pencil,
+      permission: 'system:role:update',
+      onSelect: openEdit,
+    },
+    {
+      id: 'delete',
+      label: '删除',
+      icon: Trash2,
+      variant: 'destructive',
+      permission: 'system:role:delete',
+      disabled: (row) => (row.builtin ? '内置角色不可删除' : false),
+      onSelect: (row) => setDeleting(row),
+    },
+  ]
+
+  const sorted = [...filtered]
+  if (sort) {
+    const column = columns.find((item) => item.id === sort.columnId)
+    if (column?.sortValue) {
+      const factor = sort.direction === 'asc' ? 1 : -1
+      sorted.sort((a, b) => {
+        const left = column.sortValue!(a)
+        const right = column.sortValue!(b)
+        if (typeof left === 'number' && typeof right === 'number') return (left - right) * factor
+        return String(left).localeCompare(String(right), 'zh-CN') * factor
+      })
+    }
+  }
+  const pageRows = sorted.slice((page - 1) * pageSize, page * pageSize)
+
+  const stats = [
+    { label: '角色总数', value: rolesQuery.data ? String(roles.length) : '—' },
+    { label: '内置', value: rolesQuery.data ? String(builtinCount) : '—' },
+    { label: '自定义', value: rolesQuery.data ? String(customCount) : '—' },
+  ]
+
   if (!allowed) return <ForbiddenState permission="system:role:list" />
 
-  return (
-    <div className="space-y-5">
-      <PageHeader
-        eyebrow="身份与权限 · AUTHZ-01"
-        title="角色管理"
-        description="三级 RBAC：角色同时承载菜单、按钮与接口权限；支持角色继承（子角色继承上级角色的授权，并追加自身权限）；内置角色不可删除。"
-        actions={
-          <Guarded hint={canCreate ? undefined : '缺少 system:role:create 权限，无法创建角色'}>
-            <Button size="sm" disabled={!canCreate} onClick={openCreate}>
-              <Plus className="size-3.5" />
-              新建角色
-            </Button>
-          </Guarded>
-        }
-      />
+  const createButton = (
+    <Button size="sm" disabled={!canCreate} onClick={openCreate}>
+      <Plus className="size-3.5" />
+      新建角色
+    </Button>
+  )
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        <SummaryCard
-          index={0}
-          label="角色总数"
-          icon={ShieldCheck}
-          value={rolesQuery.isPending ? '—' : total}
-          hint="含内置角色与自定义角色"
-        />
-        <SummaryCard
-          index={1}
-          label="内置角色"
-          icon={LockKeyhole}
-          value={rolesQuery.isPending ? '—' : builtinCount}
-          hint="内置角色不可删除，仅可调整授权"
-        />
-        <SummaryCard
-          index={2}
-          label="自定义角色"
-          icon={Sparkles}
-          value={rolesQuery.isPending ? '—' : customCount}
-          hint="按业务需要新增并可随时下线"
-        />
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[12px] text-muted-foreground">
+        {stats.map((item) => (
+          <span key={item.label}>
+            {item.label} <span className="font-medium text-foreground tabular">{item.value}</span>
+          </span>
+        ))}
       </div>
 
       <div className="flex items-start gap-2 rounded-lg border border-info/30 bg-info/10 px-3.5 py-2.5 text-[12px]">
-        <ShieldCheck className="mt-0.5 size-4 shrink-0 text-info" />
-        <div>
-          <div className="font-medium text-info">三员分立约束</div>
-          <div className="text-muted-foreground">
-            三员角色 <span className="font-mono">sys_admin</span> /{' '}
-            <span className="font-mono">sec_admin</span> / <span className="font-mono">aud_admin</span>{' '}
-            互斥，同一账号不得同时被授予；服务端在分配角色时强制校验（SOD_VIOLATION）。
-          </div>
-        </div>
+        <ShieldAlert className="mt-0.5 size-4 shrink-0 text-info" />
+        <span className="text-muted-foreground">
+          三员角色 <span className="font-mono">sys_admin</span> /{' '}
+          <span className="font-mono">sec_admin</span> / <span className="font-mono">aud_admin</span>{' '}
+          互斥，同一账号仅可授予其一，服务端强制校验（SOD_VIOLATION）。
+        </span>
       </div>
 
-      {rolesQuery.isPending && (
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {Array.from({ length: 6 }).map((_, index) => (
-            <Skeleton key={index} className="h-44 w-full rounded-xl" />
-          ))}
-        </div>
-      )}
-
-      {rolesQuery.isError && (
-        <ErrorState error={rolesQuery.error} onRetry={() => void rolesQuery.refetch()} />
-      )}
-
-      {rolesQuery.isSuccess && roles.length === 0 && (
-        <Card className="animate-rise">
-          <EmptyState
-            title="暂无角色"
-            description="角色用于承载菜单、按钮与接口权限，请先创建第一个业务角色。"
-            action={
-              canCreate ? (
-                <Button size="sm" onClick={openCreate}>
-                  <Plus className="size-3.5" />
-                  新建角色
-                </Button>
-              ) : undefined
-            }
-          />
-        </Card>
-      )}
-
-      {roles.length > 0 && (
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {roles.map((role, index) => {
-            const status = statusMeta(role.status)
-            const permissionCount = role.permissions?.length ?? 0
-            const deleteHint = role.builtin
-              ? '内置角色不可删除'
-              : canDelete
-                ? undefined
-                : '缺少 system:role:delete 权限，无法删除角色'
-            return (
-              <Card
-                key={role.id}
-                className="animate-rise stagger gap-3 py-4 transition-shadow hover:shadow-md"
-                style={{ '--stagger-index': index } as CSSProperties}
-              >
-                <CardContent className="flex h-full flex-col gap-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="truncate text-[13px] font-medium">{role.name}</span>
-                        {role.builtin ? (
-                          <Badge variant="warning">内置</Badge>
-                        ) : (
-                          <Badge variant="outline">自定义</Badge>
-                        )}
-                      </div>
-                      <div className="truncate font-mono text-[11px] text-muted-foreground">{role.code}</div>
-                    </div>
-                    <Badge variant={status.variant}>{status.label}</Badge>
-                  </div>
-
-                  <div className="line-clamp-2 min-h-[2rem] text-[11px] leading-relaxed text-muted-foreground">
-                    {role.description || '未填写描述'}
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
-                    <span className="flex items-center gap-1">
-                      <Users className="size-3.5" />
-                      <span className="tabular">{role.userCount}</span> 用户
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <KeyRound className="size-3.5" />
-                      <span className="tabular">{permissionCount}</span> 权限点
-                    </span>
-                    {role.parentId > 0 && (
-                      <span className="flex items-center gap-1">
-                        <ListTree className="size-3.5" />
-                        继承自 {roles.find((item) => item.id === role.parentId)?.name ?? role.parentId}
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="mt-auto flex flex-wrap items-center gap-1.5 border-t border-border/70 pt-3">
-                    <Button asChild variant="outline" size="sm">
-                      <Link to={`/system/roles/${role.id}`}>
-                        <ShieldCheck className="size-3.5" />
-                        配置权限
-                      </Link>
-                    </Button>
-                    <Guarded hint={canUpdate ? undefined : '缺少 system:role:update 权限，无法编辑角色'}>
-                      <Button variant="ghost" size="sm" disabled={!canUpdate} onClick={() => openEdit(role)}>
-                        <Pencil className="size-3.5" />
-                        编辑
-                      </Button>
-                    </Guarded>
-                    <Guarded hint={deleteHint}>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                        disabled={!canDelete || role.builtin}
-                        onClick={() => setDeleting(role)}
-                      >
-                        <Trash2 className="size-3.5" />
-                        删除
-                      </Button>
-                    </Guarded>
-                  </div>
-                </CardContent>
-              </Card>
-            )
-          })}
-        </div>
-      )}
-
-      <div className="text-[10px] text-muted-foreground">
-        角色变更均写入审计链（SYS_ROLE_CREATED / UPDATED / DELETED / GRANTED），审计日志只追加不可修改。
-      </div>
+      <DataTable
+        columns={columns}
+        rows={rolesQuery.data ? pageRows : undefined}
+        rowKey={(row) => row.id}
+        loading={rolesQuery.isPending}
+        error={rolesQuery.isError ? rolesQuery.error : undefined}
+        onRetry={() => void rolesQuery.refetch()}
+        empty={{ title: filtering ? '没有匹配的角色' : '暂无角色' }}
+        filters={FILTERS}
+        filterValues={{ keyword: filters.keyword, status: filters.status }}
+        onFilterChange={(id, value) => setFilter({ [id]: value, page: 1 })}
+        onFilterReset={resetFilters}
+        onSortChange={setSort}
+        actions={actions}
+        actionsWidth="w-32"
+        pagination={{
+          page,
+          pageSize,
+          total: filtered.length,
+          onPageChange: (next) => setFilter({ page: next }),
+          onPageSizeChange: (size) => setFilter({ pageSize: size, page: 1 }),
+        }}
+        footerNote={
+          <span className="hidden sm:inline">
+            · 变更写入审计链（SYS_ROLE_CREATED / UPDATED / DELETED / GRANTED）
+          </span>
+        }
+        toolbarLeading={
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={rolesQuery.isFetching}
+            onClick={() => void rolesQuery.refetch()}
+          >
+            <RefreshCw className={cn('size-3.5', rolesQuery.isFetching && 'animate-spin')} />
+            刷新
+          </Button>
+        }
+        toolbar={
+          canCreate ? (
+            createButton
+          ) : (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span tabIndex={0}>{createButton}</span>
+              </TooltipTrigger>
+              <TooltipContent>需要 system:role:create 权限</TooltipContent>
+            </Tooltip>
+          )
+        }
+      />
 
       <Dialog
         open={dialog !== null}
@@ -404,12 +397,9 @@ export function RolesPage() {
           if (!open) setDialog(null)
         }}
       >
-        <DialogContent>
+        <DialogContent aria-describedby={undefined}>
           <DialogHeader>
             <DialogTitle>{dialog?.mode === 'edit' ? '编辑角色' : '新建角色'}</DialogTitle>
-            <DialogDescription>
-              角色编码创建后不可修改；上级角色用于继承授权，可留空表示顶级角色。
-            </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-3">
@@ -451,7 +441,7 @@ export function RolesPage() {
               <Textarea
                 id="role-description"
                 rows={3}
-                placeholder="说明该角色的职责边界，便于审计评审"
+                placeholder="说明该角色的职责边界"
                 value={form.description}
                 onChange={(event) => setForm({ ...form, description: event.target.value })}
               />
@@ -501,13 +491,13 @@ export function RolesPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>删除角色「{deleting?.name ?? ''}」？</AlertDialogTitle>
             <AlertDialogDescription>
-              删除后该角色的权限与菜单授权将一并解除，已分配该角色的账号会立即失去对应权限。此操作不可撤销，内置角色不允许删除。
+              该角色的权限与菜单授权将一并解除，已分配账号会立即失去对应权限；内置角色不允许删除。
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>取消</AlertDialogCancel>
             <AlertDialogAction
-              className={cn('bg-destructive text-destructive-foreground hover:bg-destructive/90')}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               disabled={deleteRole.isPending}
               onClick={(event) => {
                 event.preventDefault()

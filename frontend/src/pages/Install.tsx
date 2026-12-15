@@ -404,16 +404,10 @@ export function InstallPage({ status, onRefresh }: { status?: InstallStatus; onR
       <header className="flex h-14 items-center justify-between border-b border-border bg-card/85 px-4 backdrop-blur">
         <div className="flex items-center gap-2.5">
           <BrandMark />
-          <div className="leading-tight">
-            <div className="text-[13px] font-semibold">国密合规后台管理系统 · 安装向导</div>
-            <div className="text-[10px] text-muted-foreground">
-              OPS-08 · 首次启动初始化 · V{status.version}
-            </div>
-          </div>
+          <div className="text-[13px] font-semibold">安装向导</div>
         </div>
         <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
           <Badge variant="warning">未安装</Badge>
-          <span className="hidden font-mono sm:inline">installId —</span>
         </div>
       </header>
 
@@ -504,9 +498,8 @@ export function InstallPage({ status, onRefresh }: { status?: InstallStatus; onR
                   <CardHeader>
                     <CardTitle className="text-sm">1 · 一次性安装令牌</CardTitle>
                     <p className="text-[12px] leading-relaxed text-muted-foreground">
-                      令牌写入 <code className="font-mono">data/install.token</code>
-                      （0600），仅本地控制台提示； 默认 30 分钟有效、使用即失效、不可通过 HTTP
-                      读取。缺失、错误或过期令牌均被拒绝。
+                      令牌写入 <code className="font-mono">data/install.token</code>（0600），默认 30
+                      分钟有效、使用即失效；缺失、错误或过期令牌均被拒绝。
                     </p>
                   </CardHeader>
                   <CardContent className="space-y-3">
@@ -592,14 +585,17 @@ export function InstallPage({ status, onRefresh }: { status?: InstallStatus; onR
                         </div>
                       ))}
                       {hasWarn && (
-                        <label className="flex items-start gap-2 rounded-lg border border-border px-3 py-2 text-[11px]">
+                        <div className="flex items-start gap-2 rounded-lg border border-border px-3 py-2">
                           <Checkbox
+                            id="warn-ack"
                             checked={warnAck}
                             onCheckedChange={(checked) => setWarnAck(checked === true)}
                             className="mt-0.5"
                           />
-                          <span>我已阅读 WARN 项并知悉风险，确认继续（生产环境需先关闭明文口令）。</span>
-                        </label>
+                          <Label htmlFor="warn-ack" className="text-[11px] leading-relaxed font-normal">
+                            我已阅读 WARN 项并知悉风险，确认继续（生产环境需先关闭明文口令）。
+                          </Label>
+                        </div>
                       )}
                     </CardContent>
                   </Card>
@@ -611,8 +607,7 @@ export function InstallPage({ status, onRefresh }: { status?: InstallStatus; onR
                         数据库配置与连接测试
                       </CardTitle>
                       <p className="text-[11px] text-muted-foreground">
-                        MariaDB 11.4（最低
-                        10.11）；测试网络、账号权限、字符集与建表权限，成功后执行版本化迁移。
+                        MariaDB 11.4（最低 10.11）；测试通过后执行版本化迁移。
                       </p>
                     </CardHeader>
                     <CardContent className="space-y-3">
@@ -823,7 +818,7 @@ export function InstallPage({ status, onRefresh }: { status?: InstallStatus; onR
                   <CardHeader>
                     <CardTitle className="text-sm">4 · 安全基线</CardTitle>
                     <p className="text-[12px] leading-relaxed text-muted-foreground">
-                      与系统设置同源的安全基线；越界值禁止保存。安装接口不接收基线参数，以下为推荐值审阅，安装完成后在「安全基线」页调整。
+                      越界值禁止保存；安装接口不接收基线参数，以下为推荐值，安装完成后在「安全基线」页调整。
                     </p>
                   </CardHeader>
                   <CardContent className="space-y-3">

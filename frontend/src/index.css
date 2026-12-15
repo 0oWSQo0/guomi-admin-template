@@ -52,14 +52,14 @@
     'Noto Sans CJK SC', 'Source Han Sans SC', sans-serif;
   --font-mono: 'JetBrains Mono', 'SFMono-Regular', Menlo, Consolas, monospace;
 
-  /* 动效令牌（UI-03 / §5.6.2） */
-  --motion-duration-page: 180ms;
-  --motion-duration-list: 120ms;
-  --motion-stagger: 20ms;
-  --motion-duration-popover: 150ms;
-  --motion-duration-feedback: 200ms;
+  /* 动效令牌（UI-03 / §5.6.2）：分层入场，错峰时长足够可感知 */
+  --motion-duration-page: 320ms;
+  --motion-duration-list: 200ms;
+  --motion-stagger: 45ms;
+  --motion-duration-popover: 200ms;
+  --motion-duration-feedback: 260ms;
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
-  --ease-emphasized: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-emphasized: cubic-bezier(0.16, 1, 0.3, 1);
 
   --sidebar-width: 15rem;
   --sidebar-width-collapsed: 3.75rem;
@@ -159,6 +159,8 @@
   --animate-pop: pop var(--motion-duration-popover) var(--ease-emphasized) both;
   --animate-pulse-soft: pulse-soft 2.4s ease-in-out infinite;
   --animate-shimmer: shimmer 1.6s linear infinite;
+  --animate-drift: drift 18s ease-in-out infinite;
+  --animate-sheen: sheen 2.6s var(--ease-standard) infinite;
 }
 
 @keyframes rise {
@@ -208,6 +210,34 @@
   }
   to {
     background-position: 200% 0;
+  }
+}
+
+@keyframes drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(2%, -3%, 0) scale(1.06);
+  }
+}
+
+@keyframes sheen {
+  from {
+    transform: translateX(-120%);
+  }
+  to {
+    transform: translateX(220%);
+  }
+}
+
+@keyframes grow-bar {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
   }
 }
 
@@ -302,6 +332,23 @@ html[data-motion='off'] *::after {
     var(--brand-gradient-via) 55%,
     var(--brand-gradient-to)
   );
+}
+
+/* 品牌渐变描边（React Bits StarBorder 的 CSS 等价实现，颜色取主题令牌） */
+@utility brand-ring {
+  position: relative;
+  isolation: isolate;
+}
+
+@utility brand-ring-glow {
+  background-image: linear-gradient(
+    120deg,
+    var(--brand-gradient-from),
+    var(--brand-gradient-via) 45%,
+    var(--brand-gradient-to)
+  );
+  filter: blur(10px);
+  opacity: 0.35;
 }
 
 @utility tabular {

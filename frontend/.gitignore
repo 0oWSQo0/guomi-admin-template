@@ -5,3 +5,6 @@ coverage
 .env
 .env.*
 !.env.example
+
+# 验证截图（本地留证，不纳入构建与发布）
+verification

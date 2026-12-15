@@ -6,37 +6,6 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { ApiError, errorHint } from '@/lib/api/client'
 import { cn } from '@/lib/utils'
 
-export function PageHeader({
-  title,
-  description,
-  actions,
-  eyebrow,
-  className,
-}: {
-  title: ReactNode
-  description?: ReactNode
-  actions?: ReactNode
-  eyebrow?: ReactNode
-  className?: string
-}) {
-  return (
-    <div className={cn('flex flex-wrap items-start justify-between gap-4', className)}>
-      <div className="space-y-1.5">
-        {eyebrow && (
-          <div className="text-[11px] font-medium tracking-[0.14em] text-muted-foreground uppercase">
-            {eyebrow}
-          </div>
-        )}
-        <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
-        {description && (
-          <div className="max-w-3xl text-sm leading-relaxed text-muted-foreground">{description}</div>
-        )}
-      </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
-    </div>
-  )
-}
-
 export function EmptyState({
   title = '暂无数据',
   description,
@@ -129,9 +98,9 @@ export function ForbiddenState({ permission }: { permission?: string }) {
         <ShieldAlert className="size-7" />
       </div>
       <div className="space-y-2">
-        <div className="text-lg font-semibold">无访问权限</div>
-        <p className="max-w-md text-sm leading-relaxed text-muted-foreground">
-          服务端已按三级 RBAC 强制校验，当前角色无法访问该资源。请联系安全管理员授予所需权限。
+        <div className="text-base font-semibold">无访问权限</div>
+        <p className="max-w-md text-xs leading-relaxed text-muted-foreground">
+          当前角色未被授予该资源，服务端已按三级 RBAC 拒绝请求。
         </p>
         {permission && (
           <code className="inline-block rounded bg-muted px-2 py-1 font-mono text-xs text-muted-foreground">

@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Briefcase, MoreHorizontal, Pencil, Plus, ShieldAlert, Trash2 } from 'lucide-react'
+import { Pencil, Plus, ShieldAlert, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { toast } from 'sonner'
 
-import { EmptyState, ErrorState, ForbiddenState, LoadingBlock, PageHeader } from '@/components/common/states'
+import { ForbiddenState } from '@/components/common/states'
+import { DataTable, type ColumnDef, type RowAction } from '@/components/data-table'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -17,7 +18,6 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import {
   Dialog,
   DialogContent,
@@ -26,18 +26,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { ApiError } from '@/lib/api/client'
 import { api } from '@/lib/api/endpoints'
@@ -163,9 +154,7 @@ function PositionDialog({
         <DialogHeader>
           <DialogTitle>{target ? '编辑岗位' : '新建岗位'}</DialogTitle>
           <DialogDescription>
-            {target
-              ? '编辑仅调整名称、所属组织与排序；岗位编码创建后不可变更。'
-              : '岗位归属于组织，账号绑定岗位后按岗位职责继承数据范围。'}
+            {target ? '可调整名称、所属组织与排序，岗位编码不可变更。' : '岗位编码创建后不可变更。'}
           </DialogDescription>
         </DialogHeader>
 
@@ -200,7 +189,7 @@ function PositionDialog({
             label="岗位编码"
             htmlFor="position-code"
             error={errors.code}
-            hint={target ? '编码创建后不可变更' : '全局唯一，建议使用大写字母与下划线'}
+            hint={target ? '编码由服务端保持' : '全局唯一'}
           >
             <Input
               id="position-code"
@@ -240,40 +229,6 @@ function PositionDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  )
-}
-
-function GatedAction({
-  allowed,
-  permission,
-  onSelect,
-  destructive,
-  children,
-}: {
-  allowed: boolean
-  permission: string
-  onSelect: () => void
-  destructive?: boolean
-  children: ReactNode
-}) {
-  if (allowed) {
-    return (
-      <DropdownMenuItem variant={destructive ? 'destructive' : 'default'} onSelect={onSelect}>
-        {children}
-      </DropdownMenuItem>
-    )
-  }
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <span className="block">
-          <DropdownMenuItem disabled variant={destructive ? 'destructive' : 'default'}>
-            {children}
-          </DropdownMenuItem>
-        </span>
-      </TooltipTrigger>
-      <TooltipContent>需要权限 {permission}</TooltipContent>
-    </Tooltip>
   )
 }
 
@@ -369,29 +324,110 @@ export function PositionsPage() {
     return <ForbiddenState permission="system:position:list" />
   }
 
+  const openCreate = () => {
+    setDialogTarget(null)
+    setDialogError(null)
+    setDialogOpen(true)
+  }
+
+  const createButton = (
+    <Button size="sm" onClick={openCreate}>
+      <Plus className="size-3.5" />
+      新建岗位
+    </Button>
+  )
+
+  const columns: ColumnDef<Position>[] = [
+    {
+      id: 'name',
+      header: '岗位名称',
+      sortValue: (row) => row.name,
+      className: 'min-w-[180px] text-[13px] font-medium',
+      cell: (row) => row.name,
+    },
+    {
+      id: 'code',
+      header: '编码',
+      sortValue: (row) => row.code,
+      className: 'min-w-[120px] font-mono text-[11px] text-muted-foreground',
+      cell: (row) => row.code,
+    },
+    {
+      id: 'dept',
+      header: '所属组织',
+      className: 'min-w-[180px] text-[12px] text-muted-foreground',
+      cell: (row) => deptName(row.deptId),
+    },
+    {
+      id: 'sort',
+      header: '排序',
+      sortValue: (row) => row.sort,
+      align: 'right',
+      width: '80px',
+      className: 'tabular text-[11px] text-muted-foreground',
+      cell: (row) => row.sort,
+    },
+    {
+      id: 'status',
+      header: '状态',
+      width: '100px',
+      cell: (row) => (
+        <Badge variant={row.status === 'active' ? 'success' : 'destructive'}>
+          {row.status === 'active' ? '启用' : '停用'}
+        </Badge>
+      ),
+    },
+  ]
+
+  const actions: RowAction<Position>[] = [
+    {
+      id: 'edit',
+      label: '编辑岗位',
+      icon: Pencil,
+      permission: 'system:position:update',
+      onSelect: (row) => {
+        setDialogError(null)
+        setDialogTarget(row)
+        setDialogOpen(true)
+      },
+    },
+    {
+      id: 'delete',
+      label: '删除岗位',
+      icon: Trash2,
+      variant: 'destructive',
+      permission: 'system:position:delete',
+      onSelect: (row) => {
+        setDeleteError(null)
+        setDeleteTarget(row)
+      },
+    },
+  ]
+
+  const canCreate = can('system:position:create')
+
   return (
     <div className="space-y-4">
-      <PageHeader
-        eyebrow="系统管理 · 岗位"
-        title="岗位管理"
-        description="岗位归属组织并承载职责与数据范围；调整岗位归属后，账号的数据可见范围随之变化。"
-        actions={
-          can('system:position:create') ? (
-            <Button
-              size="sm"
-              onClick={() => {
-                setDialogTarget(null)
-                setDialogError(null)
-                setDialogOpen(true)
-              }}
-            >
-              <Plus className="size-3.5" />
-              新建岗位
-            </Button>
+      <DataTable
+        columns={columns}
+        rows={positionsQuery.data ? positions : undefined}
+        rowKey={(row) => row.id}
+        loading={positionsQuery.isPending}
+        error={positionsQuery.isError ? positionsQuery.error : undefined}
+        onRetry={() => void positionsQuery.refetch()}
+        empty={{
+          title: '暂无岗位',
+          action: canCreate ? createButton : undefined,
+        }}
+        actions={actions}
+        actionsWidth="w-12"
+        toolbar={
+          canCreate ? (
+            createButton
           ) : (
             <Tooltip>
               <TooltipTrigger asChild>
-                <span>
+                <span tabIndex={0}>
                   <Button size="sm" disabled>
                     <Plus className="size-3.5" />
                     新建岗位
@@ -403,106 +439,6 @@ export function PositionsPage() {
           )
         }
       />
-
-      <Card className="animate-rise gap-0 overflow-hidden py-0">
-        {positionsQuery.isPending ? (
-          <LoadingBlock rows={6} />
-        ) : positionsQuery.isError ? (
-          <ErrorState error={positionsQuery.error} onRetry={() => void positionsQuery.refetch()} />
-        ) : positions.length === 0 ? (
-          <EmptyState
-            title="暂无岗位"
-            description="岗位用于描述账号职责与数据范围，可先在组织中建立岗位再分配给用户。"
-            icon={<Briefcase className="size-5" />}
-            action={
-              can('system:position:create') ? (
-                <Button
-                  size="sm"
-                  onClick={() => {
-                    setDialogTarget(null)
-                    setDialogError(null)
-                    setDialogOpen(true)
-                  }}
-                >
-                  <Plus className="size-3.5" />
-                  新建岗位
-                </Button>
-              ) : undefined
-            }
-          />
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="min-w-[180px]">岗位名称</TableHead>
-                <TableHead className="min-w-[120px]">编码</TableHead>
-                <TableHead className="min-w-[180px]">所属组织</TableHead>
-                <TableHead className="w-[80px]">排序</TableHead>
-                <TableHead className="w-[100px]">状态</TableHead>
-                <TableHead className="w-[60px] text-right">操作</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {positions.map((position) => (
-                <TableRow key={position.id}>
-                  <TableCell className="text-[13px] font-medium">{position.name}</TableCell>
-                  <TableCell className="font-mono text-[11px] text-muted-foreground">
-                    {position.code}
-                  </TableCell>
-                  <TableCell className="text-[12px] text-muted-foreground">
-                    {deptName(position.deptId)}
-                  </TableCell>
-                  <TableCell className="text-[12px] tabular text-muted-foreground">{position.sort}</TableCell>
-                  <TableCell>
-                    <Badge variant={position.status === 'active' ? 'success' : 'destructive'}>
-                      {position.status === 'active' ? '启用' : '停用'}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon-sm" aria-label={`操作 ${position.name}`}>
-                          <MoreHorizontal className="size-4" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="w-44">
-                        <DropdownMenuLabel className="font-mono text-[10px]">
-                          {position.code}
-                        </DropdownMenuLabel>
-                        <DropdownMenuSeparator />
-                        <GatedAction
-                          allowed={can('system:position:update')}
-                          permission="system:position:update"
-                          onSelect={() => {
-                            setDialogError(null)
-                            setDialogTarget(position)
-                            setDialogOpen(true)
-                          }}
-                        >
-                          <Pencil className="size-3.5" />
-                          编辑岗位
-                        </GatedAction>
-                        <GatedAction
-                          allowed={can('system:position:delete')}
-                          permission="system:position:delete"
-                          destructive
-                          onSelect={() => {
-                            setDeleteError(null)
-                            setDeleteTarget(position)
-                          }}
-                        >
-                          <Trash2 className="size-3.5" />
-                          删除岗位
-                        </GatedAction>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
-      </Card>
 
       {dialogOpen && (
         <PositionDialog
@@ -538,8 +474,8 @@ export function PositionsPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>确认删除岗位？</AlertDialogTitle>
             <AlertDialogDescription>
-              即将删除「{deleteTarget?.name}」（{deleteTarget?.code}
-              ）。删除后已绑定该岗位的账号将失去岗位归属， 相关数据范围随之收敛。
+              即将删除「{deleteTarget?.name}」（{deleteTarget?.code}）。删除后已绑定该岗位的账号将失去岗位归属，
+              相关数据范围随之收敛。
             </AlertDialogDescription>
           </AlertDialogHeader>
           {deleteError && (

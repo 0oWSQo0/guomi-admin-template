@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Suspense, lazy, useEffect } from 'react'
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useNavigate } from 'react-router-dom'
-import { Toaster } from 'sonner'
+import { Toaster } from '@/components/ui/sonner'
 
 import { AppLayout } from '@/components/layout/AppLayout'
 import { BrandMark } from '@/components/common/brand'

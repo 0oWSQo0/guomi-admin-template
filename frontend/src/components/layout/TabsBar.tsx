@@ -1,7 +1,15 @@
-import { ChevronRight, MoreHorizontal, X } from 'lucide-react'
+import { MoreHorizontal, X } from 'lucide-react'
 import { useEffect } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from '@/components/ui/breadcrumb'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -70,14 +78,15 @@ export function TabsBar() {
                 {tab.label}
               </Link>
               {tab.closable && (
-                <button
-                  type="button"
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
                   aria-label={`关闭 ${tab.label}`}
-                  className="rounded p-0.5 opacity-50 transition-opacity hover:bg-background/70 hover:opacity-100"
+                  className="size-5 rounded opacity-50 hover:bg-background/70 hover:opacity-100"
                   onClick={() => onClose(tab.path)}
                 >
                   <X className="size-3" />
-                </button>
+                </Button>
               )}
             </div>
           )
@@ -115,24 +124,34 @@ export function Breadcrumbs() {
   const isRoleDetail = pathname.startsWith('/system/roles/')
 
   return (
-    <div className="flex h-9 shrink-0 items-center gap-1.5 px-1 text-[12px] text-muted-foreground">
-      <Link to="/dashboard" className="transition-colors hover:text-foreground">
-        首页
-      </Link>
-      {match && (
-        <>
-          <ChevronRight className="size-3 opacity-60" />
-          <span>{match.group.label}</span>
-          <ChevronRight className="size-3 opacity-60" />
-          <span className="font-medium text-foreground">{isRoleDetail ? '权限配置' : match.item.label}</span>
-        </>
-      )}
-      {!match && pathname === '/profile' && (
-        <>
-          <ChevronRight className="size-3 opacity-60" />
-          <span className="font-medium text-foreground">个人中心</span>
-        </>
-      )}
+    <div className="flex h-9 shrink-0 items-center px-1">
+      <Breadcrumb>
+        <BreadcrumbList>
+          <BreadcrumbItem>
+            <BreadcrumbLink asChild>
+              <Link to="/dashboard">首页</Link>
+            </BreadcrumbLink>
+          </BreadcrumbItem>
+          {match && (
+            <>
+              <BreadcrumbSeparator />
+              <BreadcrumbItem>{match.group.label}</BreadcrumbItem>
+              <BreadcrumbSeparator />
+              <BreadcrumbItem>
+                <BreadcrumbPage>{isRoleDetail ? '权限配置' : match.item.label}</BreadcrumbPage>
+              </BreadcrumbItem>
+            </>
+          )}
+          {!match && pathname === '/profile' && (
+            <>
+              <BreadcrumbSeparator />
+              <BreadcrumbItem>
+                <BreadcrumbPage>个人中心</BreadcrumbPage>
+              </BreadcrumbItem>
+            </>
+          )}
+        </BreadcrumbList>
+      </Breadcrumb>
     </div>
   )
 }

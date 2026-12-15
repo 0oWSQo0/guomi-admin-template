@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { AlertCircle, ArrowLeft, Check, KeyRound, ShieldCheck } from 'lucide-react'
+import { AlertCircle, ArrowLeft, Check, ShieldCheck } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
@@ -8,9 +8,9 @@ import { z } from 'zod'
 
 import { BrandMark } from '@/components/common/brand'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { ApiError } from '@/lib/api/client'
 import { api } from '@/lib/api/endpoints'
 import { passwordPayload } from '@/lib/sm2'
@@ -115,29 +115,21 @@ export function ChangePasswordPage() {
   return (
     <div className="surface-grid flex min-h-screen items-center justify-center bg-background px-4 py-10">
       <div className="w-full max-w-lg animate-rise">
-        <div className="mb-5 flex items-center gap-3">
+        <div className="mb-4 flex items-center gap-3">
           <BrandMark size="lg" />
-          <div>
-            <div className="text-sm font-semibold">国密合规后台管理系统</div>
-            <div className="text-[11px] text-muted-foreground">
-              {mode} · {profile.displayName}（{profile.username}）
-            </div>
+          <div className="text-[11px] text-muted-foreground">
+            {profile.displayName}（{profile.username}）· {mode}
           </div>
         </div>
 
         <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <KeyRound className="size-4 text-primary" />
-              {forced ? `请先修改口令（${mode}）` : '修改登录口令'}
-            </CardTitle>
-            <p className="text-[12px] leading-relaxed text-muted-foreground">
-              {forced
-                ? '未完成改密前，除改密接口外的业务请求将被服务端拒绝。'
-                : '修改后其他会话将被下线，新口令需满足当前安全基线。'}
-            </p>
-          </CardHeader>
           <CardContent className="space-y-4">
+            {forced && (
+              <div className="rounded-lg border border-warning/35 bg-warning/10 px-3 py-2 text-[12px] text-muted-foreground">
+                未完成改密前，除改密接口外的业务请求将被服务端拒绝。
+              </div>
+            )}
+
             {serverError && (
               <div
                 role="alert"
@@ -157,99 +149,100 @@ export function ChangePasswordPage() {
               </div>
             )}
 
-            <form onSubmit={submit} className="space-y-3.5" noValidate>
-              <div className="space-y-1.5">
-                <Label htmlFor="oldPassword">当前口令</Label>
-                <Input
-                  id="oldPassword"
-                  type="password"
-                  autoComplete="current-password"
-                  {...form.register('oldPassword')}
+            <Form {...form}>
+              <form onSubmit={submit} className="space-y-3.5" noValidate>
+                <FormField
+                  control={form.control}
+                  name="oldPassword"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>当前口令</FormLabel>
+                      <FormControl>
+                        <Input type="password" autoComplete="current-password" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
                 />
-                {form.formState.errors.oldPassword && (
-                  <div className="text-[11px] text-destructive">
-                    {form.formState.errors.oldPassword.message}
-                  </div>
-                )}
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="newPassword">新口令</Label>
-                <Input
-                  id="newPassword"
-                  type="password"
-                  autoComplete="new-password"
-                  {...form.register('newPassword')}
+                <FormField
+                  control={form.control}
+                  name="newPassword"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>新口令</FormLabel>
+                      <FormControl>
+                        <Input type="password" autoComplete="new-password" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
                 />
-                {form.formState.errors.newPassword && (
-                  <div className="text-[11px] text-destructive">
-                    {form.formState.errors.newPassword.message}
-                  </div>
-                )}
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="confirmPassword">确认新口令</Label>
-                <Input
-                  id="confirmPassword"
-                  type="password"
-                  autoComplete="new-password"
-                  {...form.register('confirmPassword')}
+                <FormField
+                  control={form.control}
+                  name="confirmPassword"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>确认新口令</FormLabel>
+                      <FormControl>
+                        <Input type="password" autoComplete="new-password" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
                 />
-                {form.formState.errors.confirmPassword && (
-                  <div className="text-[11px] text-destructive">
-                    {form.formState.errors.confirmPassword.message}
-                  </div>
-                )}
-              </div>
 
-              <div className="grid gap-1.5 rounded-lg bg-muted/50 p-3 sm:grid-cols-2">
-                {RULES.map((rule) => {
-                  const passed = checks[rule.key as keyof typeof checks]
-                  return (
-                    <div
-                      key={rule.key}
-                      className={cn(
-                        'flex items-start gap-1.5 text-[11px]',
-                        passed ? 'text-success' : 'text-muted-foreground',
-                      )}
+                <div className="grid gap-1.5 rounded-lg bg-muted/50 p-3 sm:grid-cols-2">
+                  {RULES.map((rule) => {
+                    const passed = checks[rule.key as keyof typeof checks]
+                    return (
+                      <div
+                        key={rule.key}
+                        className={cn(
+                          'flex items-start gap-1.5 text-[11px]',
+                          passed ? 'text-success' : 'text-muted-foreground',
+                        )}
+                      >
+                        <Check
+                          className={cn('mt-0.5 size-3 shrink-0', passed ? 'opacity-100' : 'opacity-30')}
+                        />
+                        {rule.label}
+                      </div>
+                    )
+                  })}
+                </div>
+
+                <Button type="submit" className="w-full" disabled={form.formState.isSubmitting || done}>
+                  {done ? '已更新，正在跳转…' : form.formState.isSubmitting ? '正在提交…' : '确认修改'}
+                </Button>
+
+                <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                  <span className="flex items-center gap-1">
+                    <ShieldCheck className="size-3" /> 口令经 SM2 加密传输
+                  </span>
+                  {!forced && (
+                    <Link to="/profile" className="flex items-center gap-1 hover:text-foreground">
+                      <ArrowLeft className="size-3" /> 返回个人中心
+                    </Link>
+                  )}
+                  {forced && (
+                    <Button
+                      type="button"
+                      variant="link"
+                      size="sm"
+                      className="h-auto p-0 text-[11px] text-muted-foreground hover:text-foreground"
+                      onClick={() => {
+                        void useAuthStore
+                          .getState()
+                          .signOut()
+                          .then(() => navigate('/login', { replace: true }))
+                      }}
                     >
-                      <Check
-                        className={cn('mt-0.5 size-3 shrink-0', passed ? 'opacity-100' : 'opacity-30')}
-                      />
-                      {rule.label}
-                    </div>
-                  )
-                })}
-              </div>
-
-              <Button type="submit" className="w-full" disabled={form.formState.isSubmitting || done}>
-                {done ? '已更新，正在跳转…' : form.formState.isSubmitting ? '正在提交…' : '确认修改'}
-              </Button>
-
-              <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-                <span className="flex items-center gap-1">
-                  <ShieldCheck className="size-3" /> 口令经 SM2 加密传输
-                </span>
-                {!forced && (
-                  <Link to="/profile" className="flex items-center gap-1 hover:text-foreground">
-                    <ArrowLeft className="size-3" /> 返回个人中心
-                  </Link>
-                )}
-                {forced && (
-                  <button
-                    type="button"
-                    className="hover:text-foreground"
-                    onClick={() => {
-                      void useAuthStore
-                        .getState()
-                        .signOut()
-                        .then(() => navigate('/login', { replace: true }))
-                    }}
-                  >
-                    退出登录
-                  </button>
-                )}
-              </div>
-            </form>
+                      退出登录
+                    </Button>
+                  )}
+                </div>
+              </form>
+            </Form>
           </CardContent>
         </Card>
       </div>
