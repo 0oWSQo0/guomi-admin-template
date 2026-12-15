@@ -408,3 +408,72 @@ func (l *Logic) RecordHealthChange(healthy bool, reason string) {
 	ev.Detail = map[string]any{"reason": reason}
 	l.Record(context.Background(), ev)
 }
+
+// RenewCertificateInput replaces certificate material while keeping its usage.
+type RenewCertificateInput struct {
+	CertPEM       string `json:"certPem"`
+	ChainPEM      string `json:"chainPem"`
+	PrivateKeyPEM string `json:"privateKeyPem"`
+	Reason        string `json:"reason"`
+}
+
+// RenewCertificate implements CRYPTO-05 certificate update. A revoked
+// certificate cannot be renewed; import a new one instead.
+func (l *Logic) RenewCertificate(ctx context.Context, p *authctx.Principal, id int64, in RenewCertificateInput) (*CertificateView, error) {
+	store, err := l.MustStore()
+	if err != nil {
+		return nil, errcode.InstallRequired
+	}
+	cert, err := store.CertificateByID(ctx, id)
+	if err != nil {
+		return nil, errcode.Internal.Wrap(err)
+	}
+	if cert == nil {
+		return nil, errcode.NotFound
+	}
+	if cert.Status == "revoked" {
+		return nil, errcode.Conflict.WithDetails(map[string]string{"reason": "已吊销证书不可续期，请重新导入"})
+	}
+	if strings.TrimSpace(in.CertPEM) == "" {
+		return nil, errcode.InvalidArgument.WithDetails(map[string]string{"certPem": "不能为空"})
+	}
+	info, err := certmgr.Parse([]byte(in.CertPEM), []byte(in.ChainPEM))
+	if err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(in.ChainPEM) != "" {
+		if err := certmgr.VerifyChain([]byte(in.CertPEM), []byte(in.ChainPEM)); err != nil {
+			return nil, errcode.InvalidArgument.WithDetails(map[string]string{"chainPem": err.Error()})
+		}
+	}
+	if other, err := store.CertificateByFingerprint(ctx, info.Fingerprint); err != nil {
+		return nil, errcode.Internal.Wrap(err)
+	} else if other != nil && other.ID != id {
+		return nil, errcode.Conflict.WithDetails(map[string]string{"reason": "同一指纹的证书已存在"})
+	}
+	wrapped := cert.PrivateKeyWrapped
+	if strings.TrimSpace(in.PrivateKeyPEM) != "" {
+		wrapped, err = l.Crypto.Encrypt(cryptosvc.PurposeConfigSecret, []byte(in.PrivateKeyPEM))
+		if err != nil {
+			return nil, asAPIError(err, errcode.CryptoUnavailable)
+		}
+	}
+	oldFingerprint := cert.Fingerprint
+	cert.Subject, cert.Issuer, cert.SerialNumber = info.Subject, info.Issuer, info.SerialNumber
+	cert.Algorithm, cert.NotBefore, cert.NotAfter = info.Algorithm, info.NotBefore, info.NotAfter
+	cert.Fingerprint, cert.CertPEM, cert.ChainPEM = info.Fingerprint, in.CertPEM, in.ChainPEM
+	cert.PrivateKeyWrapped = wrapped
+	if err := store.RenewCertificate(ctx, store.DB, cert); err != nil {
+		return nil, errcode.Internal.Wrap(err)
+	}
+	cert.Status = "active"
+	ev := event(consts.ActionCertRenewed, "certificate", info.Fingerprint)
+	ev.RiskLevel = consts.RiskHigh
+	ev.Detail = map[string]any{
+		"id": id, "name": cert.Name, "usage": cert.Usage, "oldFingerprint": oldFingerprint,
+		"newFingerprint": info.Fingerprint, "notAfter": info.NotAfter, "reason": strings.TrimSpace(in.Reason),
+	}
+	l.record(ctx, ev)
+	view := certView(*cert, time.Now().UTC())
+	return &view, nil
+}

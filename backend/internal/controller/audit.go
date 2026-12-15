@@ -127,3 +127,67 @@ func (h *Handler) QueryAuditArchive(w http.ResponseWriter, r *http.Request) {
 	}
 	writeOK(w, r, page)
 }
+
+// GetArchivePolicy serves GET /api/v1/audit/archive-policy.
+func (h *Handler) GetArchivePolicy(w http.ResponseWriter, r *http.Request) {
+	writeOK(w, r, h.L.ArchivePolicyView(h.ctx(r)))
+}
+
+// UpdateArchivePolicy serves PUT /api/v1/audit/archive-policy.
+func (h *Handler) UpdateArchivePolicy(w http.ResponseWriter, r *http.Request) {
+	p, err := h.principal(r)
+	if err != nil {
+		httpx.Error(w, r, err)
+		return
+	}
+	var body logic.ArchivePolicy
+	if err := httpx.DecodeJSON(r, &body); err != nil {
+		httpx.Error(w, r, err)
+		return
+	}
+	policy, err := h.L.UpdateArchivePolicy(h.ctx(r), p, body)
+	if err != nil {
+		httpx.Error(w, r, err)
+		return
+	}
+	writeOK(w, r, policy)
+}
+
+// CreateAuditArchive serves POST /api/v1/audit/archives.
+func (h *Handler) CreateAuditArchive(w http.ResponseWriter, r *http.Request) {
+	p, err := h.principal(r)
+	if err != nil {
+		httpx.Error(w, r, err)
+		return
+	}
+	var body struct {
+		Before string `json:"before"`
+	}
+	if r.ContentLength > 0 {
+		if err := httpx.DecodeJSON(r, &body); err != nil {
+			httpx.Error(w, r, err)
+			return
+		}
+	}
+	result, err := h.L.ArchiveNow(h.ctx(r), p, body.Before)
+	if err != nil {
+		httpx.Error(w, r, err)
+		return
+	}
+	writeOK(w, r, result)
+}
+
+// VerifyAuditArchive serves POST /api/v1/audit/archives/{id}/verify.
+func (h *Handler) VerifyAuditArchive(w http.ResponseWriter, r *http.Request) {
+	id, err := pathInt64(r, "id")
+	if err != nil {
+		httpx.Error(w, r, err)
+		return
+	}
+	result, err := h.L.VerifyAuditArchive(h.ctx(r), id)
+	if err != nil {
+		httpx.Error(w, r, err)
+		return
+	}
+	writeOK(w, r, result)
+}

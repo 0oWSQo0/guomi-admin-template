@@ -207,3 +207,66 @@ func (s *Store) DeleteArchive(ctx context.Context, id int64) error {
 	_ = os.Remove(rec.FilePath)
 	return nil
 }
+
+// ArchiveVerification is the result of re-validating a sealed segment.
+type ArchiveVerification struct {
+	Valid      bool   `json:"valid"`
+	EventCount int    `json:"eventCount"`
+	FileHash   string `json:"fileHash"`
+	ChainHash  string `json:"chainHash"`
+	FirstSeq   int64  `json:"firstSeq"`
+	LastSeq    int64  `json:"lastSeq"`
+	BrokenSeq  int64  `json:"brokenSeq,omitempty"`
+	Message    string `json:"message,omitempty"`
+}
+
+// VerifyArchive recomputes the file digest and re-walks the intra-segment hash
+// chain, so a restored archive can be trusted before being used as evidence.
+func (s *Store) VerifyArchive(rec entity.AuditArchive) ArchiveVerification {
+	out := ArchiveVerification{FileHash: rec.FileHash, ChainHash: rec.ChainHash}
+	raw, err := os.ReadFile(rec.FilePath)
+	if err != nil {
+		out.Message = "归档文件不可读"
+		return out
+	}
+	digest := fmt.Sprintf("%x", s.crypto.Hash(raw))
+	if digest != rec.FileHash {
+		out.Message = "归档文件摘要不匹配"
+		return out
+	}
+	prev := ""
+	first := true
+	for _, line := range strings.Split(string(raw), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		var ev entity.AuditEvent
+		if err := json.Unmarshal([]byte(line), &ev); err != nil {
+			out.Message = "归档文件内容损坏"
+			return out
+		}
+		if first {
+			out.FirstSeq = ev.Seq
+			first = false
+		} else if ev.PrevHash != prev {
+			out.BrokenSeq = ev.Seq
+			out.Message = "归档段内哈希链断裂"
+			return out
+		}
+		prev = ev.Hash
+		out.LastSeq = ev.Seq
+		out.EventCount++
+	}
+	if out.EventCount != int(rec.EventCount) {
+		out.Message = "归档事件数与元数据不一致"
+		return out
+	}
+	if prev != rec.ChainHash {
+		out.Message = "归档段头哈希与元数据不一致"
+		return out
+	}
+	out.Valid = true
+	out.Message = "归档段完整"
+	return out
+}

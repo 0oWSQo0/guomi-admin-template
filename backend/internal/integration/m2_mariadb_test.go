@@ -125,6 +125,40 @@ func TestM2MariaDBSecurity(t *testing.T) {
 		t.Fatalf("吊销状态未落库: %v %v", revoked, err)
 	}
 
+	// New contract tables on MariaDB: device, data policy, archive policy.
+	device := decode[struct {
+		ID    int64 `json:"id"`
+		Quota struct {
+			SessionsMax int `json:"sessionsMax"`
+		} `json:"quota"`
+	}](t, h.must("POST", "/api/v1/crypto/devices", adminToken, map[string]any{
+		"name": "MariaDB 测试设备", "protocol": "PKCS11", "endpoint": "simulator://pkcs11",
+		"sessionsMax": 8, "keysMax": 64,
+	}, 201).Data)
+	if device.ID == 0 || device.Quota.SessionsMax != 8 {
+		t.Fatalf("MariaDB 设备登记失败: %+v", device)
+	}
+	h.must("POST", fmt.Sprintf("/api/v1/crypto/devices/%d/test", device.ID), adminToken, nil, 200)
+	h.must("DELETE", fmt.Sprintf("/api/v1/crypto/devices/%d", device.ID), adminToken, nil, 200)
+
+	h.must("POST", "/api/v1/data/fields", adminToken, map[string]any{
+		"tableName": "sys_user", "columnName": "email", "encrypted": true, "blindIndex": true,
+	}, 201)
+	preview := decode[struct {
+		After string `json:"after"`
+	}](t, h.must("POST", "/api/v1/data/masking-rules/preview", adminToken, map[string]any{
+		"target": "phone", "exampleBefore": "13800138000",
+	}, 200).Data)
+	if preview.After != "138****8000" {
+		t.Fatalf("MariaDB 脱敏预览错误: %+v", preview)
+	}
+	policy := decode[struct {
+		RetentionDays int `json:"retentionDays"`
+	}](t, h.must("GET", "/api/v1/audit/archive-policy", adminToken, nil, 200).Data)
+	if policy.RetentionDays < 180 {
+		t.Fatalf("MariaDB 归档策略错误: %+v", policy)
+	}
+
 	// Audit archive and chain verification on MariaDB.
 	h.env.Cfg.Audit.ArchiveDir = t.TempDir()
 	archive, err := h.env.Audit().Archive(context.Background(), time.Now().UTC().Add(time.Hour), h.env.Cfg.Audit.ArchiveDir, "tester", 5000)

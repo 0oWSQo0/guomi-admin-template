@@ -139,7 +139,372 @@ components:
         to: {type: string}
         page: {type: integer}
         pageSize: {type: integer}
+    DeviceInput:
+      type: object
+      required: [name, protocol, endpoint]
+      properties:
+        name: {type: string}
+        vendor: {type: string}
+        model: {type: string}
+        protocol: {type: string, enum: [SDF, PKCS11]}
+        endpoint: {type: string}
+        slotId: {type: string}
+        enabled: {type: boolean}
+        poolSize: {type: integer}
+        timeoutMs: {type: integer}
+        retry: {type: integer}
+        sessionsMax: {type: integer}
+        keysMax: {type: integer}
+        firmware: {type: string}
+        driver: {type: string}
+        sdk: {type: string}
+        clusterMode: {type: string, enum: [standalone, active_standby, cluster]}
+        nodes:
+          type: array
+          items:
+            type: object
+            properties:
+              id: {type: string}
+              name: {type: string}
+              role: {type: string}
+              status: {type: string}
+              endpoint: {type: string}
+    DataFieldInput:
+      type: object
+      required: [tableName, columnName]
+      properties:
+        tableName: {type: string}
+        columnName: {type: string}
+        label: {type: string}
+        level: {type: string, enum: [public, internal, sensitive, core]}
+        encrypted: {type: boolean}
+        algorithm: {type: string, enum: [SM4-GCM]}
+        keyAlias: {type: string}
+        keyVersion: {type: integer}
+        blindIndex: {type: boolean}
+        indexKeyAlias: {type: string}
+        maskRuleId: {type: integer, format: int64}
+        maskingMode: {type: string, enum: [server, client]}
+        status: {type: string, enum: [enabled, disabled]}
+    MaskingRuleInput:
+      type: object
+      required: [name, target]
+      properties:
+        name: {type: string}
+        target: {type: string, enum: [name, phone, idcard, bankcard, address, custom]}
+        pattern: {type: string}
+        maskExpr: {type: string}
+        exampleBefore: {type: string}
+        exampleAfter: {type: string}
+        appliesToRoles:
+          type: array
+          items: {type: string}
+        mode: {type: string, enum: [server, client]}
+        enabled: {type: boolean}
+    DatabaseInput:
+      type: object
+      required: [name, engine]
+      properties:
+        name: {type: string}
+        engine: {type: string, enum: [mariadb, sqlite, dameng, kingbase, opengauss]}
+        role: {type: string, enum: [primary, audit, standalone]}
+        host: {type: string}
+        port: {type: integer}
+        database: {type: string}
+        user: {type: string}
+        password: {type: string}
+        maxOpen: {type: integer}
+        maxIdle: {type: integer}
+        readonly: {type: boolean}
+        encrypted: {type: boolean}
+        isDefault: {type: boolean}
 paths:
+  /api/v1/crypto/devices:
+    get:
+      summary: 密码设备列表（含健康、集群、配额与版本）
+      responses:
+        "200": {description: OK}
+    post:
+      summary: 登记密码设备
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DeviceInput'}
+      responses:
+        "201": {description: OK}
+  /api/v1/crypto/devices/{id}:
+    get:
+      summary: 密码设备详情
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+    put:
+      summary: 编辑密码设备
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DeviceInput'}
+      responses:
+        "200": {description: OK}
+    delete:
+      summary: 删除密码设备注册
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+  /api/v1/crypto/devices/{id}/test:
+    post:
+      summary: 密码设备连接测试
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+  /api/v1/crypto/key-rotations:
+    get:
+      summary: 密钥轮换申请列表
+      parameters:
+        - {name: status, in: query, schema: {type: string, enum: [pending, approved, rejected]}}
+      responses:
+        "200": {description: OK}
+    post:
+      summary: 发起密钥轮换双人复核申请
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [purpose, reason]
+              properties:
+                purpose: {type: string}
+                reason: {type: string}
+      responses:
+        "201": {description: OK}
+  /api/v1/crypto/key-rotations/{id}/approve:
+    post:
+      summary: 复核通过并执行轮换（申请人不得自审）
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                comment: {type: string}
+      responses:
+        "200": {description: OK}
+  /api/v1/crypto/key-rotations/{id}/reject:
+    post:
+      summary: 复核驳回
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                comment: {type: string}
+      responses:
+        "200": {description: OK}
+  /api/v1/crypto/certificates/{id}/renew:
+    post:
+      summary: 证书续期（保留用途与记录，替换证书材料）
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [certPem]
+              properties:
+                certPem: {type: string}
+                chainPem: {type: string}
+                privateKeyPem: {type: string}
+                reason: {type: string}
+      responses:
+        "200": {description: OK}
+  /api/v1/data/fields:
+    get:
+      summary: 加密字段策略列表
+      responses:
+        "200": {description: OK}
+    post:
+      summary: 新增字段加密/盲索引策略
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DataFieldInput'}
+      responses:
+        "201": {description: OK}
+  /api/v1/data/fields/{id}:
+    put:
+      summary: 编辑字段策略
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DataFieldInput'}
+      responses:
+        "200": {description: OK}
+    delete:
+      summary: 删除字段策略
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+  /api/v1/data/fields/validate:
+    post:
+      summary: 校验字段策略（返回 errors/warnings）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DataFieldInput'}
+      responses:
+        "200": {description: OK}
+  /api/v1/data/masking-rules:
+    get:
+      summary: 脱敏规则列表
+      responses:
+        "200": {description: OK}
+    post:
+      summary: 新增脱敏规则
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MaskingRuleInput'}
+      responses:
+        "201": {description: OK}
+  /api/v1/data/masking-rules/{id}:
+    put:
+      summary: 编辑脱敏规则
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MaskingRuleInput'}
+      responses:
+        "200": {description: OK}
+    delete:
+      summary: 删除自定义脱敏规则（内置规则仅可停用）
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+  /api/v1/data/masking-rules/preview:
+    post:
+      summary: 脱敏示例校验
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                target: {type: string}
+                maskExpr: {type: string}
+                exampleBefore: {type: string}
+                exampleAfter: {type: string}
+                mode: {type: string}
+      responses:
+        "200": {description: OK}
+  /api/v1/databases:
+    get:
+      summary: 数据库实例列表
+      responses:
+        "200": {description: OK}
+    post:
+      summary: 新增数据库实例
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DatabaseInput'}
+      responses:
+        "201": {description: OK}
+  /api/v1/databases/{id}:
+    get:
+      summary: 数据库实例详情
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+    put:
+      summary: 编辑数据库实例
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DatabaseInput'}
+      responses:
+        "200": {description: OK}
+    delete:
+      summary: 删除数据库实例（默认实例不可删除）
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+  /api/v1/databases/{id}/test:
+    post:
+      summary: 数据库连接测试（达梦/金仓/openGauss 为 P1，仅保存配置）
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+  /api/v1/databases/{id}/migrations:
+    get:
+      summary: 数据库迁移版本
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+  /api/v1/audit/archive-policy:
+    get:
+      summary: 归档留存策略
+      responses:
+        "200": {description: OK}
+    put:
+      summary: 更新归档留存策略
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [retentionDays, autoArchive, archiveHour, maxBatch]
+              properties:
+                retentionDays: {type: integer, minimum: 180}
+                autoArchive: {type: boolean}
+                archiveHour: {type: integer, minimum: 0, maximum: 23}
+                maxBatch: {type: integer, minimum: 100}
+      responses:
+        "200": {description: OK}
+  /api/v1/audit/archives/{id}/verify:
+    post:
+      summary: 归档恢复校验（摘要 + 段内哈希链）
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
   /healthz:
     get:
       summary: 健康检查
@@ -617,6 +982,18 @@ paths:
       responses:
         "200": {description: OK}
   /api/v1/audit/archives:
+    post:
+      summary: 立即归档（不得早于留存期转移在线证据）
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                before: {type: string}
+      responses:
+        "200": {description: OK}
     get:
       summary: 审计归档段列表
       responses:
@@ -640,6 +1017,19 @@ paths:
       responses:
         "200": {description: OK}
   /api/v1/crypto/keys:
+    post:
+      summary: 生成并激活新的密钥版本（需要复核时走 key-rotations）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [purpose]
+              properties:
+                purpose: {type: string}
+      responses:
+        "201": {description: OK}
     get:
       summary: 密钥台账（仅元数据，绝无密钥值）
       responses:
@@ -712,3 +1102,4 @@ paths:
                 reason: {type: string}
       responses:
         "200": {description: OK}
+

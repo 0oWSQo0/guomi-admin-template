@@ -136,3 +136,72 @@ const (
 	PermAuditVerify    = "audit:verify"
 	PermAuditAnchor    = "audit:anchor:list"
 )
+
+// Device, data policy, database and approval actions (M2-S1 contract completion).
+const (
+	ActionDeviceCreated = "CRYPTO_DEVICE_CREATED"
+	ActionDeviceUpdated = "CRYPTO_DEVICE_UPDATED"
+	ActionDeviceDeleted = "CRYPTO_DEVICE_DELETED"
+	ActionDeviceTested  = "CRYPTO_DEVICE_TESTED"
+
+	ActionDataFieldCreated = "DATA_FIELD_POLICY_CREATED"
+	ActionDataFieldUpdated = "DATA_FIELD_POLICY_UPDATED"
+	ActionDataFieldDeleted = "DATA_FIELD_POLICY_DELETED"
+	ActionMaskRuleCreated  = "DATA_MASK_RULE_CREATED"
+	ActionMaskRuleUpdated  = "DATA_MASK_RULE_UPDATED"
+	ActionMaskRuleDeleted  = "DATA_MASK_RULE_DELETED"
+
+	ActionDatabaseCreated = "DB_INSTANCE_CREATED"
+	ActionDatabaseUpdated = "DB_INSTANCE_UPDATED"
+	ActionDatabaseDeleted = "DB_INSTANCE_DELETED"
+	ActionDatabaseTested  = "DB_INSTANCE_TESTED"
+
+	ActionKeyGenerated  = "CRYPTO_KEY_GENERATED"
+	ActionCertRenewed   = "CRYPTO_CERT_RENEWED"
+	ActionArchivePolicy = "AUDIT_ARCHIVE_POLICY_UPDATED"
+	ActionArchiveVerify = "AUDIT_ARCHIVE_VERIFIED"
+
+	ActionApprovalRequested = "CRYPTO_ROTATION_REQUESTED"
+	ActionApprovalApproved  = "CRYPTO_ROTATION_APPROVED"
+	ActionApprovalRejected  = "CRYPTO_ROTATION_REJECTED"
+)
+
+// Permission codes for M2-S1 contract completion.
+const (
+	PermDeviceView   = "crypto:device:view"
+	PermDeviceList   = "crypto:device:list"
+	PermDeviceCreate = "crypto:device:create"
+	PermDeviceUpdate = "crypto:device:update"
+	PermDeviceDelete = "crypto:device:delete"
+	PermDeviceTest   = "crypto:device:test"
+
+	PermDataFieldView     = "data:field:view"
+	PermDataFieldList     = "data:field:list"
+	PermDataFieldCreate   = "data:field:create"
+	PermDataFieldUpdate   = "data:field:update"
+	PermDataFieldDelete   = "data:field:delete"
+	PermDataFieldValidate = "data:field:validate"
+	PermDataMaskView      = "data:masking:view"
+	PermDataMaskList      = "data:masking:list"
+	PermDataMaskCreate    = "data:masking:create"
+	PermDataMaskUpdate    = "data:masking:update"
+	PermDataMaskDelete    = "data:masking:delete"
+	PermDataMaskPreview   = "data:masking:preview"
+
+	PermDatabaseView      = "system:database:view"
+	PermDatabaseList      = "system:database:list"
+	PermDatabaseCreate    = "system:database:create"
+	PermDatabaseUpdate    = "system:database:update"
+	PermDatabaseDelete    = "system:database:delete"
+	PermDatabaseTest      = "system:database:test"
+	PermDatabaseMigration = "system:database:migration:read"
+
+	PermKeyGenerate         = "crypto:key:generate"
+	PermKeyApprove          = "crypto:key:approve"
+	PermApprovalList        = "crypto:approval:list"
+	PermCertRenew           = "crypto:cert:renew"
+	PermArchiveCreate       = "audit:archive:create"
+	PermArchiveVerify       = "audit:archive:verify"
+	PermArchivePolicyRead   = "audit:policy:read"
+	PermArchivePolicyUpdate = "audit:policy:update"
+)

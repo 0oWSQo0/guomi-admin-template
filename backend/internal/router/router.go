@@ -145,6 +145,44 @@ func (rt *Router) register() {
 	rt.secured("GET", "/api/v1/crypto/certificates/expiring", consts.PermCertList, h.ListExpiringCertificates)
 	rt.secured("POST", "/api/v1/crypto/certificates", consts.PermCertCreate, h.ImportCertificate)
 	rt.secured("POST", "/api/v1/crypto/certificates/{id}/revoke", consts.PermCertRevoke, h.RevokeCertificate)
+	rt.secured("POST", "/api/v1/crypto/certificates/{id}/renew", consts.PermCertRenew, h.RenewCertificate)
+
+	rt.secured("GET", "/api/v1/crypto/devices", consts.PermDeviceView, h.ListCryptoDevices)
+	rt.secured("GET", "/api/v1/crypto/devices/{id}", consts.PermDeviceView, h.GetCryptoDevice)
+	rt.secured("POST", "/api/v1/crypto/devices", consts.PermDeviceCreate, h.CreateCryptoDevice)
+	rt.secured("PUT", "/api/v1/crypto/devices/{id}", consts.PermDeviceUpdate, h.UpdateCryptoDevice)
+	rt.secured("DELETE", "/api/v1/crypto/devices/{id}", consts.PermDeviceDelete, h.DeleteCryptoDevice)
+	rt.secured("POST", "/api/v1/crypto/devices/{id}/test", consts.PermDeviceTest, h.TestCryptoDevice)
+
+	rt.secured("POST", "/api/v1/crypto/keys", consts.PermKeyGenerate, h.GenerateCryptoKey)
+	rt.secured("GET", "/api/v1/crypto/key-rotations", consts.PermApprovalList, h.ListKeyRotations)
+	rt.secured("POST", "/api/v1/crypto/key-rotations", consts.PermCryptoKeyRotate, h.RequestKeyRotation)
+	rt.secured("POST", "/api/v1/crypto/key-rotations/{id}/approve", consts.PermKeyApprove, h.ApproveKeyRotation)
+	rt.secured("POST", "/api/v1/crypto/key-rotations/{id}/reject", consts.PermKeyApprove, h.RejectKeyRotation)
+
+	rt.secured("GET", "/api/v1/data/fields", consts.PermDataFieldView, h.ListDataFields)
+	rt.secured("POST", "/api/v1/data/fields", consts.PermDataFieldCreate, h.CreateDataField)
+	rt.secured("PUT", "/api/v1/data/fields/{id}", consts.PermDataFieldUpdate, h.UpdateDataField)
+	rt.secured("DELETE", "/api/v1/data/fields/{id}", consts.PermDataFieldDelete, h.DeleteDataField)
+	rt.secured("POST", "/api/v1/data/fields/validate", consts.PermDataFieldValidate, h.ValidateDataField)
+	rt.secured("GET", "/api/v1/data/masking-rules", consts.PermDataMaskView, h.ListMaskingRules)
+	rt.secured("POST", "/api/v1/data/masking-rules", consts.PermDataMaskCreate, h.CreateMaskingRule)
+	rt.secured("PUT", "/api/v1/data/masking-rules/{id}", consts.PermDataMaskUpdate, h.UpdateMaskingRule)
+	rt.secured("DELETE", "/api/v1/data/masking-rules/{id}", consts.PermDataMaskDelete, h.DeleteMaskingRule)
+	rt.secured("POST", "/api/v1/data/masking-rules/preview", consts.PermDataMaskPreview, h.PreviewMaskingRule)
+
+	rt.secured("GET", "/api/v1/databases", consts.PermDatabaseView, h.ListDatabases)
+	rt.secured("GET", "/api/v1/databases/{id}", consts.PermDatabaseView, h.GetDatabase)
+	rt.secured("POST", "/api/v1/databases", consts.PermDatabaseCreate, h.CreateDatabase)
+	rt.secured("PUT", "/api/v1/databases/{id}", consts.PermDatabaseUpdate, h.UpdateDatabase)
+	rt.secured("DELETE", "/api/v1/databases/{id}", consts.PermDatabaseDelete, h.DeleteDatabase)
+	rt.secured("POST", "/api/v1/databases/{id}/test", consts.PermDatabaseTest, h.TestDatabase)
+	rt.secured("GET", "/api/v1/databases/{id}/migrations", consts.PermDatabaseMigration, h.DatabaseMigrations)
+
+	rt.secured("GET", "/api/v1/audit/archive-policy", consts.PermArchivePolicyRead, h.GetArchivePolicy)
+	rt.secured("PUT", "/api/v1/audit/archive-policy", consts.PermArchivePolicyUpdate, h.UpdateArchivePolicy)
+	rt.secured("POST", "/api/v1/audit/archives", consts.PermArchiveCreate, h.CreateAuditArchive)
+	rt.secured("POST", "/api/v1/audit/archives/{id}/verify", consts.PermArchiveVerify, h.VerifyAuditArchive)
 }
 
 // authenticated enforces installation, session validity, password-change

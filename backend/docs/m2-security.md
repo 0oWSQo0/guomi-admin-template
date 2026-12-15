@@ -64,3 +64,28 @@
 
 - 已通过：`go build ./...`、`go vet ./...`、单元测试、SQLite 全链路集成测试、MariaDB 集成测试（M1 回归 + M2）。
 - 真机缺口：SDF/PKCS#11 设备联调、性能压测、网关侧证书吊销同步、生产 TLS 套件与国密网关握手验证。
+
+## 10. 控制台契约补齐（M2-S1 第二批）
+
+为消除前端 M2-S1 页面 mock，新增以下契约，已配置权限种子与迁移 `0005_contracts`：
+
+| 模块 | 接口 | 权限 |
+|---|---|---|
+| 密码设备 | `GET/POST /api/v1/crypto/devices`、`GET/PUT/DELETE /api/v1/crypto/devices/{id}`、`POST .../{id}/test` | `crypto:device:view/list/create/update/delete/test` |
+| 字段加密 | `GET/POST /api/v1/data/fields`、`PUT/DELETE .../{id}`、`POST .../validate` | `data:field:view/list/create/update/delete/validate` |
+| 脱敏规则 | `GET/POST /api/v1/data/masking-rules`、`PUT/DELETE .../{id}`、`POST .../preview` | `data:masking:view/list/create/update/delete/preview` |
+| 多库 | `GET/POST /api/v1/databases`、`GET/PUT/DELETE .../{id}`、`POST .../{id}/test`、`GET .../{id}/migrations` | `system:database:view/list/create/update/delete/test/migration:read` |
+| 密钥生成 | `POST /api/v1/crypto/keys` | `crypto:key:generate` |
+| 证书续期 | `POST /api/v1/crypto/certificates/{id}/renew` | `crypto:cert:renew` |
+| 轮换复核 | `GET/POST /api/v1/crypto/key-rotations`、`POST .../{id}/approve`、`POST .../{id}/reject` | `crypto:approval:list`、`crypto:key:rotate`、`crypto:key:approve` |
+| 归档策略 | `GET/PUT /api/v1/audit/archive-policy`、`POST /api/v1/audit/archives`、`POST .../{id}/verify` | `audit:policy:read/update`、`audit:archive:create/verify` |
+
+### 口径与冲突说明
+
+- **SM4-CBC**：前端 mock 提供 CBC 选项，PRD DATA-01 允许“实现支持时用 SM4-GCM”。当前 Provider 仅实现 GCM，契约对 CBC 明确报错；不以前端 mock 为准。
+- **密码设备连接测试**：无厂商适配器时仅做 TCP 可达性探测或模拟端点校验，不伪造设备身份；协议握手需真机适配器。
+- **多库**：达梦/金仓/openGauss 允许登记配置（DB-03 为 P1），连接测试返回“未接入驱动”，不返回虚假成功。
+- **双人复核**：原有 `POST /crypto/keys/{purpose}/rotate` 保留（审计中 `reviewedBy` 为空）；合规路径为 `key-rotations` 申请 + 他人复核，批准后执行轮换并写入 `sys_crypto_key.reviewed_by/reviewed_at`。
+- **证书续期**：按 PRD CRYPTO-05 的“更新”实现为 `renew`，保留证书 ID 与用途；已吊销证书必须重新导入。
+- **数据库口令**：前端 mock 未包含口令字段，契约以只写 `password` 接收并由密码服务包裹存储，前端需补输入项后才能真实连接。
+- **告警页**：`crypto/alerts` 不在本批 8 项范围内，仍为前端 mock。

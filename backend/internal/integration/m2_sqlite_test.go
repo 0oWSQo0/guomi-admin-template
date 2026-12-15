@@ -166,8 +166,8 @@ func TestM2SQLiteProfile(t *testing.T) {
 	if err != nil {
 		t.Fatalf("schema version: %v", err)
 	}
-	if !strings.HasPrefix(version.String(), "0004") {
-		t.Fatalf("expected schema 0004, got %q", version.String())
+	if !strings.HasPrefix(version.String(), "0005") {
+		t.Fatalf("expected schema 0005, got %q", version.String())
 	}
 
 	// A role that can list users but must see masked personal information.
@@ -386,6 +386,275 @@ type AuditPage struct {
 		EventID string `json:"eventId"`
 		Hash    string `json:"hash"`
 	} `json:"items"`
+}
+
+var _ = base64.StdEncoding
+
+// TestM2ContractSurface covers the endpoints added for the M2-S1 console pages:
+// device registry, data policies, database instances, key generation,
+// certificate renewal, dual approval and archive policy/verification.
+func TestM2ContractSurface(t *testing.T) {
+	h := newSQLiteHarness(t)
+	token := h.login("admin", "Gm#Init2026Adm")
+	h.must("POST", "/api/v1/auth/password/change", token, map[string]string{
+		"oldPassword": "Gm#Init2026Adm", "newPassword": "Gm#Init2027Adm",
+	}, http.StatusOK)
+
+	// Permission seeds: view codes used by the console navigation exist and are
+	// granted to the security administrator.
+	for _, code := range []string{
+		"crypto:device:view", "crypto:device:create", "data:field:view", "data:masking:view",
+		"data:masking:preview", "system:database:view", "system:database:migration:read",
+		"crypto:key:generate", "crypto:key:approve", "crypto:cert:renew",
+		"audit:policy:update", "audit:archive:verify",
+	} {
+		v, err := h.env.DB().GetValue(context.Background(), "SELECT COUNT(*) FROM sys_permission WHERE code = ?", code)
+		if err != nil || v.Int() != 1 {
+			t.Fatalf("权限种子缺失 %s: %v %v", code, v, err)
+		}
+	}
+	if v, err := h.env.DB().GetValue(context.Background(), `SELECT COUNT(*) FROM sys_role_permission rp
+		JOIN sys_role r ON r.id = rp.role_id JOIN sys_permission p ON p.id = rp.permission_id
+		WHERE r.code = 'sec_admin' AND p.code = 'crypto:device:create'`); err != nil || v.Int() != 1 {
+		t.Fatalf("安全管理员未授予设备登记权限: %v %v", v, err)
+	}
+
+	// Device CRUD + connection test + quota/cluster/version detail.
+	deviceEnv := h.must("POST", "/api/v1/crypto/devices", token, map[string]any{
+		"name": "测试密码机", "vendor": "内部模拟", "model": "SIM-1", "protocol": "SDF",
+		"endpoint": "simulator://local", "poolSize": 4, "timeoutMs": 1000, "sessionsMax": 16, "keysMax": 256,
+		"firmware": "1.2.3", "driver": "sim-driver 2.0", "sdk": "sdk 3.1", "clusterMode": "active_standby",
+		"nodes": []map[string]string{
+			{"id": "node-a", "name": "主节点", "role": "active", "endpoint": "simulator://a"},
+			{"id": "node-b", "name": "备节点", "role": "standby", "endpoint": "simulator://b"},
+		},
+	}, http.StatusCreated)
+	device := decode[struct {
+		ID    int64  `json:"id"`
+		Name  string `json:"name"`
+		Quota struct {
+			KeysMax int `json:"keysMax"`
+		} `json:"quota"`
+		Cluster struct {
+			Nodes []struct {
+				ID string `json:"id"`
+			} `json:"nodes"`
+		} `json:"cluster"`
+		Versions struct {
+			Firmware string `json:"firmware"`
+		} `json:"versions"`
+	}](t, deviceEnv.Data)
+	if device.ID == 0 || device.Quota.KeysMax != 256 || len(device.Cluster.Nodes) != 2 || device.Versions.Firmware != "1.2.3" {
+		t.Fatalf("设备详情缺少配额/集群/版本: %+v", device)
+	}
+	probe := decode[struct {
+		Reachable bool `json:"reachable"`
+	}](t, h.must("POST", fmt.Sprintf("/api/v1/crypto/devices/%d/test", device.ID), token, nil, http.StatusOK).Data)
+	if !probe.Reachable {
+		t.Fatal("模拟设备端点应可达")
+	}
+	h.must("GET", fmt.Sprintf("/api/v1/crypto/devices/%d", device.ID), token, nil, http.StatusOK)
+	h.must("PUT", fmt.Sprintf("/api/v1/crypto/devices/%d", device.ID), token, map[string]any{
+		"name": "测试密码机-改", "enabled": false,
+	}, http.StatusOK)
+	devices := decode[[]struct {
+		ID int64 `json:"id"`
+	}](t, h.must("GET", "/api/v1/crypto/devices", token, nil, http.StatusOK).Data)
+	if len(devices) != 1 {
+		t.Fatalf("设备列表数量错误: %+v", devices)
+	}
+	h.must("DELETE", fmt.Sprintf("/api/v1/crypto/devices/%d", device.ID), token, nil, http.StatusOK)
+
+	// Data field policy: create, validate, list; masking rule preview and CRUD.
+	fieldEnv := h.must("POST", "/api/v1/data/fields", token, map[string]any{
+		"tableName": "sys_user", "columnName": "phone", "label": "手机号", "level": "sensitive",
+		"encrypted": true, "algorithm": "SM4-GCM", "blindIndex": true, "maskingMode": "server",
+	}, http.StatusCreated)
+	field := decode[struct {
+		ID         int64 `json:"id"`
+		BlindIndex bool  `json:"blindIndex"`
+	}](t, fieldEnv.Data)
+	if !field.BlindIndex {
+		t.Fatalf("字段策略未保存盲索引: %+v", field)
+	}
+	validation := decode[struct {
+		Valid  bool     `json:"valid"`
+		Errors []string `json:"errors"`
+	}](t, h.must("POST", "/api/v1/data/fields/validate", token, map[string]any{
+		"tableName": "sys_user", "columnName": "phone", "encrypted": true, "blindIndex": true,
+	}, http.StatusOK).Data)
+	if !validation.Valid {
+		t.Fatalf("字段校验应通过: %+v", validation)
+	}
+	h.must("GET", "/api/v1/data/fields", token, nil, http.StatusOK)
+
+	ruleEnv := h.must("POST", "/api/v1/data/masking-rules", token, map[string]any{
+		"name": "自定义保留首尾", "target": "custom", "maskExpr": "keep(2,2)", "mode": "server",
+	}, http.StatusCreated)
+	rule := decode[struct {
+		ID int64 `json:"id"`
+	}](t, ruleEnv.Data)
+	preview := decode[struct {
+		After          string `json:"after"`
+		MatchesExample bool   `json:"matchesExample"`
+	}](t, h.must("POST", "/api/v1/data/masking-rules/preview", token, map[string]any{
+		"target": "custom", "maskExpr": "keep(2,2)", "exampleBefore": "ABCDEFGH", "exampleAfter": "AB****GH",
+	}, http.StatusOK).Data)
+	if preview.After != "AB****GH" || !preview.MatchesExample {
+		t.Fatalf("脱敏示例校验失败: %+v", preview)
+	}
+	rules := decode[[]struct {
+		Name    string `json:"name"`
+		Builtin bool   `json:"builtin"`
+	}](t, h.must("GET", "/api/v1/data/masking-rules", token, nil, http.StatusOK).Data)
+	builtin := 0
+	for _, r := range rules {
+		if r.Builtin {
+			builtin++
+		}
+	}
+	if builtin < 5 {
+		t.Fatalf("内置脱敏规则未完整播种: %+v", rules)
+	}
+	h.must("DELETE", fmt.Sprintf("/api/v1/data/masking-rules/%d", rule.ID), token, nil, http.StatusOK)
+	h.must("DELETE", fmt.Sprintf("/api/v1/data/fields/%d", field.ID), token, nil, http.StatusOK)
+
+	// Database instance: create, test, migrations, delete.
+	dbEnv := h.must("POST", "/api/v1/databases", token, map[string]any{
+		"name": "单机库", "engine": "sqlite", "role": "standalone",
+		"database": h.env.Cfg.Database.Name, "maxOpen": 10, "maxIdle": 2, "isDefault": false,
+	}, http.StatusCreated)
+	database := decode[struct {
+		ID            int64  `json:"id"`
+		Status        string `json:"status"`
+		SchemaVersion string `json:"schemaVersion"`
+	}](t, dbEnv.Data)
+	if database.ID == 0 {
+		t.Fatal("数据库实例未创建")
+	}
+	dbTest := decode[struct {
+		Reachable     bool   `json:"reachable"`
+		ServerVersion string `json:"serverVersion"`
+	}](t, h.must("POST", fmt.Sprintf("/api/v1/databases/%d/test", database.ID), token, nil, http.StatusOK).Data)
+	if !dbTest.Reachable || dbTest.ServerVersion == "" {
+		t.Fatalf("SQLite 连接测试失败: %+v", dbTest)
+	}
+	migrations := decode[struct {
+		SchemaVersion string `json:"schemaVersion"`
+		Applied       []struct {
+			Version string `json:"version"`
+		} `json:"applied"`
+	}](t, h.must("GET", fmt.Sprintf("/api/v1/databases/%d/migrations", database.ID), token, nil, http.StatusOK).Data)
+	if migrations.SchemaVersion != "0005" || len(migrations.Applied) != 5 {
+		t.Fatalf("迁移版本查询错误: %+v", migrations)
+	}
+	h.must("DELETE", fmt.Sprintf("/api/v1/databases/%d", database.ID), token, nil, http.StatusOK)
+
+	// Key generation.
+	generated := decode[m2Key](t, h.must("POST", "/api/v1/crypto/keys", token, map[string]any{
+		"purpose": "config_secret",
+	}, http.StatusCreated).Data)
+	if generated.Version < 2 {
+		t.Fatalf("密钥生成未产生新版本: %+v", generated)
+	}
+
+	// Certificate renewal.
+	imported := decode[m2Cert](t, h.must("POST", "/api/v1/crypto/certificates", token, map[string]any{
+		"name": "签名证书", "usage": "sign", "certPem": string(selfSignedCert(t, "signing", time.Now().Add(10*24*time.Hour))),
+	}, http.StatusCreated).Data)
+	renewed := decode[struct {
+		ID       int64  `json:"id"`
+		DaysLeft int    `json:"daysLeft"`
+		Status   string `json:"status"`
+	}](t, h.must("POST", fmt.Sprintf("/api/v1/crypto/certificates/%d/renew", imported.ID), token, map[string]any{
+		"certPem": string(selfSignedCert(t, "signing-renewed", time.Now().Add(40*24*time.Hour))),
+		"reason":  "到期续期",
+	}, http.StatusOK).Data)
+	if renewed.ID != imported.ID || renewed.DaysLeft < 35 || renewed.Status != "active" {
+		t.Fatalf("证书续期结果错误: %+v", renewed)
+	}
+
+	// Dual approval: requester cannot approve their own rotation.
+	approvalEnv := h.must("POST", "/api/v1/crypto/key-rotations", token, map[string]any{
+		"purpose": "field_encrypt", "reason": "季度轮换",
+	}, http.StatusCreated)
+	approval := decode[struct {
+		ID int64 `json:"id"`
+	}](t, approvalEnv.Data)
+	if status, _ := h.call("POST", fmt.Sprintf("/api/v1/crypto/key-rotations/%d/approve", approval.ID), token, map[string]any{}); status != http.StatusForbidden {
+		t.Fatalf("申请人自审应被拒绝，实际 %d", status)
+	}
+	reviewerRole := decode[roleItem](t, h.must("POST", "/api/v1/roles", token, map[string]any{
+		"code": "rotation_reviewer", "name": "轮换复核人", "description": "复核密钥轮换",
+	}, http.StatusCreated).Data)
+	h.must("PUT", fmt.Sprintf("/api/v1/roles/%d/permissions", reviewerRole.ID), token, map[string]any{
+		"permissions": []string{"auth:me", "auth:logout", "auth:password", "crypto:approval:list", "crypto:key:approve"},
+	}, http.StatusOK)
+	h.must("POST", "/api/v1/users", token, map[string]any{
+		"username": "reviewer", "displayName": "复核人", "password": "Gm#Review2026X",
+		"roleIds": []int64{reviewerRole.ID},
+	}, http.StatusCreated)
+	reviewerToken := h.login("reviewer", "Gm#Review2026X")
+	h.must("POST", "/api/v1/auth/password/change", reviewerToken, map[string]string{
+		"oldPassword": "Gm#Review2026X", "newPassword": "Gm#Review2027X",
+	}, http.StatusOK)
+	approved := decode[struct {
+		Status        string `json:"status"`
+		ResultVersion *int   `json:"resultVersion"`
+		ReviewedBy    string `json:"reviewedBy"`
+	}](t, h.must("POST", fmt.Sprintf("/api/v1/crypto/key-rotations/%d/approve", approval.ID), reviewerToken,
+		map[string]string{"comment": "同意"}, http.StatusOK).Data)
+	if approved.Status != "approved" || approved.ResultVersion == nil || approved.ReviewedBy != "reviewer" {
+		t.Fatalf("复核结果错误: %+v", approved)
+	}
+	pending := decode[[]struct {
+		Status string `json:"status"`
+	}](t, h.must("GET", "/api/v1/crypto/key-rotations", token, nil, http.StatusOK).Data)
+	if len(pending) == 0 || pending[0].Status != "approved" {
+		t.Fatalf("复核记录列表错误: %+v", pending)
+	}
+	reviewed, err := h.env.DB().GetValue(context.Background(), "SELECT reviewed_by FROM sys_crypto_key WHERE purpose = 'field_encrypt' ORDER BY version DESC LIMIT 1")
+	if err != nil || reviewed.String() != "reviewer" {
+		t.Fatalf("密钥复核人字段未落库: %q %v", reviewed.String(), err)
+	}
+
+	// Archive policy and segment verification.
+	policy := decode[struct {
+		RetentionDays int  `json:"retentionDays"`
+		AutoArchive   bool `json:"autoArchive"`
+	}](t, h.must("GET", "/api/v1/audit/archive-policy", token, nil, http.StatusOK).Data)
+	if policy.RetentionDays < 180 || !policy.AutoArchive {
+		t.Fatalf("归档策略默认值错误: %+v", policy)
+	}
+	updatedPolicy := decode[struct {
+		RetentionDays int `json:"retentionDays"`
+		ArchiveHour   int `json:"archiveHour"`
+	}](t, h.must("PUT", "/api/v1/audit/archive-policy", token, map[string]any{
+		"retentionDays": 200, "autoArchive": true, "archiveHour": 3, "maxBatch": 1000,
+	}, http.StatusOK).Data)
+	if updatedPolicy.RetentionDays != 200 || updatedPolicy.ArchiveHour != 3 {
+		t.Fatalf("归档策略更新失败: %+v", updatedPolicy)
+	}
+	if status, _ := h.call("POST", "/api/v1/audit/archives", token, map[string]any{"before": time.Now().Add(time.Hour).Format(time.RFC3339)}); status != http.StatusBadRequest {
+		t.Fatalf("早于留存期归档必须被拒绝，实际 %d", status)
+	}
+	archived, err := h.env.Audit().Archive(context.Background(), time.Now().UTC().Add(time.Hour), h.env.Cfg.Audit.ArchiveDir, "tester", 1000)
+	if err != nil || archived == nil {
+		t.Fatalf("归档失败: %v %+v", err, archived)
+	}
+	verified := decode[struct {
+		Valid      bool `json:"valid"`
+		EventCount int  `json:"eventCount"`
+	}](t, h.must("POST", fmt.Sprintf("/api/v1/audit/archives/%d/verify", archived.ID), token, nil, http.StatusOK).Data)
+	if !verified.Valid || verified.EventCount == 0 {
+		t.Fatalf("归档恢复校验失败: %+v", verified)
+	}
+	immediate := decode[struct {
+		Archived bool `json:"archived"`
+	}](t, h.must("POST", "/api/v1/audit/archives", token, map[string]any{}, http.StatusOK).Data)
+	if immediate.Archived {
+		t.Fatal("留存期内不应有可归档事件")
+	}
 }
 
 var _ = base64.StdEncoding

@@ -76,6 +76,43 @@ var permissions = []permission{
 	{"crypto:cert:list", "证书查看", "CRYPTO", "api", "查看签名/加密证书与证书链"},
 	{"crypto:cert:create", "证书导入", "CRYPTO", "api", "导入签名或加密证书"},
 	{"crypto:cert:revoke", "证书吊销", "CRYPTO", "api", "吊销证书并拒绝握手"},
+	{"crypto:cert:renew", "证书续期", "CRYPTO", "api", "更新签名或加密证书材料"},
+	{"crypto:key:generate", "密钥生成", "CRYPTO", "api", "生成并激活新的密钥版本"},
+	{"crypto:key:approve", "密钥轮换复核", "CRYPTO", "api", "复核他人发起的密钥轮换申请"},
+	{"crypto:approval:list", "轮换申请查看", "CRYPTO", "api", "查看密钥轮换申请与复核记录"},
+
+	{"crypto:device:view", "密码设备查看", "CRYPTO", "api", "查看密码设备注册与健康状态"},
+	{"crypto:device:list", "密码设备列表", "CRYPTO", "api", "列出密码设备"},
+	{"crypto:device:create", "密码设备登记", "CRYPTO", "api", "登记 SDF/PKCS#11 密码设备"},
+	{"crypto:device:update", "密码设备编辑", "CRYPTO", "api", "编辑设备连接、配额与版本信息"},
+	{"crypto:device:delete", "密码设备删除", "CRYPTO", "api", "删除设备注册（不销毁设备）"},
+	{"crypto:device:test", "密码设备连接测试", "CRYPTO", "api", "探测设备端点与连通性"},
+
+	{"data:field:view", "加密字段查看", "DATA", "api", "查看字段加密与盲索引策略"},
+	{"data:field:list", "加密字段列表", "DATA", "api", "列出字段加密策略"},
+	{"data:field:create", "加密字段新增", "DATA", "api", "声明敏感字段加密策略"},
+	{"data:field:update", "加密字段编辑", "DATA", "api", "调整加密、盲索引与脱敏配置"},
+	{"data:field:delete", "加密字段删除", "DATA", "api", "删除字段策略声明"},
+	{"data:field:validate", "加密字段校验", "DATA", "api", "校验字段策略配置"},
+	{"data:masking:view", "脱敏规则查看", "DATA", "api", "查看脱敏规则"},
+	{"data:masking:list", "脱敏规则列表", "DATA", "api", "列出脱敏规则"},
+	{"data:masking:create", "脱敏规则新增", "DATA", "api", "新增脱敏规则"},
+	{"data:masking:update", "脱敏规则编辑", "DATA", "api", "编辑脱敏规则"},
+	{"data:masking:delete", "脱敏规则删除", "DATA", "api", "删除自定义脱敏规则"},
+	{"data:masking:preview", "脱敏示例校验", "DATA", "api", "对示例值执行脱敏预览"},
+
+	{"system:database:view", "数据库实例查看", "SYS", "api", "查看数据库与方言配置"},
+	{"system:database:list", "数据库实例列表", "SYS", "api", "列出数据库实例"},
+	{"system:database:create", "数据库实例新增", "SYS", "api", "登记数据库实例"},
+	{"system:database:update", "数据库实例编辑", "SYS", "api", "编辑数据库实例"},
+	{"system:database:delete", "数据库实例删除", "SYS", "api", "删除数据库实例"},
+	{"system:database:test", "数据库连接测试", "SYS", "api", "测试数据库连通性与版本"},
+	{"system:database:migration:read", "迁移版本查看", "SYS", "api", "查看数据库迁移版本"},
+
+	{"audit:policy:read", "归档策略查看", "AUDIT", "api", "查看留存与归档策略"},
+	{"audit:policy:update", "归档策略更新", "AUDIT", "api", "调整留存天数与归档时间"},
+	{"audit:archive:create", "立即归档", "AUDIT", "api", "手动触发审计归档"},
+	{"audit:archive:verify", "归档恢复校验", "AUDIT", "api", "校验归档段摘要与链完整性"},
 }
 
 var menus = []menu{
@@ -96,6 +133,12 @@ var menus = []menu{
 	{"crypto", "密码服务", "/crypto", "", "key-round", "dir", "crypto", "", 40, true},
 	{"crypto:key", "密钥台账", "/crypto/keys", "crypto/keys", "key", "menu", "crypto", "crypto", 41, true},
 	{"crypto:cert", "双证书管理", "/crypto/certificates", "crypto/certificates", "file-badge", "menu", "crypto", "crypto", 42, true},
+	{"crypto:device", "密码设备", "/crypto/devices", "crypto/devices", "cpu", "menu", "crypto", "crypto", 43, true},
+	{"crypto:approval", "轮换复核", "/crypto/approvals", "crypto/approvals", "user-check", "menu", "crypto", "crypto", 44, true},
+	{"data", "数据安全", "/data", "", "database", "dir", "data", "", 50, true},
+	{"data:field", "加密字段", "/data/fields", "data/fields", "lock", "menu", "data", "data", 51, true},
+	{"data:masking", "脱敏规则", "/data/masking", "data/masking", "eye-off", "menu", "data", "data", 52, true},
+	{"system:database", "数据库与方言", "/system/database", "system/database", "database", "menu", "system", "system", 70, true},
 	{"profile", "个人中心", "/profile", "profile/index", "user", "menu", "system", "", 90, true},
 }
 
@@ -137,8 +180,12 @@ var roles = []roleDef{
 			"system:session:list", "system:session:revoke",
 			"system:config:read", "system:license:read", "system:user:sensitive",
 			"crypto:status:read", "crypto:key:list", "crypto:cert:list",
+			"crypto:device:view", "crypto:device:list",
+			"data:field:view", "data:field:list", "data:masking:view", "data:masking:list",
+			"system:database:view", "system:database:list", "system:database:create", "system:database:update",
+			"system:database:delete", "system:database:test", "system:database:migration:read",
 		},
-		Menus: []string{"dashboard", "system", "system:user", "system:role", "system:menu", "system:dept", "system:position", "system:session", "system:config", "system:license", "crypto", "crypto:key", "crypto:cert", "profile"},
+		Menus: []string{"dashboard", "system", "system:user", "system:role", "system:menu", "system:dept", "system:position", "system:session", "system:config", "system:license", "system:database", "crypto", "crypto:key", "crypto:cert", "crypto:device", "data", "data:field", "data:masking", "profile"},
 	},
 	{
 		Code: "sec_admin", Name: "安全管理员", Description: "负责角色授权与安全策略，不得查看审计",
@@ -150,16 +197,23 @@ var roles = []roleDef{
 			"system:config:read", "system:config:update",
 			"system:license:read", "system:license:update",
 			"crypto:status:read", "crypto:key:list", "crypto:key:rotate", "crypto:key:archive", "crypto:key:destroy",
-			"crypto:cert:list", "crypto:cert:create", "crypto:cert:revoke",
+			"crypto:cert:list", "crypto:cert:create", "crypto:cert:revoke", "crypto:cert:renew",
+			"crypto:key:generate", "crypto:key:approve", "crypto:approval:list",
+			"crypto:device:view", "crypto:device:list", "crypto:device:create", "crypto:device:update",
+			"crypto:device:delete", "crypto:device:test",
+			"data:field:view", "data:field:list", "data:field:create", "data:field:update", "data:field:delete",
+			"data:field:validate", "data:masking:view", "data:masking:list", "data:masking:create",
+			"data:masking:update", "data:masking:delete", "data:masking:preview",
 		},
-		Menus: []string{"dashboard", "system", "system:user", "system:role", "system:menu", "system:dept", "system:position", "system:config", "system:license", "crypto", "crypto:key", "crypto:cert", "profile"},
+		Menus: []string{"dashboard", "system", "system:user", "system:role", "system:menu", "system:dept", "system:position", "system:config", "system:license", "crypto", "crypto:key", "crypto:cert", "crypto:device", "crypto:approval", "data", "data:field", "data:masking", "profile"},
 	},
 	{
 		Code: "aud_admin", Name: "审计员", Description: "只读审计与链校验，不得维护用户与授权",
 		Permissions: []string{
 			"auth:me", "auth:logout", "auth:password",
 			"audit:event:list", "audit:event:read", "audit:event:export", "audit:verify", "audit:anchor:list",
-			"audit:archive:list", "audit:archive:read",
+			"audit:archive:list", "audit:archive:read", "audit:archive:create", "audit:archive:verify",
+			"audit:policy:read", "audit:policy:update",
 		},
 		Menus: []string{"dashboard", "audit", "audit:event", "audit:verify", "audit:archive", "profile"},
 	},
@@ -187,6 +241,9 @@ var configDefaults = []struct {
 	{"crypto.provider", "soft", "密码服务提供者（soft/sdf/pkcs11）"},
 	{"crypto.field_encryption", "enabled", "个人信息字段加密开关（强制启用）"},
 	{"audit.archive_retention_days", "180", "审计归档保留天数，不得低于 180"},
+	{"audit.auto_archive", "true", "是否每日自动归档"},
+	{"audit.archive_hour", "2", "每日自动归档小时（0-23）"},
+	{"audit.archive_max_batch", "50000", "单次归档最大事件数"},
 	{"system.version", "1.0.0-M2", "产品版本"},
 	{"system.bootstrap_completed", "0", "初始超级管理员是否完成降权"},
 }
@@ -298,6 +355,26 @@ func Run(ctx context.Context, db gdb.DB, d dialect.Dialect) error {
 	}
 
 	// Minimal organization root and one position, no demo users.
+	type builtinMask struct {
+		Name, Target, Before, After string
+	}
+	builtinMasks := []builtinMask{
+		{"姓名脱敏", "name", "张三", "张*"},
+		{"手机号脱敏", "phone", "13800138000", "138****8000"},
+		{"身份证脱敏", "idcard", "110101199001011234", "110101********1234"},
+		{"银行卡脱敏", "bankcard", "6222021234567890", "************7890"},
+		{"地址脱敏", "address", "北京市海淀区中关村大街1号", "北京市海淀区***"},
+	}
+	maskUpsert := d.UpsertClause([]string{"name"},
+		[]string{"target", "pattern", "mask_expr", "example_before", "example_after", "applies_to_roles", "mode", "builtin", "enabled"})
+	for _, m := range builtinMasks {
+		if _, err := db.Exec(ctx, `INSERT INTO sys_data_masking_rule
+			(name, target, pattern, mask_expr, example_before, example_after, applies_to_roles, mode, builtin, enabled, updated_by, created_at, updated_at)
+			VALUES (?, ?, '', '', ?, ?, '[]', 'server', 1, 1, 'seed', ?, ?)`+maskUpsert,
+			m.Name, m.Target, m.Before, m.After, now, now); err != nil {
+			return fmt.Errorf("seed masking rule %s: %w", m.Name, err)
+		}
+	}
 	deptUpsert := d.UpsertClause([]string{"code"}, []string{"name"})
 	if _, err := db.Exec(ctx, `INSERT INTO sys_department (parent_id, name, code, path, leader, sort, status, created_at, updated_at)
 		VALUES (0, '总部', 'HQ', '/1', '', 1, 'active', ?, ?)`+deptUpsert, now, now); err != nil {

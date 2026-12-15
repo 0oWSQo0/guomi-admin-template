@@ -220,3 +220,128 @@ type AuditArchive struct {
 	CreatedBy   string    `json:"createdBy" orm:"created_by"`
 	CreatedAt   time.Time `json:"createdAt" orm:"created_at"`
 }
+
+// CryptoDevice is a registered hardware security device. Credentials are never
+// stored; only connection metadata and quotas are persisted.
+type CryptoDevice struct {
+	ID                 int64      `json:"id" orm:"id"`
+	Name               string     `json:"name" orm:"name"`
+	Vendor             string     `json:"vendor" orm:"vendor"`
+	Model              string     `json:"model" orm:"model"`
+	Protocol           string     `json:"protocol" orm:"protocol"`
+	Endpoint           string     `json:"endpoint" orm:"endpoint"`
+	SlotID             string     `json:"slotId" orm:"slot_id"`
+	Enabled            bool       `json:"enabled" orm:"enabled"`
+	PoolSize           int        `json:"poolSize" orm:"pool_size"`
+	TimeoutMs          int        `json:"timeoutMs" orm:"timeout_ms"`
+	Retry              int        `json:"retry" orm:"retry"`
+	SessionsMax        int        `json:"sessionsMax" orm:"sessions_max"`
+	KeysMax            int        `json:"keysMax" orm:"keys_max"`
+	Firmware           string     `json:"firmware" orm:"firmware"`
+	Driver             string     `json:"driver" orm:"driver"`
+	SDK                string     `json:"sdk" orm:"sdk"`
+	ClusterMode        string     `json:"clusterMode" orm:"cluster_mode"`
+	Status             string     `json:"status" orm:"status"`
+	LastHeartbeatAt    *time.Time `json:"lastHeartbeatAt" orm:"last_heartbeat_at"`
+	LatencyMs          int        `json:"latencyMs" orm:"latency_ms"`
+	ConsecutiveFailure int        `json:"consecutiveFailures" orm:"consecutive_failures"`
+	HealthMessage      string     `json:"healthMessage" orm:"health_message"`
+	CreatedAt          time.Time  `json:"createdAt" orm:"created_at"`
+	UpdatedAt          time.Time  `json:"updatedAt" orm:"updated_at"`
+}
+
+// CryptoDeviceNode is one node of a device cluster.
+type CryptoDeviceNode struct {
+	ID              int64      `json:"id" orm:"id"`
+	DeviceID        int64      `json:"deviceId" orm:"device_id"`
+	NodeID          string     `json:"nodeId" orm:"node_id"`
+	Name            string     `json:"name" orm:"name"`
+	Role            string     `json:"role" orm:"role"`
+	Status          string     `json:"status" orm:"status"`
+	Endpoint        string     `json:"endpoint" orm:"endpoint"`
+	LastHeartbeatAt *time.Time `json:"lastHeartbeatAt" orm:"last_heartbeat_at"`
+}
+
+// CryptoApproval is a dual-control request for a high-risk key operation.
+type CryptoApproval struct {
+	ID            int64      `json:"id" orm:"id"`
+	Operation     string     `json:"operation" orm:"operation"`
+	Purpose       string     `json:"purpose" orm:"purpose"`
+	TargetVersion *int       `json:"targetVersion" orm:"target_version"`
+	Reason        string     `json:"reason" orm:"reason"`
+	Status        string     `json:"status" orm:"status"`
+	RequestedBy   string     `json:"requestedBy" orm:"requested_by"`
+	RequestedAt   time.Time  `json:"requestedAt" orm:"requested_at"`
+	ReviewedBy    string     `json:"reviewedBy" orm:"reviewed_by"`
+	ReviewedAt    *time.Time `json:"reviewedAt" orm:"reviewed_at"`
+	ReviewComment string     `json:"reviewComment" orm:"review_comment"`
+	ResultVersion *int       `json:"resultVersion" orm:"result_version"`
+	CreatedAt     time.Time  `json:"createdAt" orm:"created_at"`
+	UpdatedAt     time.Time  `json:"updatedAt" orm:"updated_at"`
+}
+
+// DataFieldPolicy declares how a sensitive column is encrypted and masked.
+type DataFieldPolicy struct {
+	ID            int64     `json:"id" orm:"id"`
+	TableName     string    `json:"tableName" orm:"table_name"`
+	ColumnName    string    `json:"columnName" orm:"column_name"`
+	Label         string    `json:"label" orm:"label"`
+	Level         string    `json:"level" orm:"level"`
+	Encrypted     bool      `json:"encrypted" orm:"encrypted"`
+	Algorithm     string    `json:"algorithm" orm:"algorithm"`
+	KeyAlias      string    `json:"keyAlias" orm:"key_alias"`
+	KeyVersion    int       `json:"keyVersion" orm:"key_version"`
+	BlindIndex    bool      `json:"blindIndex" orm:"blind_index"`
+	IndexKeyAlias string    `json:"indexKeyAlias" orm:"index_key_alias"`
+	MaskRuleID    *int64    `json:"maskRuleId" orm:"mask_rule_id"`
+	MaskingMode   string    `json:"maskingMode" orm:"masking_mode"`
+	Status        string    `json:"status" orm:"status"`
+	UpdatedBy     string    `json:"updatedBy" orm:"updated_by"`
+	CreatedAt     time.Time `json:"createdAt" orm:"created_at"`
+	UpdatedAt     time.Time `json:"updatedAt" orm:"updated_at"`
+}
+
+// DataMaskingRule is a configurable desensitisation rule.
+type DataMaskingRule struct {
+	ID             int64     `json:"id" orm:"id"`
+	Name           string    `json:"name" orm:"name"`
+	Target         string    `json:"target" orm:"target"`
+	Pattern        string    `json:"pattern" orm:"pattern"`
+	MaskExpr       string    `json:"maskExpr" orm:"mask_expr"`
+	ExampleBefore  string    `json:"exampleBefore" orm:"example_before"`
+	ExampleAfter   string    `json:"exampleAfter" orm:"example_after"`
+	AppliesToRoles string    `json:"-" orm:"applies_to_roles"`
+	Mode           string    `json:"mode" orm:"mode"`
+	Builtin        bool      `json:"builtin" orm:"builtin"`
+	Enabled        bool      `json:"enabled" orm:"enabled"`
+	UpdatedBy      string    `json:"updatedBy" orm:"updated_by"`
+	CreatedAt      time.Time `json:"createdAt" orm:"created_at"`
+	UpdatedAt      time.Time `json:"updatedAt" orm:"updated_at"`
+}
+
+// DatabaseInstance is a managed database connection (business or audit).
+type DatabaseInstance struct {
+	ID              int64      `json:"id" orm:"id"`
+	Name            string     `json:"name" orm:"name"`
+	Engine          string     `json:"engine" orm:"engine"`
+	Role            string     `json:"role" orm:"role"`
+	Dialect         string     `json:"dialect" orm:"dialect"`
+	Host            string     `json:"host" orm:"host"`
+	Port            int        `json:"port" orm:"port"`
+	DatabaseName    string     `json:"database" orm:"database_name"`
+	Username        string     `json:"user" orm:"username"`
+	PasswordWrapped string     `json:"-" orm:"password_wrapped"`
+	MaxOpen         int        `json:"maxOpen" orm:"max_open"`
+	MaxIdle         int        `json:"maxIdle" orm:"max_idle"`
+	Readonly        bool       `json:"readonly" orm:"readonly"`
+	Encrypted       bool       `json:"encrypted" orm:"encrypted"`
+	IsDefault       bool       `json:"isDefault" orm:"is_default"`
+	Status          string     `json:"status" orm:"status"`
+	ServerVersion   string     `json:"version" orm:"server_version"`
+	SchemaVersion   string     `json:"schemaVersion" orm:"schema_version"`
+	LastCheckedAt   *time.Time `json:"lastCheckedAt" orm:"last_checked_at"`
+	LastError       string     `json:"lastError" orm:"last_error"`
+	CreatedBy       string     `json:"createdBy" orm:"created_by"`
+	CreatedAt       time.Time  `json:"createdAt" orm:"created_at"`
+	UpdatedAt       time.Time  `json:"updatedAt" orm:"updated_at"`
+}

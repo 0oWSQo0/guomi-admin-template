@@ -3,6 +3,7 @@ package logic
 import (
 	"context"
 	"encoding/json"
+	"strconv"
 	"strings"
 	"time"
 
@@ -375,4 +376,130 @@ func (l *Logic) RunAuditRetention(ctx context.Context, actor string) (int64, err
 		l.record(ctx, ev)
 	}
 	return total, nil
+}
+
+// ArchivePolicy is the runtime retention policy. archiveDir is deployment-level
+// configuration and is read-only over the API.
+type ArchivePolicy struct {
+	RetentionDays int    `json:"retentionDays"`
+	AutoArchive   bool   `json:"autoArchive"`
+	ArchiveHour   int    `json:"archiveHour"`
+	MaxBatch      int    `json:"maxBatch"`
+	ArchiveDir    string `json:"archiveDir"`
+	Immutable     bool   `json:"immutable"`
+}
+
+func (l *Logic) archivePolicyValue(ctx context.Context) ArchivePolicy {
+	policy := ArchivePolicy{
+		RetentionDays: l.Cfg.Audit.RetentionDays, AutoArchive: l.Cfg.Audit.AutoArchive,
+		ArchiveHour: l.Cfg.Audit.ArchiveHour, MaxBatch: l.Cfg.Audit.ArchiveMaxBatch,
+		ArchiveDir: l.Cfg.Audit.ArchiveDir, Immutable: true,
+	}
+	store := l.Store()
+	if store == nil {
+		return policy
+	}
+	if v, err := store.ConfigValue(ctx, "audit.archive_retention_days"); err == nil && v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n >= 180 {
+			policy.RetentionDays = n
+		}
+	}
+	if v, err := store.ConfigValue(ctx, "audit.auto_archive"); err == nil && v != "" {
+		policy.AutoArchive = v == "true" || v == "1"
+	}
+	if v, err := store.ConfigValue(ctx, "audit.archive_hour"); err == nil && v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n >= 0 && n <= 23 {
+			policy.ArchiveHour = n
+		}
+	}
+	if v, err := store.ConfigValue(ctx, "audit.archive_max_batch"); err == nil && v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 {
+			policy.MaxBatch = n
+		}
+	}
+	return policy
+}
+
+// ArchivePolicyView returns the effective policy.
+func (l *Logic) ArchivePolicyView(ctx context.Context) ArchivePolicy {
+	return l.archivePolicyValue(ctx)
+}
+
+// UpdateArchivePolicy persists retention settings and applies them at runtime.
+func (l *Logic) UpdateArchivePolicy(ctx context.Context, p *authctx.Principal, in ArchivePolicy) (*ArchivePolicy, error) {
+	if in.RetentionDays < 180 || in.RetentionDays > 3650 {
+		return nil, errcode.InvalidArgument.WithDetails(map[string]string{"retentionDays": "在线留存不得低于 180 天且不超过 3650 天"})
+	}
+	if in.ArchiveHour < 0 || in.ArchiveHour > 23 {
+		return nil, errcode.InvalidArgument.WithDetails(map[string]string{"archiveHour": "必须为 0-23"})
+	}
+	if in.MaxBatch < 100 || in.MaxBatch > 500000 {
+		return nil, errcode.InvalidArgument.WithDetails(map[string]string{"maxBatch": "必须为 100-500000"})
+	}
+	store, err := l.MustStore()
+	if err != nil {
+		return nil, errcode.InstallRequired
+	}
+	values := []struct{ key, value, desc string }{
+		{"audit.archive_retention_days", strconv.Itoa(in.RetentionDays), "审计在线留存天数，不得低于 180"},
+		{"audit.auto_archive", strconv.FormatBool(in.AutoArchive), "是否每日自动归档"},
+		{"audit.archive_hour", strconv.Itoa(in.ArchiveHour), "每日归档小时（0-23）"},
+		{"audit.archive_max_batch", strconv.Itoa(in.MaxBatch), "单次归档最大事件数"},
+	}
+	for _, v := range values {
+		desc := v.desc
+		if err := store.SetConfig(ctx, store.DB, v.key, v.value, p.Username, &desc); err != nil {
+			return nil, errcode.Internal.Wrap(err)
+		}
+	}
+	l.Cfg.Audit.RetentionDays = in.RetentionDays
+	l.Cfg.Audit.AutoArchive = in.AutoArchive
+	l.Cfg.Audit.ArchiveHour = in.ArchiveHour
+	l.Cfg.Audit.ArchiveMaxBatch = in.MaxBatch
+	ev := event(consts.ActionArchivePolicy, "audit_policy", "retention")
+	ev.RiskLevel = consts.RiskMedium
+	ev.Detail = map[string]any{"retentionDays": in.RetentionDays, "autoArchive": in.AutoArchive, "archiveHour": in.ArchiveHour}
+	l.record(ctx, ev)
+	policy := l.archivePolicyValue(ctx)
+	return &policy, nil
+}
+
+// ArchiveNow seals events older than the given cut-off, or the retention window.
+func (l *Logic) ArchiveNow(ctx context.Context, p *authctx.Principal, before string) (map[string]any, error) {
+	rec, err := l.ArchiveAudit(ctx, before, p.Username)
+	if err != nil {
+		return nil, err
+	}
+	if rec == nil {
+		return map[string]any{"archived": false, "message": "没有符合条件的事件"}, nil
+	}
+	return map[string]any{"archived": true, "archive": rec}, nil
+}
+
+// VerifyAuditArchive re-validates a sealed segment before it is used as evidence.
+func (l *Logic) VerifyAuditArchive(ctx context.Context, id int64) (map[string]any, error) {
+	store := l.Audit()
+	if store == nil {
+		return nil, errcode.InstallRequired
+	}
+	rec, err := store.ArchiveByID(ctx, id)
+	if err != nil {
+		return nil, errcode.Internal.Wrap(err)
+	}
+	if rec == nil {
+		return nil, errcode.NotFound
+	}
+	result := store.VerifyArchive(*rec)
+	ev := event(consts.ActionArchiveVerify, "audit_archive", idStr(id))
+	ev.RiskLevel = consts.RiskLow
+	ev.Result = consts.ResultSuccess
+	if !result.Valid {
+		ev.Result = consts.ResultFailure
+		ev.RiskLevel = consts.RiskHigh
+	}
+	ev.Detail = map[string]any{"valid": result.Valid, "events": result.EventCount, "message": result.Message}
+	l.record(ctx, ev)
+	return map[string]any{"valid": result.Valid, "eventCount": result.EventCount, "fileHash": result.FileHash,
+		"chainHash": result.ChainHash, "firstSeq": result.FirstSeq, "lastSeq": result.LastSeq,
+		"brokenSeq": result.BrokenSeq, "message": result.Message}, nil
 }

@@ -160,3 +160,14 @@ func (s *Store) AllUsers(ctx context.Context) ([]entity.User, error) {
 	err := s.DB.GetScan(ctx, &out, userColumns+" FROM sys_user ORDER BY id")
 	return out, err
 }
+
+// RenewCertificate replaces the material of an existing certificate while
+// keeping its identifier and usage stable.
+func (s *Store) RenewCertificate(ctx context.Context, q Querier, c *entity.Certificate) error {
+	_, err := q.Exec(ctx, `UPDATE sys_certificate SET subject_dn = ?, issuer_dn = ?, serial_number = ?, fingerprint = ?,
+		algorithm = ?, not_before = ?, not_after = ?, cert_pem = ?, chain_pem = ?, private_key_wrapped = ?,
+		status = 'active', warned_at = NULL, revoked_at = NULL, revoke_reason = '' WHERE id = ?`,
+		c.Subject, c.Issuer, c.SerialNumber, c.Fingerprint, c.Algorithm, c.NotBefore, c.NotAfter,
+		c.CertPEM, c.ChainPEM, nullable(c.PrivateKeyWrapped), c.ID)
+	return err
+}
