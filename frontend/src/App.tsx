@@ -215,7 +215,7 @@ function AppRoutes() {
               <Route path="/system/license" element={<LicensePage />} />
               <Route path="/audit/events" element={<AuditPage />} />
               <Route path="/audit/verify" element={<AuditVerifyPage />} />
-              <Route path="/audit/archive" element={<AuditArchivePage />} />
+              <Route path="/audit/archives" element={<AuditArchivePage />} />
               <Route path="/crypto/devices" element={<CryptoDevicesPage />} />
               <Route path="/crypto/certificates" element={<CryptoCertificatesPage />} />
               <Route path="/crypto/keys" element={<CryptoKeysPage />} />

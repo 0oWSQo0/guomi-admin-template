@@ -173,7 +173,7 @@ export const NAV_GROUPS: NavGroup[] = [
         domain: 'AUDIT-03',
       },
       {
-        path: '/audit/archive',
+        path: '/audit/archives',
         label: '留存与归档',
         icon: Archive,
         permission: 'audit:archive:list',

@@ -122,7 +122,7 @@ function ArchivedEvents({ archive }: { archive: AuditArchive }) {
 
 export function AuditArchivePage() {
   const can = usePermission()
-  const { filters, setFilter, resetFilters } = usePersistentFilters('/audit/archive', {
+  const { filters, setFilter, resetFilters } = usePersistentFilters('/audit/archives', {
     keyword: '',
   })
   const [selected, setSelected] = useState<AuditArchive | null>(null)
