@@ -70,6 +70,8 @@ import type {
   MaskingRule,
   MaskingRuleTarget,
   MenuNode,
+  ModuleList,
+  ModuleRouteList,
   PageResult,
   Position,
   Profile,
@@ -430,7 +432,8 @@ export const api = {
       },
     },
     alerts: {
-      list: () => request<CryptoAlert[]>('/api/v1/crypto/alerts'),
+      list: (query?: { status?: string; severity?: string; type?: string }) =>
+        request<CryptoAlert[]>('/api/v1/crypto/alerts', { query }),
       ack: (id: number) => request<CryptoAlert>(`/api/v1/crypto/alerts/${id}/ack`, { method: 'POST' }),
       close: (id: number) =>
         request<CryptoAlert>(`/api/v1/crypto/alerts/${id}/close`, { method: 'POST' }),
@@ -733,5 +736,10 @@ export const api = {
     updateStep: (key: BusinessInitStepKey, input: { status: BusinessInitStep['status']; note?: string }) =>
       request<BusinessInitView>(`/api/v1/business-init/steps/${key}`, { method: 'PUT', body: input }),
     complete: () => request<BusinessInitView>('/api/v1/business-init/complete', { method: 'POST' }),
+  },
+  /** BL-023：已注册业务模块清单，前端菜单与路由据此自动挂载 */
+  modules: {
+    list: () => request<ModuleList>('/api/v1/modules'),
+    routes: () => request<ModuleRouteList>('/api/v1/modules/routes'),
   },
 }

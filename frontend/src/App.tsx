@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { Suspense, lazy, useEffect } from 'react'
+import { Suspense, lazy, useEffect, useMemo } from 'react'
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useNavigate } from 'react-router-dom'
 import { Toaster } from '@/components/ui/sonner'
 
@@ -8,6 +8,7 @@ import { BrandMark } from '@/components/common/brand'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { buildModuleRoutes } from '@/app/modules'
 import { BUSINESS_INIT_REQUIRED_EVENT, SESSION_EXPIRED_EVENT } from '@/lib/api/client'
 import { api } from '@/lib/api/endpoints'
 import type { InstallStatus } from '@/lib/api/types'
@@ -207,7 +208,20 @@ function LayoutTokenSync() {
 function AppRoutes() {
   const boot = useAuthStore((state) => state.boot)
   const booted = useAuthStore((state) => state.booted)
+  const profile = useAuthStore((state) => state.profile)
   const loadBranding = useBrandingStore((state) => state.load)
+  const canReadModules = profile?.permissions.includes('system:module:view') ?? false
+  const registeredModules = useQuery({
+    queryKey: ['modules'],
+    queryFn: api.modules.list,
+    enabled: Boolean(profile) && canReadModules,
+    staleTime: 5 * 60_000,
+  })
+  // BL-023：业务模块路由由 GET /api/v1/modules 下发，新增模块无需改本文件
+  const moduleRoutes = useMemo(
+    () => buildModuleRoutes(registeredModules.data?.modules ?? [], profile?.permissions ?? []),
+    [registeredModules.data, profile?.permissions],
+  )
   const install = useQuery({
     queryKey: ['install', 'status'],
     queryFn: api.install.status,
@@ -300,6 +314,9 @@ function AppRoutes() {
               <Route path="/system/business-init" element={<BusinessInitPage />} />
               <Route path="/profile" element={<ProfilePage />} />
               <Route path="/profile/workspace" element={<WorkspacePage />} />
+              {moduleRoutes.map(({ path, component: ModulePageComponent }) => (
+                <Route key={path} path={path} element={<ModulePageComponent />} />
+              ))}
             </Route>
           </Route>
           <Route path="*" element={<NotFoundPage />} />

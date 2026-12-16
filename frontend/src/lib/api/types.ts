@@ -4,6 +4,8 @@
  */
 
 // 由 openapi.yaml 生成，禁止手写重复定义（防漂移测试会失败）。
+import type { DBInput } from './contract.generated'
+
 export type {
   ChangePasswordInput,
   CryptoAlert,

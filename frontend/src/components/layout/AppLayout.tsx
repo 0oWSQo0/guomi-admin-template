@@ -12,10 +12,12 @@ import { IdleGuard, LockScreen } from '@/components/layout/IdleGuard'
 import { Watermark } from '@/components/layout/Watermark'
 import { Skeleton } from '@/components/ui/skeleton'
 import { findNavGroup, findNavItem, visibleNavGroups } from '@/app/navigation'
+import { buildModuleNavGroups } from '@/app/modules'
 import { api } from '@/lib/api/endpoints'
 import { useLayoutConfig, useLayoutStore } from '@/stores/layout'
 import { useAuthStore } from '@/stores/auth'
 import { useBranding } from '@/stores/branding'
+import { useModuleNavStore } from '@/stores/modules'
 import { cn, formatDate } from '@/lib/utils'
 
 export function AppLayout() {
@@ -73,6 +75,24 @@ export function AppLayout() {
     setWatermark(watermark.data ?? null)
   }, [watermark.data, setWatermark])
 
+  // BL-023：业务模块菜单由 GET /api/v1/modules 下发，按权限过滤后注册运行期导航
+  const canReadModules = profile?.permissions.includes('system:module:view') ?? false
+  const registeredModules = useQuery({
+    queryKey: ['modules'],
+    queryFn: api.modules.list,
+    enabled: Boolean(profile) && canReadModules,
+    staleTime: 5 * 60_000,
+  })
+  const registeredModuleNav = useMemo(
+    () => buildModuleNavGroups(registeredModules.data?.modules ?? [], profile?.permissions ?? []),
+    [registeredModules.data, profile?.permissions],
+  )
+  const moduleGroups = useModuleNavStore((state) => state.groups)
+  const setModuleGroups = useModuleNavStore((state) => state.setGroups)
+  useEffect(() => {
+    setModuleGroups(registeredModuleNav)
+  }, [registeredModuleNav, setModuleGroups])
+
   useEffect(() => {
     const idle = configs?.find((item) => item.key === 'security.session.idle_minutes')
     if (idle?.value) {
@@ -81,7 +101,10 @@ export function AppLayout() {
     }
   }, [configs, setIdleMinutes])
 
-  const navGroups = useMemo(() => visibleNavGroups(profile?.permissions ?? []), [profile?.permissions])
+  const navGroups = useMemo(
+    () => [...visibleNavGroups(profile?.permissions ?? []), ...moduleGroups],
+    [profile?.permissions, moduleGroups],
+  )
   const active = findNavGroup(pathname)
   const activeItem = findNavItem(pathname)
 

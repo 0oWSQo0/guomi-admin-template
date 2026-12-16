@@ -32,6 +32,9 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 
+import { modulePageIndex } from '@/app/modules'
+import { useModuleNavStore } from '@/stores/modules'
+
 export type NavItem = {
   path: string
   label: string
@@ -49,8 +52,9 @@ export type NavGroup = {
 }
 
 /**
- * 构建期菜单注册（PLUG-01 / UI-05）：路由、菜单、权限码同源声明。
- * 路径与后端 seed 菜单保持一致，运行期按权限装配，不做远程模块加载。
+ * 平台内置菜单注册（PLUG-01 / UI-05）：路由、菜单、权限码同源声明。
+ * 业务模块的菜单与路由由后端 GET /api/v1/modules 下发，经 app/modules.ts
+ * 组装后写入 stores/modules，本文件的查找函数会一并解析，新增模块无需改动这里。
  */
 export const NAV_GROUPS: NavGroup[] = [
   {
@@ -166,7 +170,7 @@ export const NAV_GROUPS: NavGroup[] = [
         path: '/crypto/alerts',
         label: '密码告警',
         icon: Bell,
-        permission: 'crypto:alert:view',
+        permission: 'crypto:alert:list',
         domain: 'CRYPTO-08',
       },
     ],
@@ -314,25 +318,32 @@ export const PROFILE_ITEM: NavItem = {
 
 export const ALL_NAV_ITEMS = NAV_GROUPS.flatMap((group) => group.items)
 
+/** 静态菜单 + 运行期注册的业务模块菜单（BL-023） */
+function allNavGroups() {
+  return [...NAV_GROUPS, ...useModuleNavStore.getState().groups]
+}
+
 export function findNavItem(path: string) {
-  const exact = ALL_NAV_ITEMS.find((item) => item.path === path)
+  const items = allNavGroups().flatMap((group) => group.items)
+  const exact = items.find((item) => item.path === path)
   if (exact) return exact
   if (path.startsWith('/system/roles/')) {
-    return ALL_NAV_ITEMS.find((item) => item.path === '/system/roles')
+    return items.find((item) => item.path === '/system/roles')
   }
   if (path === '/profile') return PROFILE_ITEM
   return undefined
 }
 
-/** 已注册路由（含个人中心与角色详情），用于清理失效的持久化页签 */
+/** 已注册路由（静态页面、角色详情与业务模块页面），用于清理失效的持久化页签 */
 export function isKnownPath(path: string) {
   if (path === '/profile' || path === '/dashboard') return true
   if (path.startsWith('/system/roles/')) return true
+  if (modulePageIndex().has(path)) return true
   return ALL_NAV_ITEMS.some((item) => item.path === path)
 }
 
 export function findNavGroup(path: string) {
-  for (const group of NAV_GROUPS) {
+  for (const group of allNavGroups()) {
     for (const item of group.items) {
       if (path === item.path || (item.path !== '/dashboard' && path.startsWith(`${item.path}/`))) {
         return { group, item }

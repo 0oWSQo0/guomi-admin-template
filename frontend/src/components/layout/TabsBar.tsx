@@ -21,6 +21,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { findNavGroup, findNavItem } from '@/app/navigation'
 import { useTabStore } from '@/stores/tabs'
+import { useModuleNavStore } from '@/stores/modules'
 import { useLayoutConfig } from '@/stores/layout'
 import { cn } from '@/lib/utils'
 
@@ -28,6 +29,8 @@ export function useTabSync() {
   const { pathname } = useLocation()
   const config = useLayoutConfig()
   const open = useTabStore((state) => state.open)
+  // 业务模块菜单在运行期注册（BL-023），注册后重算页签标题
+  const moduleGroups = useModuleNavStore((state) => state.groups)
 
   useEffect(() => {
     const item = findNavItem(pathname)
@@ -38,7 +41,7 @@ export function useTabSync() {
       { path: pathname, label, closable: pathname !== '/dashboard' },
       { max: config.tabs.max, persist: config.tabs.persist },
     )
-  }, [pathname, config.tabs.max, config.tabs.persist, open])
+  }, [pathname, config.tabs.max, config.tabs.persist, open, moduleGroups])
 }
 
 export function TabsBar() {

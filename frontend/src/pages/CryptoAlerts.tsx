@@ -83,8 +83,23 @@ export function CryptoAlertsPage() {
   })
   const [detail, setDetail] = useState<CryptoAlert | null>(null)
 
-  const allowed = can('crypto:alert:view')
-  const alerts = useQuery({ queryKey: ['crypto', 'alerts'], queryFn: api.crypto.alerts.list, enabled: allowed })
+  const allowed = can('crypto:alert:list')
+  const alerts = useQuery({
+    queryKey: [
+      'crypto',
+      'alerts',
+      filters.severity || undefined,
+      filters.type || undefined,
+      filters.status || undefined,
+    ],
+    queryFn: () =>
+      api.crypto.alerts.list({
+        severity: filters.severity || undefined,
+        type: filters.type || undefined,
+        status: filters.status || undefined,
+      }),
+    enabled: allowed,
+  })
 
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ['crypto', 'alerts'] })
@@ -96,7 +111,8 @@ export function CryptoAlertsPage() {
       toast.success('告警已确认')
       refresh()
     },
-    onError: (error: Error) => toast.error(error instanceof ApiError ? error.message : '操作失败'),
+    onError: (error: Error) =>
+      toast.error(error instanceof ApiError ? (error.reason ?? error.message) : '操作失败'),
   })
 
   const close = useMutation({
@@ -105,10 +121,11 @@ export function CryptoAlertsPage() {
       toast.success('告警已关闭')
       refresh()
     },
-    onError: (error: Error) => toast.error(error instanceof ApiError ? error.message : '操作失败'),
+    onError: (error: Error) =>
+      toast.error(error instanceof ApiError ? (error.reason ?? error.message) : '操作失败'),
   })
 
-  if (!allowed) return <ForbiddenState permission="crypto:alert:view" />
+  if (!allowed) return <ForbiddenState permission="crypto:alert:list" />
 
   const keyword = filters.keyword.trim().toLowerCase()
   const rows = (alerts.data ?? []).filter((alert) => {
@@ -205,7 +222,7 @@ export function CryptoAlertsPage() {
       label: '确认',
       icon: Check,
       inline: true,
-      permission: 'crypto:alert:update',
+      permission: 'crypto:alert:ack',
       hidden: (row) => row.status !== 'open',
       onSelect: (row) => ack.mutate(row.id),
     },
@@ -213,7 +230,7 @@ export function CryptoAlertsPage() {
       id: 'close',
       label: '关闭',
       icon: X,
-      permission: 'crypto:alert:update',
+      permission: 'crypto:alert:close',
       hidden: (row) => row.status === 'closed',
       onSelect: (row) => close.mutate(row.id),
     },
