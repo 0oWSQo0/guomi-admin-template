@@ -1,0 +1,135 @@
+[
+  {
+    "key": "MDB-IMPORT-SMALL",
+    "title": "小批量导入同步返回失败清单",
+    "passed": true,
+    "evidence": {
+      "status": 201,
+      "data": {
+        "id": 4,
+        "resource": "dictionary_items",
+        "fileName": "small.csv",
+        "status": "completed",
+        "totalRows": 3,
+        "successRows": 2,
+        "failedRows": 1,
+        "applied": true,
+        "summary": "共 3 行，成功 2 行，失败 1 行",
+        "createdBy": "admin",
+        "createdAt": "2026-12-16T04:21:01.18Z",
+        "completedAt": "2026-12-16T04:21:01.182Z",
+        "errors": [
+          {
+            "rowNo": 4,
+            "column": "label",
+            "message": "label 不能为空",
+            "raw": ",bad,3"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "key": "MDB-IMPORT100K",
+    "title": "10 万行导入同步返回结果",
+    "passed": false,
+    "evidence": {
+      "status": 0,
+      "elapsed": 51.3,
+      "disconnect": "RemoteDisconnected: Remote end closed connection without response",
+      "resp": "{}",
+      "note": "请求在 30s 写超时后断开，任务继续执行"
+    }
+  },
+  {
+    "key": "MDB-IMPORT100K-JOB",
+    "title": "10 万行导入任务最终完成并可查失败清单",
+    "passed": true,
+    "evidence": {
+      "job": [
+        "5",
+        "100000",
+        "99900",
+        "100",
+        "1",
+        "completed",
+        "51"
+      ],
+      "errors": 100,
+      "seconds": "51"
+    }
+  },
+  {
+    "key": "MDB-EXPORT",
+    "title": "导出审批与水印",
+    "passed": true,
+    "evidence": {
+      "self": "EXPORT_SELF_APPROVE",
+      "download": 200
+    }
+  },
+  {
+    "key": "MDB-COMP-BASE",
+    "title": "64 项基线",
+    "passed": true,
+    "evidence": {
+      "total": 64
+    }
+  },
+  {
+    "key": "MDB-COMP-ASSESS",
+    "title": "64 项自检完成",
+    "passed": true,
+    "evidence": {
+      "score": 100
+    }
+  },
+  {
+    "key": "MDB-COMP-PKG",
+    "title": "证据包文件离线校验",
+    "passed": false,
+    "evidence": {
+      "valid": false,
+      "digestMatch": false,
+      "reason": "SM3 摘要不一致，证据包已被修改",
+      "signatureValid": true
+    }
+  },
+  {
+    "key": "MDB-SOD",
+    "title": "三员分立与降权",
+    "passed": true,
+    "evidence": {
+      "secAudit": 403,
+      "roles": [
+        "sys_admin"
+      ],
+      "sysAudit": 403
+    }
+  },
+  {
+    "key": "MDB-ARCHIVE",
+    "title": "审计归档可检索且链有效",
+    "passed": true,
+    "evidence": {
+      "id": 1,
+      "events": 129,
+      "verify": true
+    }
+  },
+  {
+    "key": "MDB-TAMPER",
+    "title": "篡改审计可定位失败序号",
+    "passed": true,
+    "evidence": {
+      "valid": false,
+      "checked": 4,
+      "fromSeq": 130,
+      "toSeq": 133,
+      "brokenSeq": 133,
+      "reason": "记录内容哈希不匹配（疑似被篡改）",
+      "anchorsChecked": 0,
+      "anchorsValid": 0
+    }
+  }
+]

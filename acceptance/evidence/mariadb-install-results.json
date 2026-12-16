@@ -1,0 +1,292 @@
+[
+  {
+    "key": "m114-STATUS",
+    "title": "未安装状态与令牌要求",
+    "passed": true,
+    "evidence": {
+      "installed": false,
+      "version": "1.0.0-M2",
+      "tokenRequired": true,
+      "sourceAllowed": true,
+      "plaintextPasswordAllowed": true,
+      "sm2PublicKey": "BFug568UgjuDiW/m6Cgc/buftQ8zZuy7YADv62KLVYtWes9Y+KdcCYStrTA5BL0i+op4pKFbpijJD2xVE8n1eWk=",
+      "requiredDatabase": "MariaDB 11.4（最低 10.11）",
+      "requiredOs": "麒麟 V10 SP3 x86_64 / aarch64",
+      "minimumSchema": "0007"
+    }
+  },
+  {
+    "key": "m114-TOKEN",
+    "title": "错误安装令牌被拒绝",
+    "passed": true,
+    "evidence": {
+      "status": 403,
+      "code": "INSTALL_TOKEN_INVALID"
+    }
+  },
+  {
+    "key": "m114-ROOT",
+    "title": "禁止使用 root 作为应用账号",
+    "passed": true,
+    "evidence": {
+      "status": 400,
+      "code": "INVALID_ARGUMENT"
+    }
+  },
+  {
+    "key": "m114-DBFAIL",
+    "title": "数据库错误凭据被拒绝",
+    "passed": true,
+    "evidence": {
+      "status": 400,
+      "code": "INSTALL_DB_FAILED"
+    }
+  },
+  {
+    "key": "m114-DBTEST",
+    "title": "数据库连接、版本与 DDL 权限测试",
+    "passed": true,
+    "evidence": {
+      "serverVersion": "11.4.14-MariaDB",
+      "charset": "utf8mb4",
+      "database": "gm_cms_accept114",
+      "privilegesOk": true
+    }
+  },
+  {
+    "key": "m114-WEAKPWD",
+    "title": "安装初始管理员弱口令被拒绝",
+    "passed": true,
+    "evidence": {
+      "status": 400,
+      "code": "PASSWORD_WEAK"
+    }
+  },
+  {
+    "key": "m114-INSTALL",
+    "title": "安装向导一次完成并写入安装记录",
+    "passed": true,
+    "evidence": {
+      "status": 201,
+      "data": {
+        "installed": true,
+        "installId": "929cad2dac8c5caf69fd931e1a7f83b3",
+        "version": "1.0.0-M2",
+        "installedAt": "2026-12-16T04:18:07.38Z",
+        "adminUser": "admin",
+        "bootstrapRequired": true
+      }
+    }
+  },
+  {
+    "key": "m114-REINSTALL",
+    "title": "重复安装被拒绝",
+    "passed": true,
+    "evidence": {
+      "status": 410,
+      "code": "INSTALL_CLOSED"
+    }
+  },
+  {
+    "key": "m114-LOGIN",
+    "title": "安装后初始管理员强制首次改密",
+    "passed": false,
+    "evidence": {
+      "status": 200,
+      "mustChangePassword": false
+    }
+  },
+  {
+    "key": "m114-AUDIT",
+    "title": "安装全过程写审计（含令牌失败）",
+    "passed": true,
+    "evidence": {
+      "completed": 1,
+      "journal": [
+        "INSTALL_COMPLETED",
+        "INSTALL_DB_TESTED",
+        "INSTALL_STARTED",
+        "INSTALL_TOKEN_ISSUED",
+        "INSTALL_TOKEN_REJECTED"
+      ]
+    }
+  },
+  {
+    "key": "m114-SCHEMA",
+    "title": "迁移版本达到 0007",
+    "passed": true,
+    "evidence": {
+      "schema": "0007",
+      "version": "1.0.0-M2"
+    }
+  },
+  {
+    "key": "m114-RESTART",
+    "title": "重启后仍为已安装且安装入口关闭",
+    "passed": true,
+    "evidence": {
+      "installed": true,
+      "run": 410
+    }
+  },
+  {
+    "key": "DB01-INNODB",
+    "title": "MariaDB 表引擎与字符集",
+    "passed": true,
+    "evidence": {
+      "engineCheck": "0",
+      "charset": "utf8mb4"
+    }
+  },
+  {
+    "key": "INSTALL-ROLLBACK",
+    "title": "迁移失败回滚且未留下部分表",
+    "passed": true,
+    "evidence": {
+      "status": 500,
+      "code": "INSTALL_MIGRATION_FAILED",
+      "installed": false,
+      "tables": "0",
+      "lock": false
+    }
+  },
+  {
+    "key": "CRYPTO02-PROD",
+    "title": "生产配置下软件密码模块拒绝启动",
+    "passed": true,
+    "evidence": {
+      "exit": 1,
+      "stderr": "错误: 初始化密码服务失败: CRYPTO_SOFT_FORBIDDEN: 生产模式禁止使用软件密码模块"
+    }
+  },
+  {
+    "key": "m1011-STATUS",
+    "title": "未安装状态与令牌要求",
+    "passed": true,
+    "evidence": {
+      "installed": false,
+      "version": "1.0.0-M2",
+      "tokenRequired": true,
+      "sourceAllowed": true,
+      "plaintextPasswordAllowed": true,
+      "sm2PublicKey": "BN7GbIqb6g0ucq/dBiS4pARwvzk+eO9SxlsWUjIafPExRV9ZMvTwR11IvpaH4SoK6VGWbrMIwzlflwwStouT26o=",
+      "requiredDatabase": "MariaDB 11.4（最低 10.11）",
+      "requiredOs": "麒麟 V10 SP3 x86_64 / aarch64",
+      "minimumSchema": "0007"
+    }
+  },
+  {
+    "key": "m1011-TOKEN",
+    "title": "错误安装令牌被拒绝",
+    "passed": true,
+    "evidence": {
+      "status": 403,
+      "code": "INSTALL_TOKEN_INVALID"
+    }
+  },
+  {
+    "key": "m1011-ROOT",
+    "title": "禁止使用 root 作为应用账号",
+    "passed": true,
+    "evidence": {
+      "status": 400,
+      "code": "INVALID_ARGUMENT"
+    }
+  },
+  {
+    "key": "m1011-DBFAIL",
+    "title": "数据库错误凭据被拒绝",
+    "passed": true,
+    "evidence": {
+      "status": 400,
+      "code": "INSTALL_DB_FAILED"
+    }
+  },
+  {
+    "key": "m1011-DBTEST",
+    "title": "数据库连接、版本与 DDL 权限测试",
+    "passed": true,
+    "evidence": {
+      "serverVersion": "10.11.20-MariaDB",
+      "charset": "utf8mb4",
+      "database": "gm_cms_accept1011",
+      "privilegesOk": true
+    }
+  },
+  {
+    "key": "m1011-WEAKPWD",
+    "title": "安装初始管理员弱口令被拒绝",
+    "passed": true,
+    "evidence": {
+      "status": 400,
+      "code": "PASSWORD_WEAK"
+    }
+  },
+  {
+    "key": "m1011-INSTALL",
+    "title": "安装向导一次完成并写入安装记录",
+    "passed": true,
+    "evidence": {
+      "status": 201,
+      "data": {
+        "installed": true,
+        "installId": "3d0bebc80c3a550344933963bbd36384",
+        "version": "1.0.0-M2",
+        "installedAt": "2026-12-16T04:18:10.691Z",
+        "adminUser": "admin",
+        "bootstrapRequired": true
+      }
+    }
+  },
+  {
+    "key": "m1011-REINSTALL",
+    "title": "重复安装被拒绝",
+    "passed": true,
+    "evidence": {
+      "status": 410,
+      "code": "INSTALL_CLOSED"
+    }
+  },
+  {
+    "key": "m1011-LOGIN",
+    "title": "安装后初始管理员强制首次改密",
+    "passed": false,
+    "evidence": {
+      "status": 200,
+      "mustChangePassword": false
+    }
+  },
+  {
+    "key": "m1011-AUDIT",
+    "title": "安装全过程写审计（含令牌失败）",
+    "passed": true,
+    "evidence": {
+      "completed": 1,
+      "journal": [
+        "INSTALL_COMPLETED",
+        "INSTALL_DB_TESTED",
+        "INSTALL_STARTED",
+        "INSTALL_TOKEN_ISSUED",
+        "INSTALL_TOKEN_REJECTED"
+      ]
+    }
+  },
+  {
+    "key": "m1011-SCHEMA",
+    "title": "迁移版本达到 0007",
+    "passed": true,
+    "evidence": {
+      "schema": "0007",
+      "version": "1.0.0-M2"
+    }
+  },
+  {
+    "key": "m1011-RESTART",
+    "title": "重启后仍为已安装且安装入口关闭",
+    "passed": true,
+    "evidence": {
+      "installed": true,
+      "run": 410
+    }
+  }
+]

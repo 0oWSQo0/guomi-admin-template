@@ -1,0 +1,971 @@
+[
+  {
+    "key": "HEALTH",
+    "title": "服务健康与数据库连通",
+    "passed": true,
+    "evidence": {
+      "code": "OK",
+      "data": {
+        "status": "ok",
+        "installed": true,
+        "database": "ok",
+        "version": "1.0.0-M2",
+        "uptime": "6s"
+      },
+      "message": "成功"
+    }
+  },
+  {
+    "key": "VERSION",
+    "title": "版本与迁移版本",
+    "passed": true,
+    "evidence": {
+      "code": "OK",
+      "message": "成功",
+      "traceId": "ca2bf0f6010cb049",
+      "data": {
+        "schema": "0007",
+        "version": "1.0.0-M2"
+      }
+    }
+  },
+  {
+    "key": "BRAND",
+    "title": "品牌清单公开且令牌化",
+    "passed": true,
+    "evidence": {
+      "productName": "国密合规管理平台",
+      "productNameEn": "Guomi Compliance Admin",
+      "shortName": "GuomiAdmin",
+      "logoText": "GM",
+      "logoUrl": "",
+      "faviconUrl": "",
+      "icp": "京ICP备00000000号-1（占位，生产必须替换）",
+      "policeRecord": "京公网安备 00000000000000 号（占位，生产必须替换）",
+      "copyright": "© 2026 国密合规管理平台（占位，生产必须替换）",
+      "supportEmail": "support@example.com",
+      "placeholders": true,
+      "notice": "Logo、ICP 备案号与版权主体为占位值，生产环境必须替换；品牌仅通过本文件与 UI 令牌注入",
+      "tokens": {
+        "colorPrimary": "#166534",
+        "colorAccent": "#0f766e",
+        "colorBackground": "#f8fafc",
+        "radius": "8px",
+        "fontFamily": "-apple-system, 'Noto Sans SC', 'Microsoft YaHei', sans-serif",
+        "motion": "standard"
+      },
+      "source": "/workspace/guomi-admin-template-0oxf19ys/backend/manifest/brand.json"
+    }
+  },
+  {
+    "key": "AUTH-LOGIN",
+    "title": "初始管理员登录并要求改密",
+    "passed": true,
+    "evidence": {
+      "status": 200,
+      "mustChange": true
+    }
+  },
+  {
+    "key": "UI09-ENUM",
+    "title": "账号枚举不可区分",
+    "passed": true,
+    "evidence": {
+      "wrong": [
+        401,
+        "UNAUTHENTICATED"
+      ],
+      "unknown": [
+        401,
+        "UNAUTHENTICATED"
+      ]
+    }
+  },
+  {
+    "key": "AUTHZ-UNAUTH",
+    "title": "未认证访问接口被拒绝",
+    "passed": true,
+    "evidence": {
+      "code": "UNAUTHENTICATED",
+      "message": "未登录或登录已失效",
+      "traceId": "3cfd5b1aa94e9a9b"
+    }
+  },
+  {
+    "key": "AUTH02-WEAK",
+    "title": "弱口令被拒绝",
+    "passed": true,
+    "evidence": {
+      "code": "PASSWORD_WEAK",
+      "message": "口令不满足安全策略",
+      "traceId": "d38daef32e15901a",
+      "details": {
+        "reasons": [
+          "至少包含大写字母、小写字母、数字、特殊字符中的 3 类",
+          "命中弱口令库",
+          "不得使用重复或连续字符组成弱口令"
+        ]
+      }
+    }
+  },
+  {
+    "key": "AUTH02-REUSE",
+    "title": "口令历史重复被拒绝",
+    "passed": true,
+    "evidence": {
+      "code": "PASSWORD_REUSED",
+      "message": "不得重复使用最近使用过的口令",
+      "traceId": "a260fed3f2cc4599",
+      "details": {
+        "history": 2
+      }
+    }
+  },
+  {
+    "key": "AUTH02-CHANGE",
+    "title": "合规新口令修改成功",
+    "passed": true,
+    "evidence": {
+      "code": "OK",
+      "message": "成功",
+      "traceId": "916cd3f63aeb8bf0",
+      "data": {
+        "changed": true
+      }
+    }
+  },
+  {
+    "key": "AUTH02-ROTATE",
+    "title": "改密后旧口令失效新口令可用",
+    "passed": true,
+    "evidence": {
+      "old": 401,
+      "new": 200
+    }
+  },
+  {
+    "key": "OPS03-GATE",
+    "title": "业务初始化未完成时业务接口受限",
+    "passed": true,
+    "evidence": {
+      "code": "BUSINESS_INIT_REQUIRED",
+      "message": "业务初始化向导未完成，业务功能受限",
+      "traceId": "1c73fbe0eac989b4"
+    }
+  },
+  {
+    "key": "OPS03-STEPS",
+    "title": "业务初始化步骤与强制开关",
+    "passed": true,
+    "evidence": {
+      "status": "pending",
+      "steps": 5
+    }
+  },
+  {
+    "key": "OPS03-RESUME",
+    "title": "初始化可中断续做",
+    "passed": true,
+    "evidence": {
+      "key": "organization",
+      "title": "组织架构与岗位确认",
+      "status": "done",
+      "note": "验收：组织已建档",
+      "updatedBy": "admin",
+      "updatedAt": "2026-12-16T04:12:49.948Z"
+    }
+  },
+  {
+    "key": "OPS03-DONE",
+    "title": "业务初始化完成并解除限制",
+    "passed": true,
+    "evidence": {
+      "status": "completed",
+      "currentStep": "",
+      "steps": [
+        {
+          "key": "organization",
+          "title": "组织架构与岗位确认",
+          "status": "done",
+          "note": "验收完成",
+          "updatedBy": "admin",
+          "updatedAt": "2026-12-16T04:12:49.97Z"
+        },
+        {
+          "key": "three_admins",
+          "title": "三员账号启用与职责确认",
+          "status": "done",
+          "note": "验收完成",
+          "updatedBy": "admin",
+          "updatedAt": "2026-12-16T04:12:49.987Z"
+        },
+        {
+          "key": "crypto",
+          "title": "证书与密码设备配置",
+          "status": "done",
+          "note": "验收完成",
+          "updatedBy": "admin",
+          "updatedAt": "2026-12-16T04:12:50.002Z"
+        },
+        {
+          "key": "policy",
+          "title": "安全策略与许可确认",
+          "status": "done",
+          "note": "验收完成",
+          "updatedBy": "admin",
+          "updatedAt": "2026-12-16T04:12:50.018Z"
+        },
+        {
+          "key": "review",
+          "title": "管理员复核并完成",
+          "status": "done",
+          "note": "验收完成",
+          "updatedBy": "admin",
+          "updatedAt": "2026-12-16T04:12:50.032Z"
+        }
+      ],
+      "completedAt": "2026-12-16T04:12:50.047Z",
+      "enforce": true
+    }
+  },
+  {
+    "key": "SYS01-ORG",
+    "title": "多级组织与岗位创建",
+    "passed": true,
+    "evidence": {
+      "east": 2,
+      "child": 2,
+      "position": 2
+    }
+  },
+  {
+    "key": "USER-CREATE",
+    "title": "创建安全管理员账号",
+    "passed": true,
+    "evidence": {
+      "code": "OK",
+      "message": "成功",
+      "traceId": "ac6e57720ccaeeaf",
+      "data": {
+        "id": 2,
+        "username": "secadmin",
+        "displayName": "安全管理员",
+        "email": "",
+        "phone": "",
+        "deptId": 0,
+        "positionId": 0,
+        "status": "active",
+        "roles": [
+          {
+            "id": 3,
+            "code": "sec_admin",
+            "name": "安全管理员"
+          }
+        ],
+        "mustChangePassword": true,
+        "passwordUpdatedAt": "2026-12-16T04:12:50.34Z",
+        "createdAt": "2026-12-16T04:12:50.34Z"
+      }
+    }
+  },
+  {
+    "key": "USER-CREATE-AUD",
+    "title": "创建审计员账号",
+    "passed": true,
+    "evidence": {
+      "code": "OK",
+      "message": "成功",
+      "traceId": "93c98695dc3794a2",
+      "data": {
+        "id": 3,
+        "username": "audadmin",
+        "displayName": "审计员",
+        "email": "",
+        "phone": "",
+        "deptId": 0,
+        "positionId": 0,
+        "status": "active",
+        "roles": [
+          {
+            "id": 4,
+            "code": "aud_admin",
+            "name": "审计员"
+          }
+        ],
+        "mustChangePassword": true,
+        "passwordUpdatedAt": "2026-12-16T04:12:50.423Z",
+        "createdAt": "2026-12-16T04:12:50.423Z"
+      }
+    }
+  },
+  {
+    "key": "AUTHZ04-SOD-CREATE",
+    "title": "三员兼岗创建被拒绝",
+    "passed": true,
+    "evidence": {
+      "code": "SOD_VIOLATION",
+      "message": "违反三员分立职责互斥规则",
+      "traceId": "d762cd4f9f5f79bc",
+      "details": {
+        "reason": "三员角色互斥，同一用户不得兼任 sys_admin 与 sec_admin"
+      }
+    }
+  },
+  {
+    "key": "AUTH01-UNIQUE",
+    "title": "重复账号无法创建",
+    "passed": true,
+    "evidence": {
+      "first": 201,
+      "duplicate": 409,
+      "code": "CONFLICT"
+    }
+  },
+  {
+    "key": "USER-LIST",
+    "title": "用户列表分页",
+    "passed": true,
+    "evidence": 11
+  },
+  {
+    "key": "AUTHZ02-SCOPE",
+    "title": "数据权限按自定义部门过滤且总数同步",
+    "passed": true,
+    "evidence": {
+      "total": 2,
+      "ids": [
+        7,
+        5
+      ],
+      "west": 404
+    }
+  },
+  {
+    "key": "AUTHZ02-SELF",
+    "title": "本人数据范围只返回本人",
+    "passed": true,
+    "evidence": {
+      "total": 1,
+      "page": 1,
+      "size": 20,
+      "items": [
+        {
+          "id": 5,
+          "username": "eastuser",
+          "displayName": "华东用户",
+          "email": "",
+          "phone": "",
+          "deptId": 2,
+          "positionId": 0,
+          "status": "active",
+          "roles": [
+            {
+              "id": 7,
+              "code": "scope_role",
+              "name": "数据范围角色"
+            }
+          ],
+          "mustChangePassword": false,
+          "lastLoginAt": "2026-12-16T04:12:51.300067541Z",
+          "passwordUpdatedAt": "2026-12-16T04:12:51.577177353Z",
+          "createdAt": "2026-12-16T04:12:50.664Z"
+        }
+      ]
+    }
+  },
+  {
+    "key": "DATA01-CIPHER",
+    "title": "数据库直查个人字段为密文",
+    "passed": true,
+    "evidence": {
+      "phone": "v1.field_encrypt.1.T5chegY+v/tBo33gM6DzGGBRGCU/m/6yoUYtTC7ip85vrTFYoIKfte2yOdnUQy3pTsqvgw==",
+      "phone_index": "bi1_e1cace005e225e69d8186e84a091567ffc6b8430ce44e5f681b2cbf39c25178d",
+      "email": "v1.field_encrypt.1.J5EOYK2iBBPCzWHnosCdnk4uws+j3aRNOL90KLlVTR61l3thDHWnhqxSbKPQJzUuBT/Gjqth",
+      "email_index": "bi1_f77cdab1ad7660da3d84ef30ebe632a59ec13a0a2e7c29767776f92d6278ad02"
+    }
+  },
+  {
+    "key": "DATA02-BLIND",
+    "title": "盲索引精确命中且模糊不支持",
+    "passed": true,
+    "evidence": {
+      "exact": 1,
+      "fuzzy": 0
+    }
+  },
+  {
+    "key": "DATA04-MASK",
+    "title": "低权限响应体即为脱敏值",
+    "passed": true,
+    "evidence": {
+      "masked": 10,
+      "leak": false
+    }
+  },
+  {
+    "key": "AUTH03-TOTP-BIND",
+    "title": "TOTP 绑定且密文存储",
+    "passed": true,
+    "evidence": {
+      "enabled": true,
+      "wrapped": "v1.config_secret.1.9gSfS"
+    }
+  },
+  {
+    "key": "AUTH03-CHALLENGE",
+    "title": "口令通过后返回第二因子挑战",
+    "passed": true,
+    "evidence": {
+      "token": "",
+      "expiresAt": "0001-01-01T00:00:00Z",
+      "mustChangePassword": false,
+      "passwordExpired": false,
+      "bootstrapRequired": false,
+      "user": null,
+      "mfaRequired": true,
+      "challengeId": "nlDcNn9tOuZdyFrGLJ0yAm9BRWgVsH_DRiTayK4hNSU",
+      "mfaMethods": [
+        "totp",
+        "recovery_code"
+      ]
+    }
+  },
+  {
+    "key": "AUTH03-TOTP-BAD",
+    "title": "错误 TOTP 被拒绝",
+    "passed": true,
+    "evidence": {
+      "code": "TOTP_INVALID",
+      "message": "动态口令错误或已被使用",
+      "traceId": "975374e783fb2af6",
+      "details": {
+        "remaining": 4
+      }
+    }
+  },
+  {
+    "key": "AUTH03-RECOVERY",
+    "title": "恢复码可用且一次性消耗",
+    "passed": true,
+    "evidence": {
+      "enabled": true,
+      "required": false,
+      "confirmedAt": "2026-12-16T04:12:52.0713916Z",
+      "recoveryCodesLeft": 9,
+      "issuer": "国密合规管理平台",
+      "digits": 6,
+      "period": 30,
+      "algorithm": "HMAC-SHA1"
+    }
+  },
+  {
+    "key": "AUTH03-UNBIND",
+    "title": "解绑后口令单因子可登录",
+    "passed": true,
+    "evidence": null
+  },
+  {
+    "key": "CRYPTO06-LEDGER",
+    "title": "密钥台账不含密钥材料",
+    "passed": true,
+    "evidence": {
+      "count": 6
+    }
+  },
+  {
+    "key": "CRYPTO06-ROTATE",
+    "title": "密钥轮换后旧密文仍可读",
+    "passed": true,
+    "evidence": {
+      "version": 2
+    }
+  },
+  {
+    "key": "CRYPTO08-STATUS",
+    "title": "密码服务健康状态",
+    "passed": true,
+    "evidence": {
+      "provider": "soft",
+      "healthy": true,
+      "writable": true,
+      "degraded": false,
+      "checkedAt": "0001-01-01T00:00:00Z",
+      "details": {
+        "lastError": ""
+      },
+      "keyBackend": "keystore.json (SM4-GCM wrapped)",
+      "activeKeys": 6,
+      "rotatedKeys": 1,
+      "archivedKeys": 0,
+      "destroyedKeys": 0,
+      "certificates": 0,
+      "expiringCertificates": 0,
+      "activeVersions": {
+        "audit_hmac": 1,
+        "audit_sign": 1,
+        "config_secret": 1,
+        "field_encrypt": 2,
+        "index_hmac": 1,
+        "login_transport": 1
+      }
+    }
+  },
+  {
+    "key": "CRYPTO05-EXPIRY",
+    "title": "证书到期前预警",
+    "passed": true,
+    "evidence": {
+      "daysLeft": 9,
+      "expiring": true
+    }
+  },
+  {
+    "key": "CRYPTO05-REVOKE",
+    "title": "吊销后证书状态拒绝使用",
+    "passed": true,
+    "evidence": "revoked"
+  },
+  {
+    "key": "CRYPTO03-DEVICE",
+    "title": "密码设备登记与连通测试",
+    "passed": true,
+    "evidence": {
+      "reachable": true,
+      "latencyMs": 0,
+      "testedAt": "2026-12-16T04:12:52.679458012Z",
+      "message": "模拟设备端点可用（真机适配器未注册）"
+    }
+  },
+  {
+    "key": "CRYPTO06-4EYES",
+    "title": "密钥轮换禁止自审",
+    "passed": true,
+    "evidence": {
+      "status": 403,
+      "code": "PERMISSION_DENIED"
+    }
+  },
+  {
+    "key": "CRYPTO06-APPROVE",
+    "title": "他人复核后密钥轮换生效",
+    "passed": true,
+    "evidence": {
+      "id": 1,
+      "operation": "key_rotate",
+      "purpose": "field_encrypt",
+      "reason": "验收轮换",
+      "status": "approved",
+      "requestedBy": "admin",
+      "requestedAt": "2026-12-16T04:12:52.74767473Z",
+      "reviewedBy": "reviewer",
+      "reviewedAt": "2026-12-16T04:12:53.295711253Z",
+      "reviewComment": "同意",
+      "resultVersion": 3,
+      "createdAt": "2026-12-16T04:12:52.74767473Z",
+      "updatedAt": "2026-12-16T04:12:53.295711253Z"
+    }
+  },
+  {
+    "key": "DATA01-POLICY",
+    "title": "字段加密策略与脱敏规则可维护",
+    "passed": true,
+    "evidence": {
+      "field": 1,
+      "builtin": 5
+    }
+  },
+  {
+    "key": "SYS03-DICT",
+    "title": "字典与字典项维护",
+    "passed": true,
+    "evidence": {
+      "dict": 4
+    }
+  },
+  {
+    "key": "SYS03-CONFIG",
+    "title": "安全参数变更留痕",
+    "passed": true,
+    "evidence": {
+      "value": "9",
+      "audit": "SYS_CONFIG_UPDATED",
+      "detail": {
+        "key": "security.password.min_length",
+        "value": "9"
+      }
+    }
+  },
+  {
+    "key": "SYS03-CONFIG-DIFF",
+    "title": "安全参数审计记录变更前后值",
+    "passed": false,
+    "evidence": {
+      "detail": {
+        "key": "security.password.min_length",
+        "value": "9"
+      },
+      "reason": "审计 detail 仅含新值，未记录变更前值"
+    }
+  },
+  {
+    "key": "SYS05-FILE",
+    "title": "附件上传/下载与可执行文件拒绝",
+    "passed": true,
+    "evidence": {
+      "upload": 201,
+      "exe": [
+        400,
+        "FILE_TYPE_REJECTED"
+      ],
+      "big": [
+        413,
+        "FILE_TOO_LARGE"
+      ]
+    }
+  },
+  {
+    "key": "SYS07-IMPORT",
+    "title": "导入校验与失败明细",
+    "passed": true,
+    "evidence": {
+      "dict": {
+        "id": 1,
+        "resource": "dictionary_items",
+        "fileName": "dict.csv",
+        "status": "completed",
+        "totalRows": 3,
+        "successRows": 2,
+        "failedRows": 1,
+        "applied": true,
+        "summary": "共 3 行，成功 2 行，失败 1 行",
+        "createdBy": "admin",
+        "createdAt": "2026-12-16T04:12:53.645Z",
+        "completedAt": "2026-12-16T04:12:53.658Z",
+        "errors": [
+          {
+            "rowNo": 4,
+            "column": "label",
+            "message": "label 不能为空",
+            "raw": ",empty-label,3"
+          }
+        ]
+      },
+      "users": {
+        "applied": false,
+        "failed": 1
+      }
+    }
+  },
+  {
+    "key": "DATA05-EXPORT",
+    "title": "未审批导出被拒绝，审批后水印文件可下载",
+    "passed": true,
+    "evidence": {
+      "early": "EXPORT_NOT_APPROVED",
+      "self": "EXPORT_SELF_APPROVE",
+      "download": 200,
+      "mine": 1
+    }
+  },
+  {
+    "key": "UI07-WATERMARK",
+    "title": "水印强制、范围可配、用户不可关闭且变更审计",
+    "passed": true,
+    "evidence": {
+      "matched": [
+        "audit:event:list",
+        "compliance:evidence:export",
+        "crypto:cert:list",
+        "crypto:key:list",
+        "export:request:view",
+        "system:dept:list",
+        "system:role:list",
+        "system:user:list"
+      ],
+      "opacity": 10,
+      "disable": "INVALID_ARGUMENT"
+    }
+  },
+  {
+    "key": "UI02-LAYOUT",
+    "title": "布局服务端合并、ETag、角色默认与强制重置",
+    "passed": true,
+    "evidence": {
+      "etag304": 304,
+      "boot2": {
+        "motion": "off",
+        "density": "compact"
+      },
+      "reset": "comfortable"
+    }
+  },
+  {
+    "key": "COMP01-BASELINE",
+    "title": "64 项基线、39 项 M 与条款依据",
+    "passed": true,
+    "evidence": {
+      "total": 64,
+      "mandatory": 39
+    }
+  },
+  {
+    "key": "COMP01-ASSESS",
+    "title": "自检 64 项可填报、证据采集与加权结论",
+    "passed": true,
+    "evidence": {
+      "evidence": 7,
+      "score": 100,
+      "conclusion": "passed"
+    }
+  },
+  {
+    "key": "COMP04-PACKAGE",
+    "title": "导出证据包可离线校验签名与完整性",
+    "passed": false,
+    "evidence": {
+      "valid": false,
+      "digestMatch": false,
+      "signatureValid": true,
+      "reason": "SM3 摘要不一致，证据包已被修改",
+      "expected": "539f8d64d961166f4ae5062d550a3bcf3937e2902e34ab9926570b6674154a34",
+      "actual": "58128092b5488e36a81c885411da801ef86da5f5f29b302f06c553c21c9d61b6",
+      "file": "/tmp/gmtest/sqlite/compliance/assessment-1.json"
+    }
+  },
+  {
+    "key": "COMP04-FORMAT",
+    "title": "证据包导出格式覆盖 PDF/Excel/JSON",
+    "passed": false,
+    "evidence": {
+      "pdf": false,
+      "excel": false,
+      "json": true
+    }
+  },
+  {
+    "key": "COMP02-MAPPING",
+    "title": "等保/密评指标四方映射视图",
+    "passed": false,
+    "evidence": {
+      "baseline_keys": [
+        "id",
+        "category",
+        "title",
+        "requirement",
+        "evidenceMethod",
+        "mandatory",
+        "weight",
+        "baselineVersion",
+        "sort"
+      ],
+      "mapping_fields": [],
+      "reason": "基线仅含 requirement/evidenceMethod，无等保/密评控制项与配置项映射及跳转"
+    }
+  },
+  {
+    "key": "COMP01-NA",
+    "title": "M 项未审批 N/A 直接判失败",
+    "passed": true,
+    "evidence": {
+      "conclusion": "failed",
+      "mandatoryFailed": 1
+    }
+  },
+  {
+    "key": "COMP01-NA-APPROVE",
+    "title": "非 M 项经审批 N/A 后可判通过",
+    "passed": true,
+    "evidence": {
+      "conclusion": "passed",
+      "na": 1
+    }
+  },
+  {
+    "key": "AUTH02-EXPIRE",
+    "title": "口令到期强制改密且其余接口拒绝",
+    "passed": true,
+    "evidence": {
+      "expired": true,
+      "blocked": "PASSWORD_EXPIRED"
+    }
+  },
+  {
+    "key": "AUTH04-LOCK",
+    "title": "连续失败锁定账号",
+    "passed": true,
+    "evidence": {
+      "status": 423,
+      "code": "ACCOUNT_LOCKED"
+    }
+  },
+  {
+    "key": "AUTH04-SESSION",
+    "title": "并发会话上限与强制下线立即生效",
+    "passed": true,
+    "evidence": {
+      "oldest": 401,
+      "revoked": 401,
+      "target": 12
+    }
+  },
+  {
+    "key": "SYS01-CONVERGE",
+    "title": "组织停用后用户权限自动收敛",
+    "passed": true,
+    "evidence": {
+      "menus": [
+        403,
+        "ACCOUNT_ORG_INACTIVE"
+      ],
+      "me": 200
+    }
+  },
+  {
+    "key": "SYS02-DISABLE",
+    "title": "停用账号现有会话立即失效",
+    "passed": true,
+    "evidence": "SESSION_EXPIRED"
+  },
+  {
+    "key": "AUTHZ04-BOOTSTRAP",
+    "title": "超管降权为系统管理员且无 super_admin",
+    "passed": true,
+    "evidence": {
+      "roles": [
+        "sys_admin"
+      ]
+    }
+  },
+  {
+    "key": "AUTHZ04-SEP",
+    "title": "系统管理员无审计与授权权限",
+    "passed": true,
+    "evidence": {
+      "audit": [
+        403,
+        "PERMISSION_DENIED"
+      ],
+      "grant": [
+        403,
+        "PERMISSION_DENIED"
+      ]
+    }
+  },
+  {
+    "key": "AUTHZ04-SEC",
+    "title": "安全管理员无法获取审计权限",
+    "passed": true,
+    "evidence": {
+      "audit": [
+        403,
+        "PERMISSION_DENIED"
+      ],
+      "grant": [
+        403,
+        "SOD_VIOLATION"
+      ]
+    }
+  },
+  {
+    "key": "AUTHZ04-AUD",
+    "title": "审计员无用户维护权限",
+    "passed": true,
+    "evidence": "PERMISSION_DENIED"
+  },
+  {
+    "key": "AUDIT01-MODEL",
+    "title": "审计事件字段完整且可按 TraceId 定位链路",
+    "passed": true,
+    "evidence": {
+      "keys": [
+        "action",
+        "actorId",
+        "actorName",
+        "actorRoles",
+        "detail",
+        "eventId",
+        "hash",
+        "ip",
+        "occurredAt",
+        "prevHash",
+        "result",
+        "riskLevel",
+        "seq",
+        "targetId",
+        "targetType",
+        "traceId",
+        "userAgent"
+      ],
+      "traceHits": 1
+    }
+  },
+  {
+    "key": "AUDIT03-CHAIN",
+    "title": "审计链完整性校验通过",
+    "passed": true,
+    "evidence": {
+      "valid": true,
+      "checked": 321
+    }
+  },
+  {
+    "key": "AUDIT-EXPORT",
+    "title": "审计导出为 JSONL 且保留原始字段",
+    "passed": true,
+    "evidence": {
+      "status": 200,
+      "bytes": 27266
+    }
+  },
+  {
+    "key": "AUDIT04-IMMUTABLE",
+    "title": "审计删除接口被拒绝",
+    "passed": true,
+    "evidence": {
+      "status": 405,
+      "code": "AUDIT_IMMUTABLE"
+    }
+  },
+  {
+    "key": "AUDIT05-POLICY",
+    "title": "归档留存策略可配置且不低于 180 天",
+    "passed": true,
+    "evidence": {
+      "retentionDays": 180,
+      "autoArchive": true,
+      "archiveHour": 2,
+      "maxBatch": 1000,
+      "archiveDir": "/tmp/gmtest/sqlite/audit-archive",
+      "immutable": true
+    }
+  },
+  {
+    "key": "AUDIT05-ARCHIVE",
+    "title": "超期日志归档可检索且链仍有效",
+    "passed": true,
+    "evidence": {
+      "archiveId": 1,
+      "archivedEvents": 324,
+      "verify": true
+    }
+  },
+  {
+    "key": "AUDIT03-TAMPER",
+    "title": "篡改任一条审计记录可定位失败",
+    "passed": true,
+    "evidence": {
+      "valid": false,
+      "brokenSeq": 328,
+      "seq": 328
+    }
+  },
+  {
+    "key": "NET06-RATE",
+    "title": "异常登录速率触发限流",
+    "passed": true,
+    "evidence": {
+      "blocked": true,
+      "attempts": 2
+    }
+  }
+]
