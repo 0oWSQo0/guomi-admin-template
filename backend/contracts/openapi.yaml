@@ -221,6 +221,9 @@ components:
                 - createdAt
             type: object
         AuditQuery:
+            # 预留/兼容 schema：当前接口未直接引用，保留以避免破坏既有 DTO 导出。
+            description: 预留/兼容 schema，当前接口未直接引用，保留生成 DTO 以兼容既有导入。
+            x-reserved: true
             properties:
                 action:
                     type: string
@@ -242,6 +245,9 @@ components:
                     type: string
             type: object
         AuditQueryFilters:
+            # 预留/兼容 schema：当前接口未直接引用，保留以避免破坏既有 DTO 导出。
+            description: 预留/兼容 schema，当前接口未直接引用，保留生成 DTO 以兼容既有导入。
+            x-reserved: true
             properties:
                 action:
                     type: string
@@ -631,6 +637,9 @@ components:
                 - attachments
             type: object
         ComplianceControlItem:
+            # 预留/兼容 schema：当前接口未直接引用，保留以避免破坏既有 DTO 导出。
+            description: 预留/兼容 schema，当前接口未直接引用，保留生成 DTO 以兼容既有导入。
+            x-reserved: true
             properties:
                 category:
                     type: string
@@ -667,6 +676,9 @@ components:
                 - result
             type: object
         ComplianceItemList:
+            # 预留/兼容 schema：当前接口未直接引用，保留以避免破坏既有 DTO 导出。
+            description: 预留/兼容 schema，当前接口未直接引用，保留生成 DTO 以兼容既有导入。
+            x-reserved: true
             properties:
                 items:
                     items:
@@ -814,6 +826,9 @@ components:
                 - routes
             type: object
         ContractInfoV1:
+            # 预留/兼容 schema：当前接口未直接引用，保留以避免破坏既有 DTO 导出。
+            description: 预留/兼容 schema，当前接口未直接引用，保留生成 DTO 以兼容既有导入。
+            x-reserved: true
             properties:
                 version:
                     type: string
@@ -1034,6 +1049,9 @@ components:
                 - createdAt
             type: object
         CryptoHealth:
+            # 预留/兼容 schema：当前接口未直接引用，保留以避免破坏既有 DTO 导出。
+            description: 预留/兼容 schema，当前接口未直接引用，保留生成 DTO 以兼容既有导入。
+            x-reserved: true
             properties:
                 checkedAt:
                     type: string
@@ -1329,6 +1347,9 @@ components:
                 - valid
             type: object
         DatabaseInput:
+            # 预留/兼容 schema：当前接口未直接引用，保留以避免破坏既有 DTO 导出。
+            description: 预留/兼容 schema，当前接口未直接引用，保留生成 DTO 以兼容既有导入。
+            x-reserved: true
             properties:
                 database:
                     type: string
@@ -1722,6 +1743,9 @@ components:
                 - message
             type: object
         Error:
+            # 预留/兼容 schema：当前接口未直接引用，保留以避免破坏既有 DTO 导出。
+            description: 预留/兼容 schema，当前接口未直接引用，保留生成 DTO 以兼容既有导入。
+            x-reserved: true
             properties:
                 code:
                     type: string
@@ -1735,6 +1759,9 @@ components:
                 - message
             type: object
         ErrorDetail:
+            # 预留/兼容 schema：当前接口未直接引用，保留以避免破坏既有 DTO 导出。
+            description: 预留/兼容 schema，当前接口未直接引用，保留生成 DTO 以兼容既有导入。
+            x-reserved: true
             properties:
                 field:
                     type: string
@@ -3192,6 +3219,9 @@ components:
                 - displayName
             type: object
         UserInput:
+            # 预留/兼容 schema：当前接口未直接引用，保留以避免破坏既有 DTO 导出。
+            description: 预留/兼容 schema，当前接口未直接引用，保留生成 DTO 以兼容既有导入。
+            x-reserved: true
             properties:
                 deptId:
                     format: int64
@@ -3416,17 +3446,67 @@ components:
                 - angle
                 - fontSize
             type: object
+        AuditVerifyInput:
+            properties:
+                fromSeq:
+                    format: int64
+                    type: integer
+                toSeq:
+                    format: int64
+                    type: integer
+            type: object
+        SessionRevokeAllInput:
+            properties:
+                userId:
+                    format: int64
+                    type: integer
+            type: object
+        TOTPDisableInput:
+            properties:
+                code:
+                    type: string
+                password:
+                    type: string
+                passwordCipher:
+                    type: string
+            type: object
+        CryptoCertificateRenewInput:
+            properties:
+                certPem:
+                    type: string
+                chainPem:
+                    type: string
+                privateKeyPem:
+                    type: string
+                reason:
+                    type: string
+            required:
+                - certPem
+            type: object
+        CryptoCertificateRevokeInput:
+            properties:
+                reason:
+                    type: string
+            type: object
+        FileUploadInput:
+            properties:
+                file:
+                    format: binary
+                    type: string
+            required:
+                - file
+            type: object
     securitySchemes:
         bearerAuth:
             scheme: bearer
             type: http
 info:
     description: |
-        V1.0.0 后端契约。统一响应包络 {code,message,traceId,data}，错误统一为
+        V1.0.1 后端契约。统一响应包络 {code,message,traceId,data}，错误统一为
         {code,message,traceId,details}。认证使用不透明会话令牌（Authorization: Bearer
         或 HttpOnly Cookie gm_session）。口令字段必须使用 SM2 传输加密（*Cipher）。
-    title: 国密合规后台管理系统模板 API（V1.0.0）
-    version: 1.0.0
+    title: 国密合规后台管理系统模板 API（V1.0.1）
+    version: 1.0.1
 openapi: 3.0.3
 paths:
     /api/v1/accounts/governance/{id}/handle:
@@ -3793,14 +3873,7 @@ paths:
                 content:
                     application/json:
                         schema:
-                            properties:
-                                fromSeq:
-                                    format: int64
-                                    type: integer
-                                toSeq:
-                                    format: int64
-                                    type: integer
-                            type: object
+                            $ref: '#/components/schemas/AuditVerifyInput'
                 required: false
             responses:
                 "200":
@@ -3919,11 +3992,7 @@ paths:
                 content:
                     application/json:
                         schema:
-                            properties:
-                                userId:
-                                    format: int64
-                                    type: integer
-                            type: object
+                            $ref: '#/components/schemas/SessionRevokeAllInput'
                 required: false
             responses:
                 "200":
@@ -3960,14 +4029,7 @@ paths:
                 content:
                     application/json:
                         schema:
-                            properties:
-                                code:
-                                    type: string
-                                password:
-                                    type: string
-                                passwordCipher:
-                                    type: string
-                            type: object
+                            $ref: '#/components/schemas/TOTPDisableInput'
                 required: true
             responses:
                 "200":
@@ -4628,18 +4690,7 @@ paths:
                 content:
                     application/json:
                         schema:
-                            properties:
-                                certPem:
-                                    type: string
-                                chainPem:
-                                    type: string
-                                privateKeyPem:
-                                    type: string
-                                reason:
-                                    type: string
-                            required:
-                                - certPem
-                            type: object
+                            $ref: '#/components/schemas/CryptoCertificateRenewInput'
                 required: true
             responses:
                 "200":
@@ -4667,10 +4718,7 @@ paths:
                 content:
                     application/json:
                         schema:
-                            properties:
-                                reason:
-                                    type: string
-                            type: object
+                            $ref: '#/components/schemas/CryptoCertificateRevokeInput'
                 required: false
             responses:
                 "200":
@@ -6006,13 +6054,7 @@ paths:
                 content:
                     multipart/form-data:
                         schema:
-                            properties:
-                                file:
-                                    format: binary
-                                    type: string
-                            required:
-                                - file
-                            type: object
+                            $ref: '#/components/schemas/FileUploadInput'
                 required: true
             responses:
                 "200":
@@ -6121,13 +6163,7 @@ paths:
                 content:
                     multipart/form-data:
                         schema:
-                            properties:
-                                file:
-                                    format: binary
-                                    type: string
-                            required:
-                                - file
-                            type: object
+                            $ref: '#/components/schemas/FileUploadInput'
                 required: true
             responses:
                 "200":

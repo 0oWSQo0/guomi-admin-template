@@ -1,4 +1,4 @@
-# 可复现构建说明（V1.0.0）
+# 可复现构建说明（V1.0.1）
 
 ## 1. 结论
 
@@ -16,7 +16,7 @@ sha256sum dist/offline/*.tar.gz > /tmp/build2.sha
 diff -u /tmp/build1.sha /tmp/build2.sha && echo REPRODUCIBLE
 ```
 
-RC4 发布时已执行两次构建并比对一致；`docs/artifacts-V1.0.0.sha256` 与重建
+发布时已执行两次构建并比对一致；`docs/artifacts-V1.0.1.sha256` 与重建
 结果一致。
 
 ## 2. 固定项
@@ -57,7 +57,7 @@ RC4 发布时已执行两次构建并比对一致；`docs/artifacts-V1.0.0.sha25
 ```bash
 cd backend/dist/offline
 sha256sum -c SHA256SUMS
-diff -u SHA256SUMS ../../docs/artifacts-V1.0.0.sha256
+diff -u SHA256SUMS ../../docs/artifacts-V1.0.1.sha256
 ```
 
 两者应完全一致；离线包内 `SHA256SUMS` 覆盖除自身外的全部文件。

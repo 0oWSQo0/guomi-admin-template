@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 构建 V1.0.0 离线部署包（amd64 / arm64）。
+# 构建 V1.0.1 离线部署包（amd64 / arm64）。
 # 用法: ./deploy/build-offline.sh
 # 可选环境变量:
 #   MARIADB_DIR  存放 MariaDB 10.11/11.4 systemd tar.gz 的目录；提供后一并打入离线包

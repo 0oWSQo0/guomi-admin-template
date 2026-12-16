@@ -30,7 +30,7 @@ import (
 )
 
 // Version is the released template version.
-const Version = "1.0.0"
+const Version = "1.0.1"
 
 // Env is the process-wide dependency container. The database handles are nil
 // until the system has been installed (or an installed runtime was restored).

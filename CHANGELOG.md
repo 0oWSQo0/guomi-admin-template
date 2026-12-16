@@ -2,6 +2,32 @@
 
 本文件记录对外可见的版本变更。版本号遵循语义化版本，预发布使用 `-RCn`。
 
+## V1.0.1（2026-12-16）
+
+维护版本，纳入 D-10 安装向导五步与 D-15 契约 DTO 补齐，并修复 nginx 安装深链、
+OpenAPI 内联请求体/未引用 schema 问题。
+
+### 修复
+
+- **P2 nginx 安装深链**：`location /install` 原先把页面请求也代理到后端，导致
+  `GET /install` 404。现 `= /install`、`= /install/` 回落前端 `index.html`，
+  `/install/*` API 仍代理后端；从 `/` 进入的行为不变。
+- **P3 OpenAPI 契约**：7 个内联 requestBody 改为 `$ref`
+  （`AuditVerifyInput`、`SessionRevokeAllInput`、`TOTPDisableInput`、
+  `CryptoCertificateRenewInput`、`CryptoCertificateRevokeInput`、
+  `FileUploadInput`）；10 个未被接口引用的 schema 标注 `x-reserved` 与说明，
+  保留生成 DTO 以兼容既有导入。重新生成契约后再次执行生成器零 diff。
+
+### 变更
+
+- 纳入 **D-10**：安装向导前端五步（环境与许可 → 数据库 → 管理员与基线 →
+  执行初始化 → 完成锁定），后端保留六状态机。
+- 纳入 **D-15**：契约补齐全部接口请求/响应 DTO，合并时共 **175 个 schema**；
+  P3 新增 6 个请求 DTO 后为 181 个。
+- 版本统一为 **1.0.1**（后端、OpenAPI、契约生成文件、前端包/UI、systemd、
+  配置、脚本与文档）。
+- 更新 CHANGELOG、发布说明、SBOM、漏洞评估与 amd64/arm64 离线包。
+
 ## V1.0.0（2026-12-16）
 
 正式发布（GA）。基于 RC7（`fc045e8`），RC7 验收 9/9 PASS、0 阻塞。
