@@ -1,0 +1,31 @@
+编号,检查项,方法/命令,结果,关键证据
+C01,origin/main HEAD,e1cc553,PASS,e1cc553084ef040d656a304e7745b88777e53b13
+C02,D-10 提交在 main 历史,ee6c6d4 父提交,PASS,ee6c6d4a2fbc71d1b48a35773a5b07e88cf49fde（2026-12-16 18:22:49 +0800）
+C03,D-15 提交为 HEAD,e1cc553,PASS,父提交 ee6c6d4；提交链 808f10c→ee6c6d4→e1cc553
+C04,tag v1.0.0 未移动,git for-each-ref,PASS,v1.0.0(annotated) → 808f10c93f1b57909ce19504215e68b37e358484
+C05,自 GA 变更范围,git diff --name-only 808f10c e1cc553,PASS,仅 7 文件（契约 3 + 生成物 2 + Install.tsx + mock 插件）
+C06,后端构建,go build ./...,PASS,exit 0（53.7s）
+C07,后端静态检查,go vet ./...,PASS,exit 0 无告警
+C08,后端单元/集成测试,go test ./...,PASS,16 个含测试包全 ok，0 FAIL（integration 195.881s）
+C09,前端依赖,npm ci,PASS,282 包 exit 0
+C10,契约同步零 diff,npm run sync:api + src 全量 SHA256 比对,PASS,contract.generated.ts/types.ts 及所有 src 文件逐字节一致
+C11,前端类型检查,npx tsc -b,PASS,exit 0，0 错误
+C12,前端生产构建,npm run build,PASS,成功，dist 74 文件（与 GA frontend 74 一致）
+C13,前端单元测试,npx vitest run,PASS,5 文件 / 23 用例全部通过
+C14,安装脚本,deploy/install.sh --prefix /opt/gm_cms_main,PASS,bin SHA256 OK、frontend 74、迁移 0009、最小权限账号、服务 active
+C15,向导 STEP1 环境与许可,浏览器真实后端,PASS,令牌校验通过（已通过/令牌已失效），5 项环境检测全 INFO，许可 1.0.0/0009
+C16,向导 STEP2 数据库测试,POST /install/test-db,PASS,11.8.9-MariaDB、utf8mb4、建表权限 通过（privilegesOk=true）
+C17,向导 STEP3 管理员与基线,页面校验,PASS,口令 5 项强度校验全绿后才允许下一步
+C18,向导 STEP4 执行初始化,POST /install/run,PASS,installId 95fcb1376d9a4ed8d2097eb9f4c1cc37
+C19,向导 STEP5 完成锁定,页面 + install.lock,PASS,安装完成/入口关闭，install.lock 存在（125B,0600）
+C20,安装后状态,GET /install/status,PASS,installed=true tokenRequired=false
+C21,登录与强制改密,浏览器,PASS,login→/change-password→改密后进入 /dashboard
+C22,审计链,gm_cms audit-verify,PASS,valid=true checked=5 headSeq=5 externalAnchorChecked=true
+C23,契约 paths/operations 零变更,openapi 解析比对,PASS,paths 128→128；operations 169→169；operations added/removed 均为空
+C24,契约 schema 规模,openapi 解析,PASS,28→175（+147），无删除
+C25,DTO 生成覆盖,contracts.TestGeneratedDTOsCoverSchemas,PASS,175 个 schema 全部生成 TS DTO；生成物 176 类型声明
+C26,契约↔路由双向一致,router.TestOpenAPIMatchesRoutes,PASS,169 个操作零差异
+C27,前端调用覆盖,endpoints.ts 路径比对,PASS,117 个 /api/v1 字面量全部匹配契约，0 未匹配
+C28,路由零变更,git diff 808f10c e1cc553 -- router/controller/server,PASS,空（零改动）
+C29,非阻塞观察：/install 深链,curl /install,P2,nginx location /install 代理后端导致 GET /install 404（GA 既有，非本次回归）
+C30,发布身份一致性,版本号 vs 构建哈希,PASS/需处置,main 构建 95d73aff…/97108d7e… 与 artifacts-V1.0.0.sha256 67bf1df8…/b9c4b664… 不一致但同为 1.0.0 → 需 V1.0.1
