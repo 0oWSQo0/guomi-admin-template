@@ -1,0 +1,63 @@
+# 可复现构建说明（V1.0.0-RC4）
+
+## 1. 结论
+
+RC4 起离线包采用确定性构建：同一源码、同一 `go.mod`/`package-lock.json`、同一
+工具链与 GNU tar 环境下，重复构建得到**相同的 tar.gz 与 SHA256**。
+
+验证方法：
+
+```bash
+cd backend
+./deploy/build-offline.sh
+sha256sum dist/offline/*.tar.gz > /tmp/build1.sha
+./deploy/build-offline.sh
+sha256sum dist/offline/*.tar.gz > /tmp/build2.sha
+diff -u /tmp/build1.sha /tmp/build2.sha && echo REPRODUCIBLE
+```
+
+RC4 发布时已执行两次构建并比对一致；`docs/artifacts-V1.0.0-RC4.sha256` 与重建
+结果一致。
+
+## 2. 固定项
+
+| 环节 | 措施 |
+| --- | --- |
+| Go 二进制 | `-trimpath`、`-buildvcs=false`、`-ldflags "-s -w -buildid="`；`CGO_ENABLED=0` |
+| 工具链 | `go.mod` 固定 `go 1.26.0` + `toolchain go1.26.12` |
+| 前端 | `npm ci` 严格按 `package-lock.json`；Vite 产物内容确定性 |
+| 归档元数据 | `tar --sort=name --mtime='@0' --owner=0 --group=0 --numeric-owner --format=gnu` |
+| 环境 | `TZ=UTC`、`SOURCE_DATE_EPOCH=0`、`umask` 由脚本创建目录/文件权限 |
+| 清单 | 包内 `find ... | sort -z | xargs -0 sha256sum`，顺序稳定 |
+| SBOM | `deploy/gen-sbom.py` 固定时间戳 `2026-12-16T00:00:00Z` 与 UUIDv5 |
+| 文档 | 发布说明/文档不内嵌自身制品哈希，避免自引用漂移 |
+
+## 3. 环境要求
+
+字节级一致要求构建机满足：
+
+- Go **1.26.12**（与 `go.mod` toolchain 一致）；
+- Node.js 22 与仓库 `package-lock.json`（`npm ci`）；
+- GNU tar ≥ 1.34、gzip（Debian 12/13、麒麟 V10 自带版本均满足）；
+- 仓库路径不影响产物（`-trimpath`）。
+
+跨操作系统或不同 gzip 实现可能产生不同的压缩字节；此时应固定构建镜像/容器，
+或仅比对解包后的文件清单哈希。
+
+## 4. 已知非确定性来源
+
+- 若未使用 `npm ci` 而执行 `npm install`，可能解析到新版本依赖；
+- 若构建机 Go 补丁版本不同，标准库代码可能变化；
+- 若 tar 不支持 `--sort/--mtime`（如 busybox tar），归档元数据会不同；
+- SBOM 的组件集合依赖 `go list -m all` 与 `package-lock.json`，变更依赖后需重新
+  生成并提交。
+
+## 5. 发布校验
+
+```bash
+cd backend/dist/offline
+sha256sum -c SHA256SUMS
+diff -u SHA256SUMS ../../docs/artifacts-V1.0.0-RC4.sha256
+```
+
+两者应完全一致；离线包内 `SHA256SUMS` 覆盖除自身外的全部文件。

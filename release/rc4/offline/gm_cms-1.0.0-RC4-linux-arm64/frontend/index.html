@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN" suppressHydrationWarning>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="description" content="" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="robots" content="noindex, nofollow" />
+    <!-- 产品名称、Logo 与备案号由 GET /api/v1/brand 注入 -->
+    <title></title>
+    <script>
+      // 首屏前应用主题与动效偏好，避免闪烁（仅 localStorage 缓存，正式配置以后端为准）
+      try {
+        var raw = localStorage.getItem('gm.layout.user.v1')
+        var cfg = raw ? JSON.parse(raw) : {}
+        var theme = cfg.theme || 'system'
+        var dark =
+          theme === 'dark' || (theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)
+        if (dark) document.documentElement.classList.add('dark')
+        document.documentElement.dataset.motion = cfg.motion || 'standard'
+        document.documentElement.dataset.density = cfg.density || 'comfortable'
+      } catch (e) {}
+    </script>
+    <script type="module" crossorigin src="/assets/index-DecHZtRx.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BHSmbBXs.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>

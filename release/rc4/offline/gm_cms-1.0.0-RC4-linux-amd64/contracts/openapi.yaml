@@ -1,0 +1,1931 @@
+openapi: 3.0.3
+info:
+  title: 国密合规后台管理系统模板 API（V1.0.0-RC4）
+  version: 1.0.0-RC4
+  description: |
+    V1.0.0-RC4 后端契约。统一响应包络 {code,message,traceId,data}，错误统一为
+    {code,message,traceId,details}。认证使用不透明会话令牌（Authorization: Bearer
+    或 HttpOnly Cookie gm_session）。口令字段必须使用 SM2 传输加密（*Cipher）。
+servers:
+  - url: /
+security:
+  - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    Envelope:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          example: OK
+        message:
+          type: string
+        traceId:
+          type: string
+        data: {}
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        traceId:
+          type: string
+        details: {}
+    InstallStatus:
+      type: object
+      required: [installed, version, tokenRequired, sourceAllowed, plaintextPasswordAllowed, sm2PublicKey, requiredDatabase, requiredOs, minimumSchema]
+      properties:
+        installed: {type: boolean}
+        version: {type: string}
+        tokenRequired: {type: boolean}
+        sourceAllowed: {type: boolean}
+        plaintextPasswordAllowed: {type: boolean}
+        sm2PublicKey: {type: string}
+        requiredDatabase: {type: string}
+        requiredOs: {type: string}
+        minimumSchema: {type: string}
+    DBInput:
+      type: object
+      required: [host, port, name, user]
+      properties:
+        host: {type: string}
+        port: {type: integer}
+        name: {type: string}
+        user: {type: string}
+        passwordCipher: {type: string, description: SM2 密文}
+        password: {type: string, description: 仅开发/测试允许}
+        charset: {type: string, enum: [utf8mb4]}
+    LoginInput:
+      type: object
+      required: [username]
+      properties:
+        username: {type: string}
+        passwordCipher: {type: string}
+        password: {type: string, description: 仅开发/测试允许}
+    LoginResult:
+      type: object
+      properties:
+        token: {type: string}
+        expiresAt: {type: string, format: date-time}
+        mustChangePassword: {type: boolean}
+        passwordExpired: {type: boolean}
+        bootstrapRequired: {type: boolean}
+        user: {type: object}
+    Profile:
+      type: object
+      properties:
+        id: {type: integer, format: int64}
+        username: {type: string}
+        displayName: {type: string}
+        roles: {type: array, items: {type: object}}
+        permissions: {type: array, items: {type: string}}
+        menus: {type: array, items: {type: object}}
+        mustChangePassword: {type: boolean}
+        passwordExpired: {type: boolean}
+        bootstrapRequired: {type: boolean}
+    ChangePasswordInput:
+      type: object
+      properties:
+        oldPasswordCipher: {type: string}
+        newPasswordCipher: {type: string}
+        oldPassword: {type: string}
+        newPassword: {type: string}
+    UserInput:
+      type: object
+      required: [username, displayName]
+      properties:
+        username: {type: string}
+        displayName: {type: string}
+        email: {type: string}
+        phone: {type: string}
+        deptId: {type: integer, format: int64}
+        positionId: {type: integer, format: int64}
+        passwordCipher: {type: string}
+        password: {type: string}
+        roleIds: {type: array, items: {type: integer, format: int64}}
+    UserUpdateInput:
+      type: object
+      required: [displayName]
+      properties:
+        displayName: {type: string}
+        email: {type: string}
+        phone: {type: string}
+        deptId: {type: integer, format: int64}
+        positionId: {type: integer, format: int64}
+    RoleInput:
+      type: object
+      properties:
+        code: {type: string}
+        name: {type: string}
+        description: {type: string}
+        parentId: {type: integer, format: int64}
+    AuditQuery:
+      type: object
+      properties:
+        actor: {type: string}
+        action: {type: string}
+        result: {type: string}
+        riskLevel: {type: string}
+        traceId: {type: string}
+        from: {type: string}
+        to: {type: string}
+        page: {type: integer}
+        pageSize: {type: integer}
+    DeviceInput:
+      type: object
+      required: [name, protocol, endpoint]
+      properties:
+        name: {type: string}
+        vendor: {type: string}
+        model: {type: string}
+        protocol: {type: string, enum: [SDF, PKCS11]}
+        endpoint: {type: string}
+        slotId: {type: string}
+        enabled: {type: boolean}
+        poolSize: {type: integer}
+        timeoutMs: {type: integer}
+        retry: {type: integer}
+        sessionsMax: {type: integer}
+        keysMax: {type: integer}
+        firmware: {type: string}
+        driver: {type: string}
+        sdk: {type: string}
+        clusterMode: {type: string, enum: [standalone, active_standby, cluster]}
+        nodes:
+          type: array
+          items:
+            type: object
+            properties:
+              id: {type: string}
+              name: {type: string}
+              role: {type: string}
+              status: {type: string}
+              endpoint: {type: string}
+    DataFieldInput:
+      type: object
+      required: [tableName, columnName]
+      properties:
+        tableName: {type: string}
+        columnName: {type: string}
+        label: {type: string}
+        level: {type: string, enum: [public, internal, sensitive, core]}
+        encrypted: {type: boolean}
+        algorithm: {type: string, enum: [SM4-GCM]}
+        keyAlias: {type: string}
+        keyVersion: {type: integer}
+        blindIndex: {type: boolean}
+        indexKeyAlias: {type: string}
+        maskRuleId: {type: integer, format: int64}
+        maskingMode: {type: string, enum: [server, client]}
+        status: {type: string, enum: [enabled, disabled]}
+    MaskingRuleInput:
+      type: object
+      required: [name, target]
+      properties:
+        name: {type: string}
+        target: {type: string, enum: [name, phone, idcard, bankcard, address, custom]}
+        pattern: {type: string}
+        maskExpr: {type: string}
+        exampleBefore: {type: string}
+        exampleAfter: {type: string}
+        appliesToRoles:
+          type: array
+          items: {type: string}
+        mode: {type: string, enum: [server, client]}
+        enabled: {type: boolean}
+    DatabaseInput:
+      type: object
+      required: [name, engine]
+      properties:
+        name: {type: string}
+        engine: {type: string, enum: [mariadb, sqlite, dameng, kingbase, opengauss]}
+        role: {type: string, enum: [primary, audit, standalone]}
+        host: {type: string}
+        port: {type: integer}
+        database: {type: string}
+        user: {type: string}
+        password: {type: string}
+        maxOpen: {type: integer}
+        maxIdle: {type: integer}
+        readonly: {type: boolean}
+        encrypted: {type: boolean}
+        isDefault: {type: boolean}
+    CryptoAlertSeverity:
+      type: string
+      enum: [critical, high, medium, low]
+    CryptoAlertType:
+      type: string
+      enum: [device_disconnect, device_degraded, cert_expiring, quota_exceeded, key_rotation_due]
+    CryptoAlertStatus:
+      type: string
+      enum: [open, acknowledged, closed]
+    CryptoAlertSourceType:
+      type: string
+      enum: [device, certificate, key]
+    CryptoAlert:
+      type: object
+      required: [id, type, severity, title, message, sourceType, sourceId, sourceName, occurredAt, status]
+      properties:
+        id: {type: integer, format: int64}
+        type: {$ref: '#/components/schemas/CryptoAlertType'}
+        severity: {$ref: '#/components/schemas/CryptoAlertSeverity'}
+        title: {type: string}
+        message: {type: string}
+        sourceType: {$ref: '#/components/schemas/CryptoAlertSourceType'}
+        sourceId: {type: integer, format: int64}
+        sourceName: {type: string}
+        occurredAt: {type: string, format: date-time}
+        status: {$ref: '#/components/schemas/CryptoAlertStatus'}
+        acknowledgedBy: {type: string}
+        acknowledgedAt: {type: string, format: date-time}
+        closedBy: {type: string}
+        closedAt: {type: string, format: date-time}
+    CryptoAlertList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/CryptoAlert'}
+    ModuleRouteInfo:
+      type: object
+      required: [module, method, pattern, permission]
+      properties:
+        module: {type: string}
+        method: {type: string}
+        pattern: {type: string}
+        permission: {type: string}
+    ModuleMenuInfo:
+      type: object
+      required: [code, name, path]
+      properties:
+        code: {type: string}
+        parent: {type: string}
+        name: {type: string}
+        path: {type: string}
+    ModuleInfo:
+      type: object
+      required: [id, name, permissions, routes, menus]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        permissions:
+          type: array
+          items: {type: string}
+        routes:
+          type: array
+          items: {$ref: '#/components/schemas/ModuleRouteInfo'}
+        menus:
+          type: array
+          items: {$ref: '#/components/schemas/ModuleMenuInfo'}
+    ModuleList:
+      type: object
+      required: [modules]
+      properties:
+        modules:
+          type: array
+          items: {$ref: '#/components/schemas/ModuleInfo'}
+    ModuleRouteList:
+      type: object
+      required: [routes]
+      properties:
+        routes:
+          type: array
+          items: {$ref: '#/components/schemas/ModuleRouteInfo'}
+paths:
+  /api/v1/contract:
+    get:
+      summary: 契约版本与摘要（前端调试时检测类型漂移）
+      description: 返回 info.version 与 openapi.yaml 的 SHA-256，前端可用生成文件中的常量比对。
+      security: []
+      responses:
+        "200": {description: OK}
+  /openapi.yaml:
+    get:
+      summary: OpenAPI 原文（调试与客户端生成）
+      security: []
+      responses:
+        "200":
+          description: OpenAPI 3.0 YAML
+          content:
+            application/yaml: {}
+  /api/v1/crypto/devices:
+    get:
+      summary: 密码设备列表（含健康、集群、配额与版本）
+      responses:
+        "200": {description: OK}
+    post:
+      summary: 登记密码设备
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DeviceInput'}
+      responses:
+        "201": {description: OK}
+  /api/v1/crypto/devices/{id}:
+    get:
+      summary: 密码设备详情
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+    put:
+      summary: 编辑密码设备
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DeviceInput'}
+      responses:
+        "200": {description: OK}
+    delete:
+      summary: 删除密码设备注册
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+  /api/v1/crypto/devices/{id}/test:
+    post:
+      summary: 密码设备连接测试
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+  /api/v1/crypto/key-rotations:
+    get:
+      summary: 密钥轮换申请列表
+      parameters:
+        - {name: status, in: query, schema: {type: string, enum: [pending, approved, rejected]}}
+      responses:
+        "200": {description: OK}
+    post:
+      summary: 发起密钥轮换双人复核申请
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [purpose, reason]
+              properties:
+                purpose: {type: string}
+                reason: {type: string}
+      responses:
+        "201": {description: OK}
+  /api/v1/crypto/key-rotations/{id}/approve:
+    post:
+      summary: 复核通过并执行轮换（申请人不得自审）
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                comment: {type: string}
+      responses:
+        "200": {description: OK}
+  /api/v1/crypto/key-rotations/{id}/reject:
+    post:
+      summary: 复核驳回
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                comment: {type: string}
+      responses:
+        "200": {description: OK}
+  /api/v1/crypto/certificates/{id}/renew:
+    post:
+      summary: 证书续期（保留用途与记录，替换证书材料）
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [certPem]
+              properties:
+                certPem: {type: string}
+                chainPem: {type: string}
+                privateKeyPem: {type: string}
+                reason: {type: string}
+      responses:
+        "200": {description: OK}
+  /api/v1/data/fields:
+    get:
+      summary: 加密字段策略列表
+      responses:
+        "200": {description: OK}
+    post:
+      summary: 新增字段加密/盲索引策略
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DataFieldInput'}
+      responses:
+        "201": {description: OK}
+  /api/v1/data/fields/{id}:
+    put:
+      summary: 编辑字段策略
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DataFieldInput'}
+      responses:
+        "200": {description: OK}
+    delete:
+      summary: 删除字段策略
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+  /api/v1/data/fields/validate:
+    post:
+      summary: 校验字段策略（返回 errors/warnings）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DataFieldInput'}
+      responses:
+        "200": {description: OK}
+  /api/v1/data/masking-rules:
+    get:
+      summary: 脱敏规则列表
+      responses:
+        "200": {description: OK}
+    post:
+      summary: 新增脱敏规则
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MaskingRuleInput'}
+      responses:
+        "201": {description: OK}
+  /api/v1/data/masking-rules/{id}:
+    put:
+      summary: 编辑脱敏规则
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MaskingRuleInput'}
+      responses:
+        "200": {description: OK}
+    delete:
+      summary: 删除自定义脱敏规则（内置规则仅可停用）
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+  /api/v1/data/masking-rules/preview:
+    post:
+      summary: 脱敏示例校验
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                target: {type: string}
+                maskExpr: {type: string}
+                exampleBefore: {type: string}
+                exampleAfter: {type: string}
+                mode: {type: string}
+      responses:
+        "200": {description: OK}
+  /api/v1/databases:
+    get:
+      summary: 数据库实例列表
+      responses:
+        "200": {description: OK}
+    post:
+      summary: 新增数据库实例
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DatabaseInput'}
+      responses:
+        "201": {description: OK}
+  /api/v1/databases/{id}:
+    get:
+      summary: 数据库实例详情
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+    put:
+      summary: 编辑数据库实例
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DatabaseInput'}
+      responses:
+        "200": {description: OK}
+    delete:
+      summary: 删除数据库实例（默认实例不可删除）
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+  /api/v1/databases/{id}/test:
+    post:
+      summary: 数据库连接测试（达梦/金仓/openGauss 为 P1，仅保存配置）
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+  /api/v1/databases/{id}/migrations:
+    get:
+      summary: 数据库迁移版本
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+  /api/v1/audit/archive-policy:
+    get:
+      summary: 归档留存策略
+      responses:
+        "200": {description: OK}
+    put:
+      summary: 更新归档留存策略
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [retentionDays, autoArchive, archiveHour, maxBatch]
+              properties:
+                retentionDays: {type: integer, minimum: 180}
+                autoArchive: {type: boolean}
+                archiveHour: {type: integer, minimum: 0, maximum: 23}
+                maxBatch: {type: integer, minimum: 100}
+      responses:
+        "200": {description: OK}
+  /api/v1/audit/archives/{id}/verify:
+    post:
+      summary: 归档恢复校验（摘要 + 段内哈希链）
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+  /healthz:
+    get:
+      summary: 健康检查
+      security: []
+      responses:
+        "200": {description: OK}
+  /api/v1/version:
+    get:
+      summary: 版本与库结构版本
+      security: []
+      responses:
+        "200": {description: OK}
+  /install/status:
+    get:
+      summary: 安装状态（只读）
+      security: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Envelope"}
+  /install/token/verify:
+    post:
+      summary: 校验一次性安装令牌
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                token: {type: string}
+      responses:
+        "200": {description: OK}
+  /install/test-db:
+    post:
+      summary: 测试数据库连接、版本与建表权限
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                token: {type: string}
+                db: {$ref: "#/components/schemas/DBInput"}
+      responses:
+        "200": {description: OK}
+  /install/run:
+    post:
+      summary: 执行一次性安装（迁移、种子、初始管理员、安装锁）
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                token: {type: string}
+                db: {$ref: "#/components/schemas/DBInput"}
+                admin:
+                  type: object
+                  properties:
+                    username: {type: string}
+                    displayName: {type: string}
+                    email: {type: string}
+                    phone: {type: string}
+                    passwordCipher: {type: string}
+                    password: {type: string}
+                organization:
+                  type: object
+                  properties:
+                    name: {type: string}
+                    code: {type: string}
+      responses:
+        "201": {description: 安装成功}
+  /api/v1/auth/login:
+    post:
+      summary: 登录
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/LoginInput"}
+      responses:
+        "200": {description: 登录成功}
+  /api/v1/auth/sm2-public-key:
+    get:
+      summary: SM2 传输公钥
+      security: []
+      responses:
+        "200": {description: OK}
+  /api/v1/auth/logout:
+    post:
+      summary: 登出当前会话
+      responses:
+        "200": {description: OK}
+  /api/v1/auth/me:
+    get:
+      summary: 当前用户信息（含角色、权限、菜单）
+      responses:
+        "200": {description: OK}
+  /api/v1/auth/password/change:
+    post:
+      summary: 修改本人口令
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ChangePasswordInput"}
+      responses:
+        "200": {description: OK}
+  /api/v1/system/bootstrap/complete:
+    post:
+      summary: 初始超级管理员完成三员配置后降权
+      responses:
+        "200": {description: OK}
+  /api/v1/menus:
+    get:
+      summary: 菜单列表（种子菜单 + 模块注册）
+      responses:
+        "200": {description: OK}
+  /api/v1/menus/mine:
+    get:
+      summary: 本人可见菜单树
+      responses:
+        "200": {description: OK}
+  /api/v1/users:
+    get:
+      summary: 用户列表
+      parameters:
+        - {name: keyword, in: query, schema: {type: string}}
+        - {name: deptId, in: query, schema: {type: integer, format: int64}}
+        - {name: status, in: query, schema: {type: string}}
+        - {name: page, in: query, schema: {type: integer}}
+        - {name: pageSize, in: query, schema: {type: integer}}
+      responses:
+        "200": {description: OK}
+    post:
+      summary: 创建用户
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/UserInput"}
+      responses:
+        "201": {description: 已创建}
+  /api/v1/users/{id}:
+    get:
+      summary: 用户详情
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+    put:
+      summary: 编辑用户
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/UserUpdateInput"}
+      responses:
+        "200": {description: OK}
+  /api/v1/users/{id}/status:
+    put:
+      summary: 启用/锁定/停用用户
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status: {type: string, enum: [active, locked, disabled]}
+      responses:
+        "200": {description: OK}
+  /api/v1/users/{id}/reset-password:
+    post:
+      summary: 重置用户口令（强制改密；跨三员角色禁止，不返回口令明文）
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                passwordCipher: {type: string}
+                password: {type: string}
+      responses:
+        "200": {description: OK}
+  /api/v1/users/{id}/roles:
+    put:
+      summary: 分配角色（三员互斥）
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                roleIds: {type: array, items: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+  /api/v1/roles:
+    get:
+      summary: 角色列表
+      responses:
+        "200": {description: OK}
+    post:
+      summary: 创建角色
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/RoleInput"}
+      responses:
+        "201": {description: 已创建}
+  /api/v1/roles/catalog:
+    get:
+      summary: 权限与菜单授权目录
+      responses:
+        "200": {description: OK}
+  /api/v1/roles/{id}:
+    get:
+      summary: 角色详情
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+    put:
+      summary: 编辑角色
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/RoleInput"}
+      responses:
+        "200": {description: OK}
+    delete:
+      summary: 删除自定义角色
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+  /api/v1/roles/{id}/permissions:
+    put:
+      summary: 设置角色权限
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                permissions: {type: array, items: {type: string}}
+      responses:
+        "200": {description: OK}
+  /api/v1/roles/{id}/menus:
+    put:
+      summary: 设置角色菜单
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                menuIds: {type: array, items: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+  /api/v1/departments:
+    get:
+      summary: 组织树
+      responses:
+        "200": {description: OK}
+    post:
+      summary: 创建组织
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: {type: string}
+                code: {type: string}
+                parentId: {type: integer, format: int64}
+                leader: {type: string}
+                sort: {type: integer}
+      responses:
+        "201": {description: 已创建}
+  /api/v1/departments/{id}:
+    put:
+      summary: 编辑组织
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+    delete:
+      summary: 删除组织
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+  /api/v1/positions:
+    get:
+      summary: 岗位列表
+      responses:
+        "200": {description: OK}
+    post:
+      summary: 创建岗位
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                deptId: {type: integer, format: int64}
+                name: {type: string}
+                code: {type: string}
+                sort: {type: integer}
+      responses:
+        "201": {description: 已创建}
+  /api/v1/positions/{id}:
+    put:
+      summary: 编辑岗位
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+    delete:
+      summary: 删除岗位
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+  /api/v1/sessions:
+    get:
+      summary: 在线会话
+      parameters:
+        - {name: userId, in: query, schema: {type: integer, format: int64}}
+        - {name: page, in: query, schema: {type: integer}}
+        - {name: pageSize, in: query, schema: {type: integer}}
+      responses:
+        "200": {description: OK}
+  /api/v1/sessions/{id}:
+    delete:
+      summary: 强制下线
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+  /api/v1/config:
+    get:
+      summary: 安全基线配置
+      responses:
+        "200": {description: OK}
+  /api/v1/config/{key}:
+    put:
+      summary: 修改安全基线配置
+      parameters:
+        - {name: key, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                value: {type: string}
+      responses:
+        "200": {description: OK}
+  /api/v1/license:
+    get:
+      summary: 许可信息
+      responses:
+        "200": {description: OK}
+    post:
+      summary: 导入许可
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                licenseType: {type: string}
+                licensedTo: {type: string}
+                maxUsers: {type: integer}
+                expiresAt: {type: string, format: date-time}
+                licenseKey: {type: string}
+      responses:
+        "200": {description: OK}
+  /api/v1/audit/events:
+    get:
+      summary: 审计检索
+      parameters:
+        - {name: actor, in: query, schema: {type: string}}
+        - {name: action, in: query, schema: {type: string}}
+        - {name: result, in: query, schema: {type: string}}
+        - {name: riskLevel, in: query, schema: {type: string}}
+        - {name: traceId, in: query, schema: {type: string}}
+        - {name: from, in: query, schema: {type: string}}
+        - {name: to, in: query, schema: {type: string}}
+        - {name: page, in: query, schema: {type: integer}}
+        - {name: pageSize, in: query, schema: {type: integer}}
+      responses:
+        "200": {description: OK}
+  /api/v1/audit/events/{eventId}:
+    get:
+      summary: 审计详情
+      parameters:
+        - {name: eventId, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: OK}
+    delete:
+      summary: 拒绝删除（审计只追加）
+      parameters:
+        - {name: eventId, in: path, required: true, schema: {type: string}}
+      responses:
+        "405": {description: 审计记录不可删除}
+  /api/v1/audit/export:
+    get:
+      summary: 导出审计样本（JSON Lines）
+      parameters:
+        - {name: from, in: query, schema: {type: string}}
+        - {name: to, in: query, schema: {type: string}}
+      responses:
+        "200":
+          description: JSONL 文件
+          content:
+            application/x-ndjson: {}
+  /api/v1/audit/verify:
+    post:
+      summary: 审计链与批次签名校验
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                fromSeq: {type: integer, format: int64}
+                toSeq: {type: integer, format: int64}
+      responses:
+        "200": {description: OK}
+  /api/v1/audit/anchors:
+    get:
+      summary: 批次锚定列表
+      responses:
+        "200": {description: OK}
+  /api/v1/audit/summary:
+    get:
+      summary: 审计概览
+      responses:
+        "200": {description: OK}
+  /api/v1/audit/archives:
+    post:
+      summary: 立即归档（不得早于留存期转移在线证据）
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                before: {type: string}
+      responses:
+        "200": {description: OK}
+    get:
+      summary: 审计归档段列表
+      responses:
+        "200": {description: OK}
+  /api/v1/audit/archives/{id}/events:
+    get:
+      summary: 检索已归档审计事件
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+        - {name: actor, in: query, schema: {type: string}}
+        - {name: action, in: query, schema: {type: string}}
+        - {name: from, in: query, schema: {type: string}}
+        - {name: to, in: query, schema: {type: string}}
+        - {name: page, in: query, schema: {type: integer}}
+        - {name: pageSize, in: query, schema: {type: integer}}
+      responses:
+        "200": {description: OK}
+  /api/v1/crypto/status:
+    get:
+      summary: 密码服务健康与降级状态
+      responses:
+        "200": {description: OK}
+  /api/v1/crypto/alerts:
+    get:
+      summary: 密码告警列表（设备/证书/密钥）
+      parameters:
+        - {name: status, in: query, schema: {$ref: '#/components/schemas/CryptoAlertStatus'}}
+        - {name: severity, in: query, schema: {$ref: '#/components/schemas/CryptoAlertSeverity'}}
+        - {name: type, in: query, schema: {$ref: '#/components/schemas/CryptoAlertType'}}
+      responses:
+        "200": {description: OK}
+  /api/v1/crypto/alerts/{id}/ack:
+    post:
+      summary: 确认受理密码告警（open -> acknowledged）
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+        "409": {description: 仅待处理告警可确认}
+  /api/v1/crypto/alerts/{id}/close:
+    post:
+      summary: 关闭密码告警（open/acknowledged -> closed）
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+        "409": {description: 告警已关闭}
+  /api/v1/modules:
+    get:
+      summary: 已注册业务模块清单（BL-023，含权限、路由与菜单）
+      responses:
+        "200": {description: OK}
+  /api/v1/modules/routes:
+    get:
+      summary: 已注册业务模块路由清单
+      responses:
+        "200": {description: OK}
+  /api/v1/crypto/keys:
+    post:
+      summary: 直连生成已关闭，必须走 key-rotations 双人审批
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [purpose]
+              properties:
+                purpose: {type: string}
+      responses:
+        "403": {description: APPROVAL_REQUIRED，请改走申请/审批流}
+    get:
+      summary: 密钥台账（仅元数据，绝无密钥值）
+      responses:
+        "200": {description: OK}
+  /api/v1/crypto/keys/{purpose}/rotate:
+    post:
+      summary: 直连轮换已关闭，必须走 key-rotations 双人审批
+      parameters:
+        - {name: purpose, in: path, required: true, schema: {type: string}}
+      responses:
+        "403": {description: APPROVAL_REQUIRED，请改走申请/审批流}
+  /api/v1/crypto/keys/{purpose}/{version}/archive:
+    post:
+      summary: 归档历史密钥版本
+      parameters:
+        - {name: purpose, in: path, required: true, schema: {type: string}}
+        - {name: version, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK}
+  /api/v1/crypto/keys/{purpose}/{version}/destroy:
+    post:
+      summary: 销毁历史密钥版本
+      parameters:
+        - {name: purpose, in: path, required: true, schema: {type: string}}
+        - {name: version, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: OK}
+  /api/v1/crypto/certificates:
+    get:
+      summary: 双证书列表
+      parameters:
+        - {name: usage, in: query, schema: {type: string, enum: [sign, encrypt]}}
+        - {name: status, in: query, schema: {type: string}}
+      responses:
+        "200": {description: OK}
+    post:
+      summary: 导入签名或加密证书（私钥由密码服务包裹，绝不返回）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, usage, certPem]
+              properties:
+                name: {type: string}
+                usage: {type: string, enum: [sign, encrypt]}
+                certPem: {type: string}
+                chainPem: {type: string}
+                privateKeyPem: {type: string}
+      responses:
+        "201": {description: OK}
+  /api/v1/crypto/certificates/expiring:
+    get:
+      summary: 30 天内到期证书
+      responses:
+        "200": {description: OK}
+  /api/v1/crypto/certificates/{id}/revoke:
+    post:
+      summary: 吊销证书（握手立即拒绝）
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: {type: string}
+      responses:
+        "200": {description: OK}
+  /api/v1/auth/login/totp:
+    post:
+      summary: 口令通过后校验 TOTP 或恢复码并建立会话
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [challengeId, code]
+              properties:
+                challengeId: {type: string}
+                code: {type: string}
+      responses:
+        "200": {description: OK}
+        "401": {description: 动态口令错误或挑战失效}
+        "423": {description: 连续失败账号锁定}
+  /api/v1/auth/totp:
+    get:
+      summary: 查看本人 TOTP 状态、角色要求与剩余恢复码
+      responses:
+        "200": {description: OK}
+    delete:
+      summary: 解绑 TOTP（需口令与动态口令，角色要求时禁止）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                passwordCipher: {type: string}
+                password: {type: string}
+                code: {type: string}
+      responses:
+        "200": {description: OK}
+  /api/v1/auth/totp/setup:
+    post:
+      summary: 生成未激活的 TOTP 密钥与 otpauth URL（仅返回一次）
+      responses:
+        "200": {description: OK}
+  /api/v1/auth/totp/bind:
+    post:
+      summary: 验证首个动态口令并启用，返回 10 个一次性恢复码
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: {type: string}
+      responses:
+        "200": {description: OK}
+  /api/v1/auth/sessions/revoke-all:
+    post:
+      summary: 全局吊销会话（本人默认，安全管理员可指定 userId）
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                userId: {type: integer, format: int64}
+      responses:
+        "200": {description: OK}
+  /api/v1/roles/{id}/totp:
+    put:
+      summary: 配置角色是否要求 TOTP（安全管理员，默认关闭）
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [required]
+              properties:
+                required: {type: boolean}
+      responses:
+        "200": {description: OK}
+  /api/v1/roles/{id}/data-scope:
+    get:
+      summary: 查看角色数据权限范围
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+    put:
+      summary: 配置角色数据权限（all/dept/subtree/self/custom）
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [scope]
+              properties:
+                scope: {type: string, enum: [all, dept, subtree, self, custom]}
+                customDeptIds: {type: array, items: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+  /api/v1/authz/scopes:
+    get:
+      summary: 查看当前主体有效数据范围与全部角色配置
+      responses:
+        "200": {description: OK}
+  /api/v1/authz/relations:
+    get:
+      summary: 查询角色—权限—菜单—用户授权关系
+      parameters:
+        - {name: roleId, in: query, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+  /api/v1/authz/resources:
+    get:
+      summary: 权限资源目录与持有角色
+      responses:
+        "200": {description: OK}
+  /api/v1/authz/check:
+    get:
+      summary: 检查当前主体是否持有指定权限码
+      parameters:
+        - {name: permission, in: query, required: true, schema: {type: string}}
+      responses:
+        "200": {description: OK}
+  /api/v1/accounts/governance/scan:
+    post:
+      summary: 扫描默认、共享与长期未用账号
+      responses:
+        "200": {description: OK}
+  /api/v1/accounts/governance/findings:
+    get:
+      summary: 账户治理发现项列表
+      parameters:
+        - {name: status, in: query, schema: {type: string, enum: [open, handled, ignored]}}
+        - {name: page, in: query, schema: {type: integer}}
+        - {name: size, in: query, schema: {type: integer}}
+      responses:
+        "200": {description: OK}
+  /api/v1/accounts/governance/{id}/handle:
+    post:
+      summary: 处置账户发现项（停用/改名/重置口令/标记共享/忽略）
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: {type: string, enum: [disable, rename, reset_password, mark_shared, ignore]}
+                note: {type: string}
+                newUsername: {type: string}
+      responses:
+        "200": {description: OK}
+  /api/v1/compliance/baseline:
+    get:
+      summary: 64 项应用侧合规基线（含 M 项与依据）
+      responses:
+        "200": {description: OK}
+  /api/v1/compliance/assessments:
+    get:
+      summary: 合规自检批次列表
+      parameters:
+        - {name: page, in: query, schema: {type: integer}}
+        - {name: size, in: query, schema: {type: integer}}
+      responses:
+        "200": {description: OK}
+    post:
+      summary: 发起新的合规自检（创建 64 项结果占位）
+      responses:
+        "201": {description: OK}
+  /api/v1/compliance/assessments/{id}:
+    get:
+      summary: 自检详情（逐项结果、得分与证据数）
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+  /api/v1/compliance/assessments/{id}/items/{itemId}:
+    put:
+      summary: 填报单项结果 P/A/F/NA（NA 必须填写理由）
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+        - {name: itemId, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [result]
+              properties:
+                result: {type: string, enum: [P, A, F, NA]}
+                note: {type: string}
+                evidenceRef: {type: string}
+                naReason: {type: string}
+      responses:
+        "200": {description: OK}
+  /api/v1/compliance/assessments/{id}/items/{itemId}/na-approve:
+    post:
+      summary: 安全管理员书面审批 N/A
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+        - {name: itemId, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string}
+      responses:
+        "200": {description: OK}
+  /api/v1/compliance/assessments/{id}/collect:
+    post:
+      summary: 自动采集配置、密钥、证书、字段与审计证据（采集过程审计）
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+  /api/v1/compliance/assessments/{id}/complete:
+    post:
+      summary: 计算加权得分、M 项与结论并完成自检
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+  /api/v1/compliance/assessments/{id}/package:
+    get:
+      summary: 导出 SM3 摘要 + SM2 签名的证据包并落盘
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+  /api/v1/compliance/packages/verify:
+    post:
+      summary: 校验证据包摘要与签名
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [payload, digest, signature]
+              properties:
+                payload: {type: object}
+                digest: {type: string}
+                signature: {type: string}
+                publicKey: {type: string}
+                algorithm: {type: string}
+      responses:
+        "200": {description: OK}
+
+
+  # ---- M2-S3: DATA-05 export approval & watermark ----
+  /api/v1/exports/templates:
+    get:
+      summary: 可导出资源模板（列、格式与审批要求）
+      responses:
+        "200": {description: OK}
+  /api/v1/exports:
+    post:
+      summary: 创建导出任务（等同导出申请，需审批与水印）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [resource, reason]
+              properties:
+                resource: {type: string, enum: [users, roles, dictionaries]}
+                format: {type: string, enum: [csv, json]}
+                query: {type: string}
+                reason: {type: string}
+      responses:
+        "201": {description: OK}
+    get:
+      summary: 导出任务列表（审批人可见全部，其他用户仅本人）
+      parameters:
+        - {name: status, in: query, schema: {type: string}}
+        - {name: page, in: query, schema: {type: integer}}
+        - {name: pageSize, in: query, schema: {type: integer}}
+      responses:
+        "200": {description: OK}
+  /api/v1/export-requests:
+    post:
+      summary: 提交导出申请（必须填写用途，禁止自审）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [resource, reason]
+              properties:
+                resource: {type: string}
+                format: {type: string, enum: [csv, json]}
+                query: {type: string}
+                reason: {type: string}
+      responses:
+        "201": {description: OK}
+    get:
+      summary: 导出申请列表（支持 mine=1 与 owner 过滤，分页总数同步过滤）
+      parameters:
+        - {name: status, in: query, schema: {type: string, enum: [pending, approved, rejected, downloaded, expired]}}
+        - {name: mine, in: query, description: 仅查看本人申请，审批人也可用, schema: {type: string, enum: ["1", "0"]}}
+        - {name: owner, in: query, description: 按申请人过滤，仅审批人可用, schema: {type: string}}
+        - {name: page, in: query, schema: {type: integer}}
+        - {name: pageSize, in: query, schema: {type: integer}}
+      responses:
+        "200": {description: OK}
+  /api/v1/export-requests/{id}:
+    get:
+      summary: 导出申请详情
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+  /api/v1/export-requests/{id}/approve:
+    post:
+      summary: 审批通过导出申请（24 小时下载有效期）
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                comment: {type: string}
+      responses:
+        "200": {description: OK}
+  /api/v1/export-requests/{id}/reject:
+    post:
+      summary: 拒绝导出申请（必须填写原因）
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [comment]
+              properties:
+                comment: {type: string}
+      responses:
+        "200": {description: OK}
+  /api/v1/export-requests/{id}/download:
+    get:
+      summary: 下载已审批的水印导出文件（CSV/JSON，未审批返回 403）
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: 水印文件流}
+        "403": {description: 未审批}
+  /api/v1/watermark-policy:
+    get:
+      summary: 敏感页面水印范围与参数（按权限码）
+      responses:
+        "200": {description: OK}
+  /api/v1/watermark-policy/{code}:
+    put:
+      summary: 更新单个权限码的强制水印参数（记录前后值）
+      parameters:
+        - {name: code, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                enabled: {type: boolean}
+                opacity: {type: integer}
+                rotate: {type: integer}
+                fields: {type: string}
+                includeExport: {type: boolean}
+      responses:
+        "200": {description: OK}
+  /api/v1/watermark/effective:
+    get:
+      summary: 当前主体生效的水印决定（用户不可关闭）
+      responses:
+        "200": {description: OK}
+  # ---- M2-S3: SYS-03 dictionaries ----
+  /api/v1/dictionaries:
+    get:
+      summary: 字典列表
+      parameters:
+        - {name: keyword, in: query, schema: {type: string}}
+        - {name: status, in: query, schema: {type: string}}
+      responses:
+        "200": {description: OK}
+    post:
+      summary: 新增字典
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, name]
+              properties:
+                code: {type: string}
+                name: {type: string}
+                category: {type: string, enum: [business, system, security]}
+                description: {type: string}
+                status: {type: string, enum: [active, disabled]}
+      responses:
+        "201": {description: OK}
+  /api/v1/dictionaries/{id}:
+    get:
+      summary: 字典详情与字典项
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+    put:
+      summary: 编辑字典（记录前后值）
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: {type: string}
+                category: {type: string}
+                description: {type: string}
+                status: {type: string}
+      responses:
+        "200": {description: OK}
+    delete:
+      summary: 删除自定义字典（内置字典拒绝）
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+  /api/v1/dictionaries/{id}/items:
+    get:
+      summary: 字典项列表
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+    post:
+      summary: 新增字典项
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [label, value]
+              properties:
+                label: {type: string}
+                value: {type: string}
+                sort: {type: integer}
+                status: {type: string, enum: [active, disabled]}
+                extra: {type: string}
+      responses:
+        "201": {description: OK}
+  /api/v1/dictionaries/{id}/items/{itemId}:
+    put:
+      summary: 编辑字典项
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+        - {name: itemId, in: path, required: true, schema: {type: integer, format: int64}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                label: {type: string}
+                value: {type: string}
+                sort: {type: integer}
+                status: {type: string}
+                extra: {type: string}
+      responses:
+        "200": {description: OK}
+    delete:
+      summary: 删除字典项
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+        - {name: itemId, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+  # ---- M2-S3: SYS-05 files ----
+  /api/v1/files:
+    post:
+      summary: 上传附件（类型白名单、大小限制、可执行文件拒绝、扫描留接口）
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: {type: string, format: binary}
+                category: {type: string, enum: [attachment, import, evidence, avatar]}
+      responses:
+        "201": {description: OK}
+        "400": {description: 类型拒绝}
+        "413": {description: 超过大小限制}
+    get:
+      summary: 附件列表
+      parameters:
+        - {name: keyword, in: query, schema: {type: string}}
+        - {name: category, in: query, schema: {type: string}}
+        - {name: page, in: query, schema: {type: integer}}
+        - {name: pageSize, in: query, schema: {type: integer}}
+      responses:
+        "200": {description: OK}
+  /api/v1/files/{id}:
+    get:
+      summary: 附件元数据
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+    delete:
+      summary: 软删除附件
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+  /api/v1/files/{id}/download:
+    get:
+      summary: 鉴权下载附件
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: 文件流}
+  # ---- M2-S3: SYS-07 import jobs ----
+  /api/v1/imports:
+    post:
+      summary: CSV 导入异步任务（返回 jobId，轮询状态与失败清单）
+      description: |
+        导入改为后台任务，避免大文件触发网关 30 秒写超时。响应 202 返回
+        jobId（`status=queued`），客户端轮询 `GET /api/v1/imports/{id}` 与
+        `GET /api/v1/imports/{id}/errors` 获取进度、结果与失败清单。
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, resource]
+              properties:
+                file: {type: string, format: binary}
+                resource: {type: string, enum: [users, dictionary_items]}
+                dictionaryId: {type: integer, format: int64}
+      responses:
+        "202": {description: 已受理，返回 jobId 与队列状态}
+        "400": {description: 文件/表头/资源校验失败}
+    get:
+      summary: 导入任务列表
+      parameters:
+        - {name: page, in: query, schema: {type: integer}}
+        - {name: pageSize, in: query, schema: {type: integer}}
+      responses:
+        "200": {description: OK}
+  /api/v1/imports/{id}:
+    get:
+      summary: 导入任务详情
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+  /api/v1/imports/{id}/errors:
+    get:
+      summary: 导入失败明细（分页）
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+        - {name: page, in: query, schema: {type: integer}}
+        - {name: pageSize, in: query, schema: {type: integer}}
+      responses:
+        "200": {description: OK}
+  # ---- M2-S3: P-09 layout delivery ----
+  /api/v1/layout/bootstrap:
+    get:
+      summary: 合并后的布局（系统 → 角色 → 用户）与 ETag，支持 If-None-Match 304
+      description: |
+        layout 为合并结果；userLayer 仅包含用户增量覆盖字段
+        （watermark 强制开启且 userCanDisable=false）。
+      responses:
+        "200": {description: OK}
+        "304": {description: Not Modified}
+  /api/v1/layout/me:
+    put:
+      summary: 保存本人布局偏好（水印不可关闭）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                layout: {type: object}
+      responses:
+        "200": {description: OK}
+    delete:
+      summary: 恢复本人布局到角色默认
+      responses:
+        "200": {description: OK}
+  /api/v1/roles/{id}/layout:
+    get:
+      summary: 角色默认布局
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+    put:
+      summary: 配置角色默认布局（变更审计）
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                layout: {type: object}
+      responses:
+        "200": {description: OK}
+  /api/v1/roles/{id}/layout/reset:
+    post:
+      summary: 管理员重置角色默认布局为系统默认
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+  /api/v1/users/{id}/layout:
+    delete:
+      summary: 管理员强制重置用户布局覆盖
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+  # ---- M2-S3: P-08 brand & OPS-03 business init ----
+  /api/v1/brand:
+    get:
+      summary: 品牌清单与 UI 令牌（brand.json，占位可替换）
+      security: []
+      responses:
+        "200": {description: OK}
+  /api/v1/business-init:
+    get:
+      summary: 业务初始化向导状态
+      responses:
+        "200": {description: OK}
+  /api/v1/business-init/steps/{key}:
+    put:
+      summary: 更新初始化步骤状态
+      parameters:
+        - {name: key, in: path, required: true, schema: {type: string, enum: [organization, three_admins, crypto, policy, review]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: {type: string, enum: [done, skipped, pending]}
+                note: {type: string}
+      responses:
+        "200": {description: OK}
+  /api/v1/business-init/complete:
+    post:
+      summary: 完成业务初始化（未完成时业务接口返回 BUSINESS_INIT_REQUIRED）
+      responses:
+        "200": {description: OK}

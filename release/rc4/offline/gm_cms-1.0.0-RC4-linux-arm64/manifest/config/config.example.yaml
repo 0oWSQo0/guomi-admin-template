@@ -1,0 +1,94 @@
+# 国密合规后台管理系统模板 V1.0.0-RC4 — 服务端配置
+# 生产部署位于 /opt/gm_cms/manifest/config/config.yaml，敏感值通过环境变量注入。
+server:
+  address: ":8080"
+  readTimeoutSeconds: 15
+  writeTimeoutSeconds: 30
+  idleTimeoutSeconds: 60
+  env: "dev"          # dev | test | prod
+  # 反向代理场景（nginx/TLS 卸载）：仅当直连对端属于 trustedProxies 时才采信
+  # X-Forwarded-For / X-Real-IP，用于审计真实 IP 与安装来源限制。
+  # 也可用环境变量 GM_TRUST_PROXY=true 与 GM_TRUSTED_PROXIES=CIDR,...
+  trustProxy: false
+  trustedProxies:
+    - "127.0.0.1/32"
+    - "::1/128"
+  tls:
+    enabled: false       # 生产通常由国密网关终止 TLS；启用后支持客户端证书校验
+    certFile: ""
+    keyFile: ""
+    clientCAFile: ""
+    minVersion: "1.2"
+
+database:
+  driver: "mysql"     # mysql（MariaDB 主支持）| sqlite（仅单机/边缘/演示，非开发默认）
+  host: "127.0.0.1"
+  port: "3306"
+  name: "gm_cms"
+  user: "gm_app"
+  pass: ""            # 由 GM_DB_PASS 注入；安装向导会写入 data/install.json
+  charset: "utf8mb4"
+  debug: false
+  maxOpen: 50
+  maxIdle: 10
+
+security:
+  sessionIdleMinutes: 30
+  sessionAbsoluteHours: 8
+  maxConcurrentSessions: 3
+  loginFailureLimit: 5
+  loginLockMinutes: 30
+  passwordMinLength: 8
+  passwordExpireDays: 90
+  passwordHistory: 5
+  allowPlaintextPassword: false   # 仅开发/测试可设为 true
+  installAllowPublic: false
+  # 会话 Cookie 的 Secure 属性：auto | true | false。
+  # auto：直连 TLS 或启用可信反向代理时自动开启；纯 HTTP 内网调试可显式 false。
+  cookieSecure: "auto"
+  auditExportMaxRows: 10000
+  businessInitEnforce: true       # OPS-03 未完成时业务接口受限
+
+crypto:
+  provider: "soft"    # soft | sdf | pkcs11；生产必须使用硬件密码设备，soft 在 prod 默认拒绝启动
+  allowSoftInProd: false
+  keyDir: "data/keys"
+  passwordIterations: 120000
+  device:
+    kind: "sdf"          # sdf（GM/T 0018）| pkcs11；厂商适配器在设备到场后注册
+    library: ""          # 厂商密码设备库路径
+    slot: 0
+    pin: ""              # 建议通过 GM_CRYPTO_DEVICE_PIN 注入
+    poolSize: 2
+    timeoutMs: 3000
+    retries: 1
+    simulator: false     # 仅开发/测试：内存模拟设备，用于降级与断连演练
+    healthCheckSeconds: 30
+
+install:
+  dataDir: "data"
+  tokenTTLMinutes: 30
+
+# SYS-05/SYS-07 attachment and export workspace. Virus scanning is an
+# integration hook: an empty scanCommand records scanStatus=skipped.
+storage:
+  uploadDir: "data/uploads"
+  exportDir: "data/exports"
+  maxFileMB: 20
+  scanCommand: ""
+
+# P-08: brand is delivered by manifest/brand.json + UI tokens, never hardcoded.
+brand:
+  file: "manifest/brand.json"
+
+audit:
+  dsn: ""
+  batchSize: 100
+  retentionDays: 180       # 在线留存，不得低于 180 天
+  archiveDir: "data/audit-archive"
+  autoArchive: true        # 每日自动归档超期日志
+  archiveHour: 2
+  archiveMaxBatch: 50000
+
+log:
+  level: "info"

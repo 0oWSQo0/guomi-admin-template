@@ -1,0 +1,5 @@
+c9f5962c3847283b0f09be9269af1fd7884e9dc1eb11034684aca90ed116b56c  release/rc4/offline/gm_cms-1.0.0-RC4-linux-amd64.tar.gz
+f6ae0f4ec3b1e7e32f6c5aa1f46667f21720a1588e98c13818d385c96a7464be  release/rc4/offline/gm_cms-1.0.0-RC4-linux-arm64.tar.gz
+73c476812854aba28073aac924f37375aaa5a465c056a40479e3ea1cd7f1629a  release/rc4/offline/SHA256SUMS
+5e4f3645e2583b74bccd9e2d1a4d76ef5b2072b1cbd2e6493cb65328af49e732  release/rc4/offline/gm_cms-1.0.0-RC4-linux-amd64/bin/gm_cms
+2328fb7f036b45b084025ff14f4a9be93cfe62d0cee07d233efd78248cd1b844  release/rc4/offline/gm_cms-1.0.0-RC4-linux-arm64/bin/gm_cms
