@@ -1,34 +1,62 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 
-import { useLayoutConfig } from '@/stores/layout'
 import { useAuthStore } from '@/stores/auth'
-import { formatDateTime } from '@/lib/utils'
+import { useLayoutConfig, useLayoutStore } from '@/stores/layout'
+import { isWatermarkForced, watermarkFields } from '@/lib/watermark'
 
 /**
- * 明水印（UI-07 / §5.6.1）：字段与开关由布局配置下发，默认姓名 + 账号 + 时间。
- * 仅覆盖业务内容层，不拦截交互。
+ * 明水印（UI-07 / P-01）：敏感页面强制显示，用户不可关闭。
+ * 删除或隐藏水印 DOM 后由 MutationObserver 与 500ms 兜底在 1 秒内恢复。
  */
 export function Watermark() {
   const config = useLayoutConfig()
+  const policy = useLayoutStore((state) => state.watermarkPolicy)
   const profile = useAuthStore((state) => state.profile)
+  const { pathname } = useLocation()
   const [now, setNow] = useState(() => new Date())
+  const hostRef = useRef<HTMLDivElement>(null)
+
+  const forced = isWatermarkForced(policy, pathname)
+  const visible = Boolean(profile) && (forced || config.watermark.enabled)
 
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(new Date()), 60_000)
+    const timer = window.setInterval(() => setNow(new Date()), 30_000)
     return () => window.clearInterval(timer)
   }, [])
 
-  if (!config.watermark.enabled || !profile) return null
+  useEffect(() => {
+    const host = hostRef.current
+    if (!host || !visible) return
+    const restore = () => {
+      if (!document.body.contains(host)) {
+        document.body.appendChild(host)
+      }
+      const style = window.getComputedStyle(host)
+      if (style.display === 'none') host.style.display = 'block'
+      if (style.visibility === 'hidden') host.style.visibility = 'visible'
+      if (Number(style.opacity) === 0) host.style.opacity = 'var(--watermark-opacity, 0.055)'
+    }
+    const observer = new MutationObserver(restore)
+    observer.observe(document.body, { childList: true })
+    const timer = window.setInterval(restore, 500)
+    return () => {
+      observer.disconnect()
+      window.clearInterval(timer)
+      host.remove()
+    }
+  }, [visible])
 
-  const parts: string[] = []
-  const fields = config.watermark.fields
-  if (fields.includes('name')) parts.push(profile.displayName)
-  if (fields.includes('account')) parts.push(profile.username)
-  if (fields.includes('time')) parts.push(formatDateTime(now.toISOString()))
-  const text = parts.join(' · ') || profile.username
+  if (!visible || !profile) return null
+
+  const fields = forced && policy ? policy.fields : config.watermark.fields
+  const text = watermarkFields(fields, profile, now)
+  if (!text) return null
 
   return (
     <div
+      ref={hostRef}
+      data-gm-watermark="true"
       aria-hidden
       className="pointer-events-none fixed inset-0 z-30 overflow-hidden select-none"
       style={{ opacity: 'var(--watermark-opacity, 0.055)' }}

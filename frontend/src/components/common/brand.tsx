@@ -1,20 +1,37 @@
-import { ShieldCheck } from 'lucide-react'
+import { KeyRound, ShieldCheck, Stamp } from 'lucide-react'
 import type { ReactNode } from 'react'
 
+import { useBranding } from '@/stores/branding'
 import { cn } from '@/lib/utils'
 
-export function BrandMark({ className, size = 'md' }: { className?: string; size?: 'sm' | 'md' | 'lg' }) {
+const MARKS = { shield: ShieldCheck, key: KeyRound, seal: Stamp }
+
+export function BrandMark({
+  className,
+  size = 'md',
+  mark,
+}: {
+  className?: string
+  size?: 'sm' | 'md' | 'lg'
+  mark?: 'shield' | 'key' | 'seal'
+}) {
+  const branding = useBranding()
   const dimension = size === 'lg' ? 'size-11' : size === 'sm' ? 'size-7' : 'size-9'
+  const Icon = MARKS[mark ?? branding.logoMark] ?? ShieldCheck
   return (
     <div
       className={cn(
-        'brand-gradient relative flex shrink-0 items-center justify-center rounded-xl text-white shadow-md shadow-primary/25',
+        'brand-gradient relative flex shrink-0 items-center justify-center overflow-hidden rounded-xl text-white shadow-md shadow-primary/25',
         dimension,
         className,
       )}
       aria-hidden
     >
-      <ShieldCheck className={size === 'lg' ? 'size-6' : size === 'sm' ? 'size-4' : 'size-5'} />
+      {branding.logoUrl ? (
+        <img src={branding.logoUrl} alt="" className="size-full object-cover" />
+      ) : (
+        <Icon className={size === 'lg' ? 'size-6' : size === 'sm' ? 'size-4' : 'size-5'} />
+      )}
       <span className="absolute inset-0 rounded-xl ring-1 ring-white/25 ring-inset" />
     </div>
   )
@@ -22,20 +39,23 @@ export function BrandMark({ className, size = 'md' }: { className?: string; size
 
 export function BrandLockup({
   collapsed = false,
-  subtitle = '国密合规管理基座',
+  subtitle,
   className,
 }: {
   collapsed?: boolean
   subtitle?: string
   className?: string
 }) {
+  const branding = useBranding()
   return (
     <div className={cn('flex min-w-0 items-center gap-2.5', className)}>
       <BrandMark />
       {!collapsed && (
         <div className="min-w-0 leading-tight">
-          <div className="truncate text-[13px] font-semibold tracking-tight">国密合规后台</div>
-          <div className="truncate text-[10px] text-muted-foreground">{subtitle} · V1.0</div>
+          <div className="truncate text-[13px] font-semibold tracking-tight">{branding.shortName}</div>
+          <div className="truncate text-[10px] text-muted-foreground">
+            {subtitle ?? branding.productName} · V1.0
+          </div>
         </div>
       )}
     </div>

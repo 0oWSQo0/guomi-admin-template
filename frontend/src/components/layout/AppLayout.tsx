@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
+import { ArrowRight } from 'lucide-react'
 import { Suspense, useEffect, useMemo } from 'react'
-import { Navigate, Outlet, useLocation } from 'react-router-dom'
+import { Link, Navigate, Outlet, useLocation } from 'react-router-dom'
 
 import { BrandLockup } from '@/components/common/brand'
 import { LayoutSettingsPanel } from '@/components/layout/LayoutSettingsPanel'
@@ -14,6 +15,7 @@ import { findNavGroup, findNavItem, visibleNavGroups } from '@/app/navigation'
 import { api } from '@/lib/api/endpoints'
 import { useLayoutConfig, useLayoutStore } from '@/stores/layout'
 import { useAuthStore } from '@/stores/auth'
+import { useBranding } from '@/stores/branding'
 import { cn, formatDate } from '@/lib/utils'
 
 export function AppLayout() {
@@ -22,6 +24,9 @@ export function AppLayout() {
   const setIdleMinutes = useAuthStore((state) => state.setIdleMinutes)
   const config = useLayoutConfig()
   const setUserLayer = useLayoutStore((state) => state.setUserLayer)
+  const setRoleLayer = useLayoutStore((state) => state.setRoleLayer)
+  const setWatermarkPolicy = useLayoutStore((state) => state.setWatermarkPolicy)
+  const branding = useBranding()
   const { pathname } = useLocation()
 
   useTabSync()
@@ -33,6 +38,37 @@ export function AppLayout() {
     enabled: Boolean(profile) && canReadConfig,
     staleTime: 5 * 60_000,
   })
+
+  const layoutMe = useQuery({
+    queryKey: ['layout', 'me'],
+    queryFn: api.layouts.me,
+    enabled: Boolean(profile),
+    staleTime: 60_000,
+  })
+
+  const watermarkPolicy = useQuery({
+    queryKey: ['watermark', 'policy'],
+    queryFn: api.watermark.policy,
+    enabled: Boolean(profile) && Boolean(profile?.permissions.includes('system:watermark:view')),
+    staleTime: 60_000,
+  })
+
+  const onboarding = useQuery({
+    queryKey: ['onboarding'],
+    queryFn: api.onboarding.get,
+    enabled: Boolean(profile) && Boolean(profile?.permissions.includes('ops:onboarding:view')),
+    staleTime: 30_000,
+  })
+
+  useEffect(() => {
+    if (!layoutMe.data) return
+    setRoleLayer(layoutMe.data.role)
+    if (Object.keys(layoutMe.data.user).length > 0) setUserLayer(layoutMe.data.user)
+  }, [layoutMe.data, setRoleLayer, setUserLayer])
+
+  useEffect(() => {
+    setWatermarkPolicy(watermarkPolicy.data ?? null)
+  }, [watermarkPolicy.data, setWatermarkPolicy])
 
   useEffect(() => {
     const idle = configs?.find((item) => item.key === 'security.session.idle_minutes')
@@ -47,8 +83,8 @@ export function AppLayout() {
   const activeItem = findNavItem(pathname)
 
   useEffect(() => {
-    document.title = activeItem ? `${activeItem.label} · 国密合规后台管理系统` : '国密合规后台管理系统'
-  }, [activeItem])
+    document.title = activeItem ? `${activeItem.label} · ${branding.productName}` : branding.productName
+  }, [activeItem, branding.productName])
 
   if (status !== 'authenticated' || !profile) {
     return <Navigate to="/login" replace state={{ from: pathname }} />
@@ -128,6 +164,18 @@ export function AppLayout() {
 
         <main key="main" className="flex min-w-0 flex-1 flex-col bg-background">
           <TabsBar />
+          {onboarding.data && !onboarding.data.completed && (
+            <div className="flex flex-wrap items-center gap-2 border-b border-warning/30 bg-warning/10 px-4 py-1.5 text-[12px] text-muted-foreground">
+              <span>业务初始化未完成，业务功能受限。</span>
+              <Link
+                to="/system/onboarding"
+                className="inline-flex items-center gap-1 font-medium text-warning hover:underline"
+              >
+                继续初始化
+                <ArrowRight className="size-3" />
+              </Link>
+            </div>
+          )}
           <div className="min-h-0 flex-1 overflow-y-auto scrollbar-thin">
             <div
               className={cn(
@@ -153,7 +201,10 @@ export function AppLayout() {
               </div>
               {config.footer && (
                 <footer className="mt-auto flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-2.5 text-[11px] text-muted-foreground">
-                  <span>国密合规后台管理系统模板 V1.0 · M1</span>
+                  <span>
+                    {branding.copyright}
+                    {branding.icpNumber ? ` · ${branding.icpNumber}` : ''}
+                  </span>
                   <span className="flex items-center gap-2 font-mono">
                     <span>SM2 传输加密</span>
                     <span className="opacity-40">·</span>

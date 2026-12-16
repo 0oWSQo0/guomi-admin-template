@@ -3,6 +3,27 @@ import type {
   ArchiveNowResult,
   ArchivePolicy,
   ArchiveVerifyResult,
+  BrandingSettings,
+  CreateExportRequestInput,
+  DictItem,
+  DictType,
+  ExampleAudit,
+  ExampleContract,
+  ExportRequest,
+  ExportTask,
+  FileObject,
+  FilePolicy,
+  LayoutConfigPatch,
+  LayoutMe,
+  LayoutOverview,
+  OnboardingStepInput,
+  OnboardingStepKey,
+  OnboardingView,
+  RoleLayoutView,
+  TransferJob,
+  TransferValidation,
+  WatermarkPolicy,
+  WatermarkPolicyInput,
   AuditAnchor,
   AuditArchive,
   AuditItem,
@@ -599,5 +620,96 @@ export const api = {
         }) => request<ArchivePolicy>('/api/v1/audit/archive-policy', { method: 'PUT', body: input }),
       },
     },
+  },
+  exportApprovals: {
+    requests: (query: { status?: string; keyword?: string; page?: number; pageSize?: number }) =>
+      request<PageResult<ExportRequest>>('/api/v1/data/export-requests', { query }),
+    create: (input: CreateExportRequestInput) =>
+      request<ExportRequest>('/api/v1/data/export-requests', { method: 'POST', body: input }),
+    approve: (id: number, note?: string) =>
+      request<ExportRequest>(`/api/v1/data/export-requests/${id}/approve`, {
+        method: 'POST',
+        body: { note },
+      }),
+    reject: (id: number, reason: string) =>
+      request<ExportRequest>(`/api/v1/data/export-requests/${id}/reject`, {
+        method: 'POST',
+        body: { reason },
+      }),
+    tasks: (query: { status?: string; keyword?: string; page?: number; pageSize?: number }) =>
+      request<PageResult<ExportTask>>('/api/v1/data/export-tasks', { query }),
+    downloadTask: (id: number) => download(`/api/v1/data/export-tasks/${id}/download`),
+  },
+  watermark: {
+    policy: () => request<WatermarkPolicy>('/api/v1/system/watermark-policy'),
+    update: (input: WatermarkPolicyInput) =>
+      request<WatermarkPolicy>('/api/v1/system/watermark-policy', { method: 'PUT', body: input }),
+  },
+  dictionaries: {
+    list: () => request<DictType[]>('/api/v1/dictionaries'),
+    create: (input: Pick<DictType, 'code' | 'name' | 'category' | 'remark'>) =>
+      request<DictType>('/api/v1/dictionaries', { method: 'POST', body: input }),
+    update: (id: number, input: Pick<DictType, 'name' | 'category' | 'status' | 'remark'>) =>
+      request<DictType>(`/api/v1/dictionaries/${id}`, { method: 'PUT', body: input }),
+    remove: (id: number) => request<{ deleted: boolean }>(`/api/v1/dictionaries/${id}`, { method: 'DELETE' }),
+    items: (id: number) => request<DictItem[]>(`/api/v1/dictionaries/${id}/items`),
+    createItem: (id: number, input: Pick<DictItem, 'label' | 'value' | 'sort' | 'status' | 'remark'>) =>
+      request<DictItem>(`/api/v1/dictionaries/${id}/items`, { method: 'POST', body: input }),
+    updateItem: (id: number, input: Pick<DictItem, 'label' | 'value' | 'sort' | 'status' | 'remark'>) =>
+      request<DictItem>(`/api/v1/dictionaries/items/${id}`, { method: 'PUT', body: input }),
+    removeItem: (id: number) =>
+      request<{ deleted: boolean }>(`/api/v1/dictionaries/items/${id}`, { method: 'DELETE' }),
+  },
+  files: {
+    list: (query: { keyword?: string; category?: string; page?: number; pageSize?: number }) =>
+      request<PageResult<FileObject>>('/api/v1/files', { query }),
+    policy: () => request<FilePolicy>('/api/v1/files/policy'),
+    upload: (input: { originalName: string; sizeBytes: number; category: string; mime?: string }) =>
+      request<FileObject>('/api/v1/files', { method: 'POST', body: input }),
+    remove: (id: number) => request<{ deleted: boolean }>(`/api/v1/files/${id}`, { method: 'DELETE' }),
+    download: (id: number) => download(`/api/v1/files/${id}/download`),
+  },
+  transfers: {
+    list: (query: { type?: string; status?: string; keyword?: string; page?: number; pageSize?: number }) =>
+      request<PageResult<TransferJob>>('/api/v1/transfers', { query }),
+    validate: (input: { type: 'import' | 'export'; resource: string; fileName: string; total: number }) =>
+      request<TransferValidation>('/api/v1/transfers/validate', { method: 'POST', body: input }),
+    create: (input: { type: 'import' | 'export'; resource: string; fileName: string; total: number }) =>
+      request<TransferJob>('/api/v1/transfers', { method: 'POST', body: input }),
+    errors: (id: number) => request<TransferJob['errors']>(`/api/v1/transfers/${id}/errors`),
+  },
+  branding: {
+    get: () => request<BrandingSettings>('/api/v1/branding', { silentAuth: true }),
+    update: (input: Omit<BrandingSettings, 'updatedBy' | 'updatedAt' | 'placeholder'>) =>
+      request<BrandingSettings>('/api/v1/branding', { method: 'PUT', body: input }),
+  },
+  layouts: {
+    overview: () => request<LayoutOverview>('/api/v1/layouts'),
+    me: () => request<LayoutMe>('/api/v1/layouts/me'),
+    setRole: (roleId: number, config: LayoutConfigPatch) =>
+      request<RoleLayoutView>(`/api/v1/layouts/roles/${roleId}`, { method: 'PUT', body: { config } }),
+    saveMine: (config: LayoutConfigPatch) =>
+      request<LayoutMe>('/api/v1/layouts/me', { method: 'PUT', body: { config } }),
+    resetUser: (userId: number) =>
+      request<{ reset: boolean; userId: number }>(`/api/v1/layouts/users/${userId}/reset`, {
+        method: 'POST',
+        body: {},
+      }),
+  },
+  onboarding: {
+    get: () => request<OnboardingView>('/api/v1/onboarding'),
+    saveStep: (key: OnboardingStepKey, input: OnboardingStepInput) =>
+      request<OnboardingView>(`/api/v1/onboarding/steps/${key}`, { method: 'PUT', body: input }),
+    complete: () =>
+      request<OnboardingView>('/api/v1/onboarding/complete', { method: 'POST' }),
+  },
+  examples: {
+    contracts: (query: { keyword?: string; status?: string; page?: number; pageSize?: number }) =>
+      request<PageResult<ExampleContract>>('/api/v1/examples/contracts', { query }),
+    create: (input: Pick<ExampleContract, 'title' | 'counterparty' | 'amount' | 'contactPhone' | 'level' | 'status'>) =>
+      request<ExampleContract>('/api/v1/examples/contracts', { method: 'POST', body: input }),
+    update: (id: number, input: Partial<Pick<ExampleContract, 'title' | 'counterparty' | 'amount' | 'contactPhone' | 'level' | 'status'>>) =>
+      request<ExampleContract>(`/api/v1/examples/contracts/${id}`, { method: 'PUT', body: input }),
+    audit: (id: number) => request<ExampleAudit[]>(`/api/v1/examples/contracts/${id}/audit`),
   },
 }

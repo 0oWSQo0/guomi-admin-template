@@ -1,5 +1,7 @@
 import { create } from 'zustand'
 
+import type { WatermarkPolicy } from '@/lib/api/types'
+
 export type LayoutMode = 'side' | 'top' | 'dual' | 'mix'
 export type ThemeMode = 'light' | 'dark' | 'system'
 export type MotionLevel = 'full' | 'standard' | 'off'
@@ -57,7 +59,10 @@ export const SYSTEM_DEFAULT: LayoutConfig = {
  */
 export const ROLE_LAYOUT_DEFAULTS: Record<string, Partial<LayoutConfig>> = {}
 
-type Layer = Partial<LayoutConfig>
+type Layer = Omit<Partial<LayoutConfig>, 'tabs' | 'watermark'> & {
+  tabs?: Partial<LayoutConfig['tabs']>
+  watermark?: Partial<WatermarkConfig>
+}
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -112,10 +117,12 @@ type LayoutState = {
   roleLayer: Layer
   config: LayoutConfig
   panelOpen: boolean
+  watermarkPolicy: WatermarkPolicy | null
   setUserLayer: (patch: Layer) => void
   resetUserLayer: () => void
   setRoleLayer: (layer: Layer) => void
   setPanelOpen: (open: boolean) => void
+  setWatermarkPolicy: (policy: WatermarkPolicy | null) => void
 }
 
 export const useLayoutStore = create<LayoutState>((set, get) => ({
@@ -123,6 +130,7 @@ export const useLayoutStore = create<LayoutState>((set, get) => ({
   roleLayer: {},
   config: mergeLayout(readUserLayer()),
   panelOpen: false,
+  watermarkPolicy: null,
   setUserLayer: (patch) => {
     const userLayer = { ...get().userLayer, ...patch }
     try {
@@ -144,6 +152,7 @@ export const useLayoutStore = create<LayoutState>((set, get) => ({
     set({ roleLayer, config: mergeLayout(roleLayer, get().userLayer) })
   },
   setPanelOpen: (panelOpen) => set({ panelOpen }),
+  setWatermarkPolicy: (watermarkPolicy) => set({ watermarkPolicy }),
 }))
 
 export function useLayoutConfig() {

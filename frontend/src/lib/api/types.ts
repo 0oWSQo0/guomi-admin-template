@@ -856,3 +856,279 @@ export type EvidenceVerification = {
   actualDigest: string
   reason?: string
 }
+
+/* ------------------------------------------------------------------
+ * M2-S3：导出审批、水印策略、字典、文件、导入导出、布局、品牌、
+ * 业务初始化与 DX 示例。后端 M2-S3 未合入，字段按 PRD V4.5
+ * §3.7 / §5.6.1 与 Backlog BL-058~067 定义，接口就绪后按契约校对。
+ * ------------------------------------------------------------------ */
+
+export type ExportStatus = 'pending' | 'approved' | 'rejected' | 'processing' | 'completed' | 'failed' | 'expired'
+
+export type ExportRequest = {
+  id: number
+  code: string
+  resource: string
+  resourcePath: string
+  applicantId: number
+  applicantName: string
+  reason: string
+  filters: string
+  fields: string[]
+  rowCount: number
+  format: 'csv' | 'xlsx'
+  status: ExportStatus
+  watermark: boolean
+  approverName?: string
+  approvedAt?: string
+  rejectReason?: string
+  createdAt: string
+  updatedAt: string
+}
+
+export type ExportTask = {
+  id: number
+  requestId: number
+  code: string
+  resource: string
+  fileName: string
+  rowCount: number
+  status: ExportStatus
+  watermark: boolean
+  requestedBy: string
+  approvedBy: string
+  createdAt: string
+  finishedAt?: string
+  expiresAt?: string
+  failureReason?: string
+  sizeBytes: number
+}
+
+export type CreateExportRequestInput = {
+  resource: string
+  resourcePath: string
+  reason: string
+  filters: string
+  fields: string[]
+  rowCount: number
+  format: 'csv' | 'xlsx'
+}
+
+export type WatermarkScope = {
+  id: string
+  label: string
+  permission: string
+  pathPrefix: string
+  enabled: boolean
+}
+
+export type WatermarkPolicy = {
+  enabled: boolean
+  /** 强制开启后用户不可在个人布局设置中关闭敏感页面水印。 */
+  forced: boolean
+  fields: string[]
+  exportFields: string[]
+  returnTraceId: boolean
+  scopes: WatermarkScope[]
+  updatedBy: string
+  updatedAt: string
+}
+
+export type WatermarkPolicyInput = {
+  enabled: boolean
+  forced: boolean
+  fields: string[]
+  exportFields: string[]
+  returnTraceId: boolean
+  scopes: Array<Pick<WatermarkScope, 'id' | 'enabled'>>
+}
+
+export type DictType = {
+  id: number
+  code: string
+  name: string
+  category: 'system' | 'business'
+  status: 'active' | 'disabled'
+  remark: string
+  itemCount: number
+  updatedBy: string
+  updatedAt: string
+}
+
+export type DictItem = {
+  id: number
+  dictId: number
+  label: string
+  value: string
+  sort: number
+  status: 'active' | 'disabled'
+  remark: string
+  updatedAt: string
+}
+
+export type FileObject = {
+  id: number
+  name: string
+  originalName: string
+  ext: string
+  mime: string
+  category: string
+  sizeBytes: number
+  storage: 'local' | 'object'
+  hash: string
+  uploaderName: string
+  downloadCount: number
+  createdAt: string
+  expiresAt?: string
+}
+
+export type FilePolicy = {
+  allowedExtensions: string[]
+  blockedExtensions: string[]
+  maxSizeMb: number
+  scanEnabled: boolean
+  scanner: string
+  retentionDays: number
+}
+
+export type TransferJob = {
+  id: number
+  type: 'import' | 'export'
+  resource: string
+  fileName: string
+  status: 'queued' | 'running' | 'succeeded' | 'partial' | 'failed'
+  total: number
+  success: number
+  failed: number
+  createdBy: string
+  createdAt: string
+  finishedAt?: string
+  errors: Array<{ row: number; field: string; message: string }>
+}
+
+export type TransferValidation = {
+  total: number
+  valid: number
+  invalid: number
+  errors: Array<{ row: number; field: string; message: string }>
+}
+
+export type LayoutConfigPatch = {
+  layout?: 'side' | 'top' | 'dual' | 'mix'
+  sidebarWidth?: number
+  sidebarCollapsed?: boolean
+  sidebarTheme?: 'light' | 'dark'
+  fixedHeader?: boolean
+  breadcrumb?: boolean
+  footer?: boolean
+  contentWidth?: 'fluid' | 'boxed'
+  tabs?: { enabled?: boolean; max?: number; persist?: boolean }
+  density?: 'comfortable' | 'compact'
+  radius?: number
+  motion?: 'full' | 'standard' | 'off'
+  theme?: 'light' | 'dark' | 'system'
+  watermark?: { enabled?: boolean; fields?: string[] }
+}
+
+export type LayoutSource = 'system' | 'role' | 'user'
+
+export type LayoutMe = {
+  version: string
+  etag: string
+  system: LayoutConfigPatch
+  role: LayoutConfigPatch
+  user: LayoutConfigPatch
+  merged: LayoutConfigPatch
+  sources: Record<string, LayoutSource>
+}
+
+export type RoleLayoutView = {
+  roleId: number
+  roleCode: string
+  roleName: string
+  version: string
+  updatedAt: string
+  updatedBy: string
+  config: LayoutConfigPatch
+}
+
+export type LayoutOverrideUser = {
+  userId: number
+  username: string
+  displayName: string
+  roleNames: string[]
+  updatedAt: string
+  keys: string[]
+}
+
+export type LayoutOverview = {
+  version: string
+  roles: RoleLayoutView[]
+  overrides: LayoutOverrideUser[]
+}
+
+export type BrandingSettings = {
+  productName: string
+  productNameEn: string
+  shortName: string
+  logoUrl: string
+  logoMark: 'shield' | 'key' | 'seal'
+  icpNumber: string
+  policeRecord: string
+  copyright: string
+  loginSubtitle: string
+  updatedBy: string
+  updatedAt: string
+  placeholder: boolean
+}
+
+export type OnboardingStepKey = 'organization' | 'accounts' | 'crypto' | 'baseline' | 'done'
+
+export type OnboardingStep = {
+  key: OnboardingStepKey
+  title: string
+  status: 'pending' | 'done'
+  summary: string
+  updatedAt?: string
+}
+
+export type OnboardingView = {
+  required: boolean
+  completed: boolean
+  currentStep: OnboardingStepKey
+  completedAt?: string
+  steps: OnboardingStep[]
+  organization: { name: string; code: string; deptCount: number }
+  accounts: Array<{ username: string; displayName: string; roleCode: string }>
+  crypto: { provider: string; deviceEndpoint: string; certificateCount: number }
+  baseline: { passwordMinLength: number; sessionIdleMinutes: number; auditRetentionDays: number; totpRequired: boolean }
+}
+
+export type OnboardingStepInput = {
+  organization?: OnboardingView['organization']
+  accounts?: OnboardingView['accounts']
+  crypto?: OnboardingView['crypto']
+  baseline?: OnboardingView['baseline']
+}
+
+export type ExampleContract = {
+  id: number
+  code: string
+  title: string
+  counterparty: string
+  amount: number
+  /** DATA-01：存储加密字段，列表按权限脱敏返回。 */
+  contactPhone: string
+  level: 'public' | 'internal' | 'sensitive'
+  status: 'draft' | 'pending' | 'approved' | 'archived'
+  owner: string
+  createdAt: string
+  updatedAt: string
+}
+
+export type ExampleAudit = {
+  action: string
+  actorName: string
+  occurredAt: string
+  detail: string
+}

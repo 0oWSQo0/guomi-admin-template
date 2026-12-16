@@ -12,6 +12,7 @@ import { SESSION_EXPIRED_EVENT } from '@/lib/api/client'
 import { api } from '@/lib/api/endpoints'
 import type { InstallStatus } from '@/lib/api/types'
 import { useAuthStore } from '@/stores/auth'
+import { useBranding, useBrandingStore } from '@/stores/branding'
 import { applyLayoutTokens, useLayoutConfig, useLayoutStore } from '@/stores/layout'
 import { useQuery } from '@tanstack/react-query'
 
@@ -31,6 +32,27 @@ const DataScopePage = lazy(() =>
 )
 const AccountGovernancePage = lazy(() =>
   import('@/pages/AccountGovernance').then((module) => ({ default: module.AccountGovernancePage })),
+)
+const ExportApprovalsPage = lazy(() =>
+  import('@/pages/ExportApprovals').then((module) => ({ default: module.ExportApprovalsPage })),
+)
+const WatermarkSettingsPage = lazy(() =>
+  import('@/pages/WatermarkSettings').then((module) => ({ default: module.WatermarkSettingsPage })),
+)
+const DictionaryPage = lazy(() =>
+  import('@/pages/Dictionary').then((module) => ({ default: module.DictionaryPage })),
+)
+const FilesPage = lazy(() => import('@/pages/Files').then((module) => ({ default: module.FilesPage })))
+const TransferPage = lazy(() => import('@/pages/Transfer').then((module) => ({ default: module.TransferPage })))
+const LayoutSettingsPage = lazy(() =>
+  import('@/pages/LayoutSettings').then((module) => ({ default: module.LayoutSettingsPage })),
+)
+const BrandingPage = lazy(() => import('@/pages/Branding').then((module) => ({ default: module.BrandingPage })))
+const OnboardingPage = lazy(() =>
+  import('@/pages/Onboarding').then((module) => ({ default: module.OnboardingPage })),
+)
+const ExampleContractsPage = lazy(() =>
+  import('@/pages/ExampleContracts').then((module) => ({ default: module.ExampleContractsPage })),
 )
 const ComplianceBaselinePage = lazy(() =>
   import('@/pages/ComplianceBaseline').then((module) => ({ default: module.ComplianceBaselinePage })),
@@ -103,13 +125,14 @@ const queryClient = new QueryClient({
 })
 
 function Splash({ error, onRetry }: { error?: string; onRetry?: () => void }) {
+  const branding = useBranding()
   return (
     <div className="surface-grid flex min-h-screen flex-col items-center justify-center gap-5 bg-background">
       <div className="flex items-center gap-3">
         <BrandMark size="lg" />
         <div>
-          <div className="text-sm font-semibold">国密合规后台管理系统</div>
-          <div className="text-[11px] text-muted-foreground">管理基座 · V1.0 · M1</div>
+          <div className="text-sm font-semibold">{branding.shortName}</div>
+          <div className="text-[11px] text-muted-foreground">{branding.productName} · V1.0 · M2</div>
         </div>
       </div>
       {error ? (
@@ -173,6 +196,7 @@ function LayoutTokenSync() {
 function AppRoutes() {
   const boot = useAuthStore((state) => state.boot)
   const booted = useAuthStore((state) => state.booted)
+  const loadBranding = useBrandingStore((state) => state.load)
   const install = useQuery({
     queryKey: ['install', 'status'],
     queryFn: api.install.status,
@@ -183,6 +207,10 @@ function AppRoutes() {
   useEffect(() => {
     void boot()
   }, [boot])
+
+  useEffect(() => {
+    void loadBranding()
+  }, [loadBranding])
 
   if (install.isPending || !booted) {
     return <Splash />
@@ -246,6 +274,15 @@ function AppRoutes() {
               <Route path="/crypto/alerts" element={<CryptoAlertsPage />} />
               <Route path="/data/fields" element={<DataFieldsPage />} />
               <Route path="/data/masking" element={<DataMaskingPage />} />
+              <Route path="/data/export-approvals" element={<ExportApprovalsPage />} />
+              <Route path="/data/transfer" element={<TransferPage />} />
+              <Route path="/system/watermark" element={<WatermarkSettingsPage />} />
+              <Route path="/system/dictionary" element={<DictionaryPage />} />
+              <Route path="/system/files" element={<FilesPage />} />
+              <Route path="/system/layout" element={<LayoutSettingsPage />} />
+              <Route path="/system/branding" element={<BrandingPage />} />
+              <Route path="/system/onboarding" element={<OnboardingPage />} />
+              <Route path="/dev/example" element={<ExampleContractsPage />} />
               <Route path="/profile" element={<ProfilePage />} />
             </Route>
           </Route>
