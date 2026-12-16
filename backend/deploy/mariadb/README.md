@@ -1,4 +1,4 @@
-# MariaDB 介质说明（V1.0.0-RC6）
+# MariaDB 介质说明（V1.0.0-RC7）
 
 应用最低支持 **MariaDB 10.11**，推荐 **11.4 LTS**。安装向导会校验
 `SELECT VERSION()` 包含 `MariaDB` 且版本 ≥ 10.11，否则拒绝安装。

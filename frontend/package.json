@@ -1,9 +1,9 @@
 {
   "name": "guomi-admin-frontend",
   "private": true,
-  "version": "1.0.0-RC6",
+  "version": "1.0.0-RC7",
   "type": "module",
-  "description": "国密合规后台管理系统模板 V1.0.0-RC6 · 生产前端",
+  "description": "国密合规后台管理系统模板 V1.0.0-RC7 · 生产前端",
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 5173 --strictPort",
     "dev:api": "GM_API_PROXY=http://127.0.0.1:8080 vite --host 0.0.0.0 --port 5173 --strictPort",

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 国密合规后台管理系统模板 V1.0.0-RC6 — 升级脚本
+# 国密合规后台管理系统模板 V1.0.0-RC7 — 升级脚本
 # 用法:
 #   sudo ./deploy/upgrade.sh --package /path/to/gm_cms-<version>-linux-amd64.tar.gz \
 #        [--prefix /opt/gm_cms] [--skip-backup]
@@ -74,20 +74,24 @@ restore_old() {
 
 echo "==> 安装新版本文件"
 install -m 0755 -o gmcms -g gmcms "$SRC/bin/gm_cms" "$PREFIX/bin/gm_cms"
+TEMPLATE="$PREFIX/manifest/config/config.example.yaml"
 if [[ -f "$SRC/manifest/config/config.example.yaml" ]]; then
-  install -m 0644 "$SRC/manifest/config/config.example.yaml" "$PREFIX/manifest/config/config.example.yaml"
+  install -m 0644 -o gmcms -g gmcms "$SRC/manifest/config/config.example.yaml" "$TEMPLATE"
 fi
 # 既有 config.yaml 必须与新版模板合并（N-01）：RC1/RC2 的配置缺少
 # server.trustedProxies 等新键，直接沿用会导致新版本启动失败。
 CONFIG="$PREFIX/manifest/config/config.yaml"
-if [[ -f "$CONFIG" && -f "$SRC/manifest/config/config.example.yaml" ]]; then
+if [[ -f "$CONFIG" && -f "$TEMPLATE" ]]; then
   CONFIG_BAK="$CONFIG.bak-$(date +%Y%m%d%H%M%S)"
   echo "==> 备份并合并现有配置（新增项追加，既有值保持不变）"
   cp -a "$CONFIG" "$CONFIG_BAK"
-  chown gmcms:gmcms "$CONFIG"
+  chown gmcms:gmcms "$CONFIG" "$TEMPLATE"
   chmod 0600 "$CONFIG"
+  chmod 0644 "$TEMPLATE"
+  # 模板必须使用 $PREFIX 下的副本：--package 解包目录常为 0700，运行账号
+  # gmcms 无法遍历，直接读 $SRC 会因 permission denied 导致升级失败。
   if ! runuser -u gmcms -- "$PREFIX/bin/gm_cms" config-migrate \
-      --path "$CONFIG" --template "$SRC/manifest/config/config.example.yaml"; then
+      --path "$CONFIG" --template "$TEMPLATE"; then
     echo "配置合并失败，恢复原配置并回退二进制" >&2
     install -m 0600 -o gmcms -g gmcms "$CONFIG_BAK" "$CONFIG"
     restore_old

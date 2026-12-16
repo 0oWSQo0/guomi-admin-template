@@ -2,6 +2,26 @@
 
 本文件记录对外可见的版本变更。版本号遵循语义化版本，预发布使用 `-RCn`。
 
+## V1.0.0-RC7（2026-12-16）
+
+Release Candidate 7，修复 `upgrade.sh` 配置模板路径导致的 P1-1 升级失败。
+
+### 修复
+
+- **P1-1 配置合并 permission denied**：`config-migrate --template` 原先指向
+  `$SRC/manifest/config/config.example.yaml`；当 `--package` 为 tar.gz（解包到
+  0700 临时目录）或包目录本身为 0700 时，运行账号 `gmcms` 无法遍历，升级以
+  `exit=1` 失败。
+- 改为使用脚本已安装到 `$PREFIX/manifest/config/config.example.yaml` 的副本，
+  并显式设置 `gmcms:gmcms / 0644`；模板缺失时才回退到包内路径。
+- 已在「包目录位于 0700 目录」与「`--package` tar.gz」两种场景实机验证：
+  升级 `exit=0`、前端 74 个文件、schema 由 0008 升至 0009。
+
+### 变更
+
+- 版本统一为 **V1.0.0-RC7**，更新 CHANGELOG、发布说明、SBOM、漏洞评估。
+- 重新构建 amd64/arm64 离线包，确定性构建参数不变。
+
 ## V1.0.0-RC6（2026-12-16）
 
 Release Candidate 6，纳入后端 `a8fb16e`（D-17）。
