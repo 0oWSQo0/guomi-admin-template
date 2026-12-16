@@ -80,11 +80,17 @@ func (rt *Router) register() {
 	rt.public("POST", "/install/test-db", h.InstallTestDB)
 	rt.public("POST", "/install/run", h.InstallRun)
 	rt.public("POST", "/api/v1/auth/login", h.Login)
+	rt.public("POST", "/api/v1/auth/login/totp", h.TOTPLogin)
 	rt.public("GET", "/api/v1/auth/sm2-public-key", h.SM2PublicKey)
 
 	rt.securedPwd("POST", "/api/v1/auth/logout", "", h.Logout)
 	rt.securedPwd("GET", "/api/v1/auth/me", "", h.Me)
 	rt.securedPwd("POST", "/api/v1/auth/password/change", "", h.ChangePassword)
+	rt.secured("GET", "/api/v1/auth/totp", consts.PermTOTPManage, h.TOTPStatus)
+	rt.secured("POST", "/api/v1/auth/totp/setup", consts.PermTOTPManage, h.TOTPSetup)
+	rt.secured("POST", "/api/v1/auth/totp/bind", consts.PermTOTPManage, h.TOTPBind)
+	rt.secured("DELETE", "/api/v1/auth/totp", consts.PermTOTPManage, h.TOTPUnbind)
+	rt.secured("POST", "/api/v1/auth/sessions/revoke-all", consts.PermRevokeAll, h.RevokeAllSessions)
 	rt.secured("GET", "/api/v1/menus/mine", "", h.MyMenus)
 	rt.secured("POST", "/api/v1/system/bootstrap/complete", consts.PermBootstrap, h.BootstrapComplete)
 
@@ -106,6 +112,29 @@ func (rt *Router) register() {
 	rt.secured("DELETE", "/api/v1/roles/{id}", consts.PermRoleDelete, h.DeleteRole)
 	rt.secured("PUT", "/api/v1/roles/{id}/permissions", consts.PermRoleGrant, h.SetRolePermissions)
 	rt.secured("PUT", "/api/v1/roles/{id}/menus", consts.PermRoleGrant, h.SetRoleMenus)
+	rt.secured("GET", "/api/v1/roles/{id}/data-scope", consts.PermScopeView, h.GetRoleDataScope)
+	rt.secured("PUT", "/api/v1/roles/{id}/data-scope", consts.PermScopeManage, h.SetRoleDataScope)
+	rt.secured("PUT", "/api/v1/roles/{id}/totp", consts.PermTOTPPolicy, h.SetRoleTOTP)
+
+	rt.secured("GET", "/api/v1/authz/scopes", consts.PermScopeView, h.EffectiveDataScope)
+	rt.secured("GET", "/api/v1/authz/relations", consts.PermRelationView, h.AuthorizationRelations)
+	rt.secured("GET", "/api/v1/authz/resources", consts.PermResourceView, h.AuthorizationResources)
+	rt.secured("GET", "/api/v1/authz/check", consts.PermDecisionCheck, h.CheckPermission)
+
+	rt.secured("POST", "/api/v1/accounts/governance/scan", consts.PermGovernanceScan, h.ScanGovernanceAccounts)
+	rt.secured("GET", "/api/v1/accounts/governance/findings", consts.PermGovernanceView, h.ListGovernanceFindings)
+	rt.secured("POST", "/api/v1/accounts/governance/{id}/handle", consts.PermGovernanceHandle, h.HandleGovernanceFinding)
+
+	rt.secured("GET", "/api/v1/compliance/baseline", consts.PermBaselineView, h.ComplianceBaseline)
+	rt.secured("GET", "/api/v1/compliance/assessments", consts.PermAssessmentView, h.ListAssessments)
+	rt.secured("POST", "/api/v1/compliance/assessments", consts.PermAssessmentCreate, h.CreateAssessment)
+	rt.secured("GET", "/api/v1/compliance/assessments/{id}", consts.PermAssessmentView, h.GetAssessment)
+	rt.secured("PUT", "/api/v1/compliance/assessments/{id}/items/{itemId}", consts.PermAssessmentUpdate, h.UpdateAssessmentItem)
+	rt.secured("POST", "/api/v1/compliance/assessments/{id}/items/{itemId}/na-approve", consts.PermNAApprove, h.ApproveNA)
+	rt.secured("POST", "/api/v1/compliance/assessments/{id}/collect", consts.PermEvidenceCollect, h.CollectEvidence)
+	rt.secured("POST", "/api/v1/compliance/assessments/{id}/complete", consts.PermAssessmentFinish, h.CompleteAssessment)
+	rt.secured("GET", "/api/v1/compliance/assessments/{id}/package", consts.PermEvidenceExport, h.ExportPackage)
+	rt.secured("POST", "/api/v1/compliance/packages/verify", consts.PermPackageVerify, h.VerifyPackage)
 
 	rt.secured("GET", "/api/v1/departments", consts.PermDeptList, h.ListDepartments)
 	rt.secured("POST", "/api/v1/departments", consts.PermDeptCreate, h.CreateDepartment)
@@ -215,6 +244,10 @@ func (rt *Router) authenticated(perm string, allowPwdChange bool, next http.Hand
 				return
 			}
 		}
+		if p.MustEnrollTOTP && !isTOTPEnrollmentAllowed(r) {
+			httpx.Error(w, r, errcode.TOTPEnrollmentRequired)
+			return
+		}
 		if perm != "" && !p.Has(perm) {
 			httpx.Error(w, r, errcode.PermissionDenied.WithDetails(map[string]string{"required": perm}))
 			return
@@ -226,6 +259,18 @@ func (rt *Router) authenticated(perm string, allowPwdChange bool, next http.Hand
 func isSelfService(r *http.Request) bool {
 	switch r.URL.Path {
 	case "/api/v1/auth/me", "/api/v1/auth/logout", "/api/v1/auth/password/change":
+		return true
+	}
+	return false
+}
+
+// isTOTPEnrollmentAllowed keeps a session usable only for binding the factor,
+// changing the password and logging out until enrollment completes.
+func isTOTPEnrollmentAllowed(r *http.Request) bool {
+	switch r.URL.Path {
+	case "/api/v1/auth/me", "/api/v1/auth/logout", "/api/v1/auth/password/change",
+		"/api/v1/auth/totp", "/api/v1/auth/totp/setup", "/api/v1/auth/totp/bind",
+		"/api/v1/menus/mine":
 		return true
 	}
 	return false

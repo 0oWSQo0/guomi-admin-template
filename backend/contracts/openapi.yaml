@@ -1102,4 +1102,268 @@ paths:
                 reason: {type: string}
       responses:
         "200": {description: OK}
+  /api/v1/auth/login/totp:
+    post:
+      summary: 口令通过后校验 TOTP 或恢复码并建立会话
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [challengeId, code]
+              properties:
+                challengeId: {type: string}
+                code: {type: string}
+      responses:
+        "200": {description: OK}
+        "401": {description: 动态口令错误或挑战失效}
+        "423": {description: 连续失败账号锁定}
+  /api/v1/auth/totp:
+    get:
+      summary: 查看本人 TOTP 状态、角色要求与剩余恢复码
+      responses:
+        "200": {description: OK}
+    delete:
+      summary: 解绑 TOTP（需口令与动态口令，角色要求时禁止）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                passwordCipher: {type: string}
+                password: {type: string}
+                code: {type: string}
+      responses:
+        "200": {description: OK}
+  /api/v1/auth/totp/setup:
+    post:
+      summary: 生成未激活的 TOTP 密钥与 otpauth URL（仅返回一次）
+      responses:
+        "200": {description: OK}
+  /api/v1/auth/totp/bind:
+    post:
+      summary: 验证首个动态口令并启用，返回 10 个一次性恢复码
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: {type: string}
+      responses:
+        "200": {description: OK}
+  /api/v1/auth/sessions/revoke-all:
+    post:
+      summary: 全局吊销会话（本人默认，安全管理员可指定 userId）
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                userId: {type: integer, format: int64}
+      responses:
+        "200": {description: OK}
+  /api/v1/roles/{id}/totp:
+    put:
+      summary: 配置角色是否要求 TOTP（安全管理员，默认关闭）
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [required]
+              properties:
+                required: {type: boolean}
+      responses:
+        "200": {description: OK}
+  /api/v1/roles/{id}/data-scope:
+    get:
+      summary: 查看角色数据权限范围
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+    put:
+      summary: 配置角色数据权限（all/dept/subtree/self/custom）
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [scope]
+              properties:
+                scope: {type: string, enum: [all, dept, subtree, self, custom]}
+                customDeptIds: {type: array, items: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+  /api/v1/authz/scopes:
+    get:
+      summary: 查看当前主体有效数据范围与全部角色配置
+      responses:
+        "200": {description: OK}
+  /api/v1/authz/relations:
+    get:
+      summary: 查询角色—权限—菜单—用户授权关系
+      parameters:
+        - {name: roleId, in: query, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+  /api/v1/authz/resources:
+    get:
+      summary: 权限资源目录与持有角色
+      responses:
+        "200": {description: OK}
+  /api/v1/authz/check:
+    get:
+      summary: 检查当前主体是否持有指定权限码
+      parameters:
+        - {name: permission, in: query, required: true, schema: {type: string}}
+      responses:
+        "200": {description: OK}
+  /api/v1/accounts/governance/scan:
+    post:
+      summary: 扫描默认、共享与长期未用账号
+      responses:
+        "200": {description: OK}
+  /api/v1/accounts/governance/findings:
+    get:
+      summary: 账户治理发现项列表
+      parameters:
+        - {name: status, in: query, schema: {type: string, enum: [open, handled, ignored]}}
+        - {name: page, in: query, schema: {type: integer}}
+        - {name: size, in: query, schema: {type: integer}}
+      responses:
+        "200": {description: OK}
+  /api/v1/accounts/governance/{id}/handle:
+    post:
+      summary: 处置账户发现项（停用/改名/重置口令/标记共享/忽略）
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: {type: string, enum: [disable, rename, reset_password, mark_shared, ignore]}
+                note: {type: string}
+                newUsername: {type: string}
+      responses:
+        "200": {description: OK}
+  /api/v1/compliance/baseline:
+    get:
+      summary: 64 项应用侧合规基线（含 M 项与依据）
+      responses:
+        "200": {description: OK}
+  /api/v1/compliance/assessments:
+    get:
+      summary: 合规自检批次列表
+      parameters:
+        - {name: page, in: query, schema: {type: integer}}
+        - {name: size, in: query, schema: {type: integer}}
+      responses:
+        "200": {description: OK}
+    post:
+      summary: 发起新的合规自检（创建 64 项结果占位）
+      responses:
+        "201": {description: OK}
+  /api/v1/compliance/assessments/{id}:
+    get:
+      summary: 自检详情（逐项结果、得分与证据数）
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+  /api/v1/compliance/assessments/{id}/items/{itemId}:
+    put:
+      summary: 填报单项结果 P/A/F/NA（NA 必须填写理由）
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+        - {name: itemId, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [result]
+              properties:
+                result: {type: string, enum: [P, A, F, NA]}
+                note: {type: string}
+                evidenceRef: {type: string}
+                naReason: {type: string}
+      responses:
+        "200": {description: OK}
+  /api/v1/compliance/assessments/{id}/items/{itemId}/na-approve:
+    post:
+      summary: 安全管理员书面审批 N/A
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+        - {name: itemId, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string}
+      responses:
+        "200": {description: OK}
+  /api/v1/compliance/assessments/{id}/collect:
+    post:
+      summary: 自动采集配置、密钥、证书、字段与审计证据（采集过程审计）
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+  /api/v1/compliance/assessments/{id}/complete:
+    post:
+      summary: 计算加权得分、M 项与结论并完成自检
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+  /api/v1/compliance/assessments/{id}/package:
+    get:
+      summary: 导出 SM3 摘要 + SM2 签名的证据包并落盘
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+  /api/v1/compliance/packages/verify:
+    post:
+      summary: 校验证据包摘要与签名
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [payload, digest, signature]
+              properties:
+                payload: {type: object}
+                digest: {type: string}
+                signature: {type: string}
+                publicKey: {type: string}
+                algorithm: {type: string}
+      responses:
+        "200": {description: OK}
+
 

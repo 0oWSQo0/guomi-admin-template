@@ -166,6 +166,61 @@ const (
 	ActionApprovalRejected  = "CRYPTO_ROTATION_REJECTED"
 )
 
+// M2-S2 authentication, authorization, governance and compliance actions.
+const (
+	ActionTOTPSetup       = "AUTH_TOTP_SETUP"
+	ActionTOTPBound       = "AUTH_TOTP_BOUND"
+	ActionTOTPUnbound     = "AUTH_TOTP_UNBOUND"
+	ActionTOTPChallenge   = "AUTH_TOTP_CHALLENGE_ISSUED"
+	ActionTOTPSuccess     = "AUTH_TOTP_VERIFIED"
+	ActionTOTPFailed      = "AUTH_TOTP_FAILED"
+	ActionTOTPRecovery    = "AUTH_TOTP_RECOVERY_USED"
+	ActionTOTPLocked      = "AUTH_TOTP_CHALLENGE_LOCKED"
+	ActionTOTPPolicy      = "AUTH_TOTP_POLICY_CHANGED"
+	ActionSessionsRevoked = "AUTH_SESSIONS_REVOKED_ALL"
+
+	ActionDataScopeUpdated = "AUTHZ_DATA_SCOPE_UPDATED"
+	ActionAccessDenied     = "AUTHZ_ACCESS_DENIED"
+
+	ActionGovernanceScanned = "ACCOUNT_GOVERNANCE_SCANNED"
+	ActionGovernanceHandled = "ACCOUNT_GOVERNANCE_HANDLED"
+
+	ActionComplianceCreated   = "COMPLIANCE_ASSESSMENT_CREATED"
+	ActionComplianceUpdated   = "COMPLIANCE_ITEM_UPDATED"
+	ActionComplianceNAApprove = "COMPLIANCE_NA_APPROVED"
+	ActionEvidenceCollected   = "COMPLIANCE_EVIDENCE_COLLECTED"
+	ActionComplianceCompleted = "COMPLIANCE_ASSESSMENT_COMPLETED"
+	ActionCompliancePackage   = "COMPLIANCE_PACKAGE_EXPORTED"
+	ActionComplianceVerified  = "COMPLIANCE_PACKAGE_VERIFIED"
+)
+
+// Permission codes for M2-S2.
+const (
+	PermTOTPManage = "auth:totp:manage"
+	PermTOTPPolicy = "auth:totp:policy"
+	PermRevokeAll  = "auth:session:revoke-all"
+
+	PermScopeManage   = "authz:scope:manage"
+	PermScopeView     = "authz:scope:view"
+	PermRelationView  = "authz:relation:view"
+	PermResourceView  = "authz:resource:view"
+	PermDecisionCheck = "authz:decision:check"
+
+	PermGovernanceView   = "account:governance:view"
+	PermGovernanceScan   = "account:governance:scan"
+	PermGovernanceHandle = "account:governance:handle"
+
+	PermBaselineView     = "compliance:baseline:view"
+	PermAssessmentView   = "compliance:assessment:view"
+	PermAssessmentCreate = "compliance:assessment:create"
+	PermAssessmentUpdate = "compliance:assessment:update"
+	PermAssessmentFinish = "compliance:assessment:complete"
+	PermEvidenceCollect  = "compliance:evidence:collect"
+	PermEvidenceExport   = "compliance:evidence:export"
+	PermPackageVerify    = "compliance:package:verify"
+	PermNAApprove        = "compliance:na:approve"
+)
+
 // Permission codes for M2-S1 contract completion.
 const (
 	PermDeviceView   = "crypto:device:view"

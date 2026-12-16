@@ -16,16 +16,17 @@ var roleCodePattern = regexp.MustCompile(`^[a-z][a-z0-9_]{1,31}$`)
 
 // RoleView is the API representation of a role.
 type RoleView struct {
-	ID          int64    `json:"id"`
-	ParentID    int64    `json:"parentId"`
-	Code        string   `json:"code"`
-	Name        string   `json:"name"`
-	Description string   `json:"description"`
-	Builtin     bool     `json:"builtin"`
-	Status      string   `json:"status"`
-	UserCount   int      `json:"userCount"`
-	Permissions []string `json:"permissions,omitempty"`
-	MenuIDs     []int64  `json:"menuIds,omitempty"`
+	ID           int64    `json:"id"`
+	ParentID     int64    `json:"parentId"`
+	Code         string   `json:"code"`
+	Name         string   `json:"name"`
+	Description  string   `json:"description"`
+	Builtin      bool     `json:"builtin"`
+	Status       string   `json:"status"`
+	TOTPRequired bool     `json:"totpRequired"`
+	UserCount    int      `json:"userCount"`
+	Permissions  []string `json:"permissions,omitempty"`
+	MenuIDs      []int64  `json:"menuIds,omitempty"`
 }
 
 // ListRoles returns all roles.
@@ -43,7 +44,7 @@ func (l *Logic) ListRoles(ctx context.Context) ([]RoleView, error) {
 		count, _ := store.CountUsersWithRole(ctx, r.ID)
 		out = append(out, RoleView{
 			ID: r.ID, ParentID: r.ParentID, Code: r.Code, Name: r.Name, Description: r.Description,
-			Builtin: r.Builtin, Status: r.Status, UserCount: count,
+			Builtin: r.Builtin, Status: r.Status, TOTPRequired: r.TOTPRequired, UserCount: count,
 		})
 	}
 	return out, nil
@@ -73,7 +74,7 @@ func (l *Logic) GetRole(ctx context.Context, id int64) (*RoleView, error) {
 	count, _ := store.CountUsersWithRole(ctx, id)
 	view := &RoleView{
 		ID: role.ID, ParentID: role.ParentID, Code: role.Code, Name: role.Name, Description: role.Description,
-		Builtin: role.Builtin, Status: role.Status, UserCount: count, Permissions: perms, MenuIDs: menus,
+		Builtin: role.Builtin, Status: role.Status, TOTPRequired: role.TOTPRequired, UserCount: count, Permissions: perms, MenuIDs: menus,
 	}
 	return view, nil
 }

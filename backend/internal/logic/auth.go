@@ -52,16 +52,23 @@ type Profile struct {
 	PasswordExpiresAt  time.Time   `json:"passwordExpiresAt"`
 	BootstrapRequired  bool        `json:"bootstrapRequired"`
 	LastLoginAt        *time.Time  `json:"lastLoginAt,omitempty"`
+	TOTPEnabled        bool        `json:"totpEnabled"`
+	TOTPRequired       bool        `json:"totpRequired"`
 }
 
 // LoginResult is returned by a successful login.
 type LoginResult struct {
-	Token              string    `json:"token"`
-	ExpiresAt          time.Time `json:"expiresAt"`
-	MustChangePassword bool      `json:"mustChangePassword"`
-	PasswordExpired    bool      `json:"passwordExpired"`
-	BootstrapRequired  bool      `json:"bootstrapRequired"`
-	User               *Profile  `json:"user"`
+	Token                  string    `json:"token"`
+	ExpiresAt              time.Time `json:"expiresAt"`
+	MustChangePassword     bool      `json:"mustChangePassword"`
+	PasswordExpired        bool      `json:"passwordExpired"`
+	BootstrapRequired      bool      `json:"bootstrapRequired"`
+	User                   *Profile  `json:"user"`
+	MFARequired            bool      `json:"mfaRequired,omitempty"`
+	ChallengeID            string    `json:"challengeId,omitempty"`
+	MFAMethods             []string  `json:"mfaMethods,omitempty"`
+	MFAMethod              string    `json:"mfaMethod,omitempty"`
+	TOTPEnrollmentRequired bool      `json:"totpEnrollmentRequired,omitempty"`
 }
 
 // Login authenticates a user and opens a session.
@@ -127,16 +134,43 @@ func (l *Logic) Login(ctx context.Context, in LoginInput) (*LoginResult, error) 
 		return nil, errcode.Unauthenticated
 	}
 
-	// Successful authentication.
+	// Successful password authentication. A confirmed TOTP factor turns this
+	// into a short-lived challenge instead of a session (AUTH-03).
+	roles, codes, perms, err := l.PermissionsForUser(ctx, user.ID)
+	if err != nil {
+		return nil, errcode.Internal.Wrap(err)
+	}
+	totpRow, err := store.UserTOTP(ctx, user.ID)
+	if err != nil {
+		return nil, errcode.Internal.Wrap(err)
+	}
+	required := totpRequiredFromRoles(roles)
+	if !required {
+		ids, err := l.effectiveRoleIDs(ctx, roles)
+		if err != nil {
+			return nil, errcode.Internal.Wrap(err)
+		}
+		required, err = store.RoleTOTPRequired(ctx, ids)
+		if err != nil {
+			return nil, errcode.Internal.Wrap(err)
+		}
+	}
+	if totpRow != nil && totpRow.Confirmed {
+		challengeID, err := l.issueTOTPChallenge(ctx, user, meta)
+		if err != nil {
+			return nil, err
+		}
+		return &LoginResult{
+			MFARequired: true, ChallengeID: challengeID,
+			MFAMethods: []string{"totp", "recovery_code"},
+		}, nil
+	}
+
 	_ = store.ClearLoginFailures(ctx, username)
 	_ = store.SetLoginSuccess(ctx, user.ID, meta.IP)
 	token, expiresAt, err := l.createSession(ctx, user.ID, meta)
 	if err != nil {
 		return nil, err
-	}
-	roles, codes, perms, err := l.PermissionsForUser(ctx, user.ID)
-	if err != nil {
-		return nil, errcode.Internal.Wrap(err)
 	}
 	menus, err := l.UserMenuTree(ctx, user.ID)
 	if err != nil {
@@ -152,12 +186,15 @@ func (l *Logic) Login(ctx context.Context, in LoginInput) (*LoginResult, error) 
 	l.record(ctx, ev)
 
 	profile := l.profileFrom(user, roles, perms, menus, bootstrap)
+	profile.TOTPEnabled = totpRow != nil && totpRow.Confirmed
+	profile.TOTPRequired = required
 	return &LoginResult{
 		Token: token, ExpiresAt: expiresAt,
-		MustChangePassword: user.MustChangePassword,
-		PasswordExpired:    l.passwordExpired(user.PasswordUpdatedAt),
-		BootstrapRequired:  bootstrap,
-		User:               profile,
+		MustChangePassword:     user.MustChangePassword,
+		PasswordExpired:        l.passwordExpired(user.PasswordUpdatedAt),
+		BootstrapRequired:      bootstrap,
+		User:                   profile,
+		TOTPEnrollmentRequired: required,
 	}, nil
 }
 
@@ -305,12 +342,25 @@ func (l *Logic) Authenticate(ctx context.Context, token string) (*authctx.Princi
 	}
 	_ = store.TouchSession(ctx, sess.ID, now)
 	bootstrap := l.bootstrapRequired(ctx, roleNames)
+	mustEnroll := false
+	required := totpRequiredFromRoles(roles)
+	if !required {
+		if ids, err := l.effectiveRoleIDs(ctx, roles); err == nil {
+			required, _ = store.RoleTOTPRequired(ctx, ids)
+		}
+	}
+	if required {
+		row, err := store.UserTOTP(ctx, user.ID)
+		if err == nil && (row == nil || !row.Confirmed) {
+			mustEnroll = true
+		}
+	}
 	return &authctx.Principal{
 		UserID: user.ID, Username: user.Username, DisplayName: user.DisplayName,
 		DeptID: user.DeptID, DeptActive: deptActive, Roles: roleNames, RoleIDs: roleIDs,
 		Permissions: perms, SessionID: sess.ID,
 		MustChange: user.MustChangePassword, PwdExpired: l.passwordExpired(user.PasswordUpdatedAt),
-		Bootstrap: bootstrap,
+		Bootstrap: bootstrap, MustEnrollTOTP: mustEnroll,
 	}, nil
 }
 
@@ -369,7 +419,12 @@ func (l *Logic) Me(ctx context.Context, p *authctx.Principal) (*Profile, error) 
 	if err != nil {
 		return nil, errcode.Internal.Wrap(err)
 	}
-	return l.profileFrom(user, roles, perms, menus, l.bootstrapRequired(ctx, p.Roles)), nil
+	profile := l.profileFrom(user, roles, perms, menus, l.bootstrapRequired(ctx, p.Roles))
+	if status, err := l.TOTPStatus(ctx, p); err == nil {
+		profile.TOTPEnabled = status.Enabled
+		profile.TOTPRequired = status.Required
+	}
+	return profile, nil
 }
 
 // Logout revokes the current session.

@@ -1,0 +1,10 @@
+DROP TABLE IF EXISTS sys_compliance_evidence;
+DROP TABLE IF EXISTS sys_compliance_result;
+DROP TABLE IF EXISTS sys_compliance_assessment;
+DROP TABLE IF EXISTS sys_compliance_item;
+DROP TABLE IF EXISTS sys_account_governance;
+DROP TABLE IF EXISTS sys_role_data_scope;
+DROP TABLE IF EXISTS sys_login_challenge;
+DROP TABLE IF EXISTS sys_user_totp_recovery_code;
+DROP TABLE IF EXISTS sys_user_totp;
+ALTER TABLE sys_role DROP COLUMN totp_required;

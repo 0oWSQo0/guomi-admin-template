@@ -33,18 +33,19 @@ func ClientFrom(ctx context.Context) (ClientMeta, bool) {
 
 // Principal is the authenticated caller.
 type Principal struct {
-	UserID      int64
-	Username    string
-	DisplayName string
-	DeptID      int64
-	DeptActive  bool
-	Roles       []string
-	RoleIDs     []int64
-	Permissions map[string]bool
-	SessionID   int64
-	MustChange  bool
-	PwdExpired  bool
-	Bootstrap   bool // initial super administrator not yet demoted
+	UserID         int64
+	Username       string
+	DisplayName    string
+	DeptID         int64
+	DeptActive     bool
+	Roles          []string
+	RoleIDs        []int64
+	Permissions    map[string]bool
+	SessionID      int64
+	MustChange     bool
+	PwdExpired     bool
+	Bootstrap      bool // initial super administrator not yet demoted
+	MustEnrollTOTP bool // role requires TOTP but no confirmed binding exists
 }
 
 // Has reports whether the principal holds a permission code.

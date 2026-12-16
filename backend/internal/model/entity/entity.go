@@ -51,15 +51,16 @@ type User struct {
 }
 
 type Role struct {
-	ID          int64     `json:"id" orm:"id"`
-	ParentID    int64     `json:"parentId" orm:"parent_id"`
-	Code        string    `json:"code" orm:"code"`
-	Name        string    `json:"name" orm:"name"`
-	Description string    `json:"description" orm:"description"`
-	Builtin     bool      `json:"builtin" orm:"builtin"`
-	Status      string    `json:"status" orm:"status"`
-	CreatedAt   time.Time `json:"createdAt" orm:"created_at"`
-	UpdatedAt   time.Time `json:"updatedAt" orm:"updated_at"`
+	ID           int64     `json:"id" orm:"id"`
+	ParentID     int64     `json:"parentId" orm:"parent_id"`
+	Code         string    `json:"code" orm:"code"`
+	Name         string    `json:"name" orm:"name"`
+	Description  string    `json:"description" orm:"description"`
+	Builtin      bool      `json:"builtin" orm:"builtin"`
+	Status       string    `json:"status" orm:"status"`
+	TOTPRequired bool      `json:"totpRequired" orm:"totp_required"`
+	CreatedAt    time.Time `json:"createdAt" orm:"created_at"`
+	UpdatedAt    time.Time `json:"updatedAt" orm:"updated_at"`
 }
 
 type Permission struct {
@@ -317,6 +318,123 @@ type DataMaskingRule struct {
 	UpdatedBy      string    `json:"updatedBy" orm:"updated_by"`
 	CreatedAt      time.Time `json:"createdAt" orm:"created_at"`
 	UpdatedAt      time.Time `json:"updatedAt" orm:"updated_at"`
+}
+
+// UserTOTP is the per-user TOTP secret. The secret is stored wrapped by the
+// password service (config_secret purpose) and never leaves the server.
+type UserTOTP struct {
+	UserID        int64      `json:"userId" orm:"user_id"`
+	SecretWrapped string     `json:"-" orm:"secret_wrapped"`
+	Confirmed     bool       `json:"confirmed" orm:"confirmed"`
+	LastUsedStep  int64      `json:"lastUsedStep" orm:"last_used_step"`
+	CreatedAt     time.Time  `json:"createdAt" orm:"created_at"`
+	ConfirmedAt   *time.Time `json:"confirmedAt" orm:"confirmed_at"`
+}
+
+// TOTPRecoveryCode is a single-use recovery code hash (SM3).
+type TOTPRecoveryCode struct {
+	ID        int64      `json:"id" orm:"id"`
+	UserID    int64      `json:"userId" orm:"user_id"`
+	CodeHash  string     `json:"-" orm:"code_hash"`
+	UsedAt    *time.Time `json:"usedAt" orm:"used_at"`
+	CreatedAt time.Time  `json:"createdAt" orm:"created_at"`
+}
+
+// LoginChallenge is the short-lived second-factor challenge issued after a
+// correct password. Only the token hash is persisted.
+type LoginChallenge struct {
+	ID         int64      `json:"id" orm:"id"`
+	UserID     int64      `json:"userId" orm:"user_id"`
+	TokenHash  string     `json:"-" orm:"token_hash"`
+	ExpiresAt  time.Time  `json:"expiresAt" orm:"expires_at"`
+	Attempts   int        `json:"attempts" orm:"attempts"`
+	ConsumedAt *time.Time `json:"consumedAt" orm:"consumed_at"`
+	IP         string     `json:"ip" orm:"ip"`
+	UserAgent  string     `json:"userAgent" orm:"user_agent"`
+	CreatedAt  time.Time  `json:"createdAt" orm:"created_at"`
+}
+
+// RoleDataScope is the row-level data range granted to a role.
+type RoleDataScope struct {
+	RoleID        int64     `json:"roleId" orm:"role_id"`
+	Scope         string    `json:"scope" orm:"scope"`
+	CustomDeptIDs string    `json:"-" orm:"custom_dept_ids"`
+	UpdatedBy     string    `json:"updatedBy" orm:"updated_by"`
+	UpdatedAt     time.Time `json:"updatedAt" orm:"updated_at"`
+}
+
+// AccountGovernanceFinding is one default/shared account issue.
+type AccountGovernanceFinding struct {
+	ID         int64      `json:"id" orm:"id"`
+	UserID     int64      `json:"userId" orm:"user_id"`
+	IssueType  string     `json:"issueType" orm:"issue_type"`
+	Severity   string     `json:"severity" orm:"severity"`
+	Status     string     `json:"status" orm:"status"`
+	Note       string     `json:"note" orm:"note"`
+	Evidence   string     `json:"evidence" orm:"evidence"`
+	DetectedAt time.Time  `json:"detectedAt" orm:"detected_at"`
+	HandledBy  string     `json:"handledBy" orm:"handled_by"`
+	HandledAt  *time.Time `json:"handledAt" orm:"handled_at"`
+}
+
+// ComplianceItem is one entry of the 64-item application-side baseline.
+type ComplianceItem struct {
+	ID              int    `json:"id" orm:"id"`
+	Category        string `json:"category" orm:"category"`
+	Title           string `json:"title" orm:"title"`
+	Requirement     string `json:"requirement" orm:"requirement"`
+	EvidenceMethod  string `json:"evidenceMethod" orm:"evidence_method"`
+	Mandatory       bool   `json:"mandatory" orm:"mandatory"`
+	Weight          int    `json:"weight" orm:"weight"`
+	BaselineVersion string `json:"baselineVersion" orm:"baseline_version"`
+	Sort            int    `json:"sort" orm:"sort"`
+}
+
+// ComplianceAssessment is a self-check run over the baseline.
+type ComplianceAssessment struct {
+	ID              int64      `json:"id" orm:"id"`
+	BaselineVersion string     `json:"baselineVersion" orm:"baseline_version"`
+	Status          string     `json:"status" orm:"status"`
+	StartedBy       string     `json:"startedBy" orm:"started_by"`
+	StartedAt       time.Time  `json:"startedAt" orm:"started_at"`
+	CompletedAt     *time.Time `json:"completedAt" orm:"completed_at"`
+	TotalItems      int        `json:"totalItems" orm:"total_items"`
+	PassedItems     int        `json:"passedItems" orm:"passed_items"`
+	PartialItems    int        `json:"partialItems" orm:"partial_items"`
+	FailedItems     int        `json:"failedItems" orm:"failed_items"`
+	NAItems         int        `json:"naItems" orm:"na_items"`
+	Score           float64    `json:"score" orm:"score"`
+	MandatoryFailed int        `json:"mandatoryFailed" orm:"mandatory_failed"`
+	Conclusion      string     `json:"conclusion" orm:"conclusion"`
+	CreatedAt       time.Time  `json:"createdAt" orm:"created_at"`
+	UpdatedAt       time.Time  `json:"updatedAt" orm:"updated_at"`
+}
+
+// ComplianceResult is the assessed outcome of one item.
+type ComplianceResult struct {
+	AssessmentID int64      `json:"assessmentId" orm:"assessment_id"`
+	ItemID       int        `json:"itemId" orm:"item_id"`
+	Result       string     `json:"result" orm:"result"`
+	Note         string     `json:"note" orm:"note"`
+	EvidenceRef  string     `json:"evidenceRef" orm:"evidence_ref"`
+	NAReason     string     `json:"naReason" orm:"na_reason"`
+	NAApprovedBy string     `json:"naApprovedBy" orm:"na_approved_by"`
+	NAApprovedAt *time.Time `json:"naApprovedAt" orm:"na_approved_at"`
+	UpdatedBy    string     `json:"updatedBy" orm:"updated_by"`
+	UpdatedAt    time.Time  `json:"updatedAt" orm:"updated_at"`
+}
+
+// ComplianceEvidence is a stored evidence snapshot.
+type ComplianceEvidence struct {
+	ID           int64     `json:"id" orm:"id"`
+	AssessmentID int64     `json:"assessmentId" orm:"assessment_id"`
+	ItemID       int       `json:"itemId" orm:"item_id"`
+	EvidenceType string    `json:"evidenceType" orm:"evidence_type"`
+	Name         string    `json:"name" orm:"name"`
+	Content      string    `json:"content" orm:"content"`
+	ContentHash  string    `json:"contentHash" orm:"content_hash"`
+	CollectedBy  string    `json:"collectedBy" orm:"collected_by"`
+	CollectedAt  time.Time `json:"collectedAt" orm:"collected_at"`
 }
 
 // DatabaseInstance is a managed database connection (business or audit).

@@ -10,6 +10,7 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
+	"gmcms.local/server/internal/pkg/baseline"
 	"gmcms.local/server/internal/pkg/dialect"
 )
 
@@ -113,6 +114,30 @@ var permissions = []permission{
 	{"audit:policy:update", "归档策略更新", "AUDIT", "api", "调整留存天数与归档时间"},
 	{"audit:archive:create", "立即归档", "AUDIT", "api", "手动触发审计归档"},
 	{"audit:archive:verify", "归档恢复校验", "AUDIT", "api", "校验归档段摘要与链完整性"},
+
+	{"auth:totp:manage", "双因子自助管理", "AUTH", "api", "绑定、解绑与查看本人口令+TOTP"},
+	{"auth:totp:policy", "双因子策略配置", "AUTH", "api", "按角色要求启用 TOTP（安全管理员）"},
+	{"auth:session:revoke-all", "会话全局吊销", "AUTH", "api", "吊销本人或指定用户全部会话"},
+
+	{"authz:scope:view", "数据范围查看", "AUTHZ", "api", "查看角色与本人的数据权限范围"},
+	{"authz:scope:manage", "数据范围配置", "AUTHZ", "api", "配置角色全部/部门/下级/本人/自定义范围"},
+	{"authz:relation:view", "授权关系查询", "AUTHZ", "api", "查询角色—权限—菜单—用户授权关系"},
+	{"authz:resource:view", "权限资源查看", "AUTHZ", "api", "查看权限资源目录与功能映射"},
+	{"authz:decision:check", "授权决策检查", "AUTHZ", "api", "按权限码检查当前主体是否放行"},
+
+	{"account:governance:view", "账户治理查看", "AUTHZ", "api", "查看默认、共享与长期未用账户发现项"},
+	{"account:governance:scan", "账户治理扫描", "AUTHZ", "api", "触发默认与共享账户识别扫描"},
+	{"account:governance:handle", "账户治理处置", "AUTHZ", "api", "停用、改名、重置口令或标记共享账号"},
+
+	{"compliance:baseline:view", "合规基线查看", "COMP", "api", "查看 64 项基线、M 项与依据"},
+	{"compliance:assessment:view", "合规自检查看", "COMP", "api", "查看自检批次、逐项结果与得分"},
+	{"compliance:assessment:create", "合规自检创建", "COMP", "api", "发起新的合规自检批次"},
+	{"compliance:assessment:update", "合规自检填报", "COMP", "api", "填报逐项 P/A/F/NA 与说明"},
+	{"compliance:assessment:complete", "合规自检结论", "COMP", "api", "计算得分、M 项与结论并完成自检"},
+	{"compliance:evidence:collect", "证据自动采集", "COMP", "api", "采集配置、密钥、证书、审计等证据"},
+	{"compliance:evidence:export", "证据包导出", "COMP", "api", "导出带摘要与签名的证据包"},
+	{"compliance:package:verify", "证据包验签", "COMP", "api", "离线校验证据包完整性与签名"},
+	{"compliance:na:approve", "N/A 审批", "COMP", "api", "书面审批不适用项（安全管理员）"},
 }
 
 var menus = []menu{
@@ -139,6 +164,13 @@ var menus = []menu{
 	{"data:field", "加密字段", "/data/fields", "data/fields", "lock", "menu", "data", "data", 51, true},
 	{"data:masking", "脱敏规则", "/data/masking", "data/masking", "eye-off", "menu", "data", "data", 52, true},
 	{"system:database", "数据库与方言", "/system/database", "system/database", "database", "menu", "system", "system", 70, true},
+	{"security", "身份与授权", "/security", "", "shield-check", "dir", "system", "", 60, true},
+	{"security:totp", "双因子认证", "/security/totp", "security/totp", "key-round", "menu", "system", "security", 61, true},
+	{"security:accounts", "账户治理", "/security/accounts", "security/accounts", "users", "menu", "system", "security", 62, true},
+	{"security:data-scope", "数据权限", "/security/data-scope", "security/data-scope", "lock", "menu", "system", "security", 63, true},
+	{"compliance", "合规自检", "/compliance", "", "file-check", "dir", "compliance", "", 65, true},
+	{"compliance:self-check", "基线自检", "/compliance/self-check", "compliance/self-check", "list-checks", "menu", "compliance", "compliance", 66, true},
+	{"compliance:evidence", "证据包", "/compliance/evidence", "compliance/evidence", "file-badge", "menu", "compliance", "compliance", 67, true},
 	{"profile", "个人中心", "/profile", "profile/index", "user", "menu", "system", "", 90, true},
 }
 
@@ -172,7 +204,7 @@ var roles = []roleDef{
 	{
 		Code: "sys_admin", Name: "系统管理员", Description: "负责组织、用户、菜单与运行维护，不得授权与查看审计",
 		Permissions: []string{
-			"auth:me", "auth:logout", "auth:password",
+			"auth:me", "auth:logout", "auth:password", "auth:totp:manage", "auth:session:revoke-all",
 			"system:user:list", "system:user:create", "system:user:update", "system:user:status", "system:user:reset-password",
 			"system:role:list", "system:menu:list",
 			"system:dept:list", "system:dept:create", "system:dept:update", "system:dept:delete",
@@ -184,13 +216,16 @@ var roles = []roleDef{
 			"data:field:view", "data:field:list", "data:masking:view", "data:masking:list",
 			"system:database:view", "system:database:list", "system:database:create", "system:database:update",
 			"system:database:delete", "system:database:test", "system:database:migration:read",
+			"authz:scope:view", "authz:relation:view", "authz:resource:view",
+			"account:governance:view", "account:governance:scan", "account:governance:handle",
+			"compliance:baseline:view", "compliance:assessment:view",
 		},
-		Menus: []string{"dashboard", "system", "system:user", "system:role", "system:menu", "system:dept", "system:position", "system:session", "system:config", "system:license", "system:database", "crypto", "crypto:key", "crypto:cert", "crypto:device", "data", "data:field", "data:masking", "profile"},
+		Menus: []string{"dashboard", "system", "system:user", "system:role", "system:menu", "system:dept", "system:position", "system:session", "system:config", "system:license", "system:database", "crypto", "crypto:key", "crypto:cert", "crypto:device", "data", "data:field", "data:masking", "security", "security:totp", "security:accounts", "security:data-scope", "compliance", "compliance:self-check", "profile"},
 	},
 	{
 		Code: "sec_admin", Name: "安全管理员", Description: "负责角色授权与安全策略，不得查看审计",
 		Permissions: []string{
-			"auth:me", "auth:logout", "auth:password",
+			"auth:me", "auth:logout", "auth:password", "auth:totp:manage", "auth:totp:policy", "auth:session:revoke-all",
 			"system:user:list", "system:user:assign-role",
 			"system:role:list", "system:role:create", "system:role:update", "system:role:delete", "system:role:grant",
 			"system:menu:list", "system:dept:list", "system:position:list",
@@ -204,22 +239,31 @@ var roles = []roleDef{
 			"data:field:view", "data:field:list", "data:field:create", "data:field:update", "data:field:delete",
 			"data:field:validate", "data:masking:view", "data:masking:list", "data:masking:create",
 			"data:masking:update", "data:masking:delete", "data:masking:preview",
+			"authz:scope:view", "authz:scope:manage", "authz:relation:view", "authz:resource:view", "authz:decision:check",
+			"account:governance:view", "account:governance:scan", "account:governance:handle",
+			"compliance:baseline:view", "compliance:assessment:view", "compliance:assessment:create",
+			"compliance:assessment:update", "compliance:assessment:complete", "compliance:evidence:collect",
+			"compliance:evidence:export", "compliance:package:verify", "compliance:na:approve",
 		},
-		Menus: []string{"dashboard", "system", "system:user", "system:role", "system:menu", "system:dept", "system:position", "system:config", "system:license", "crypto", "crypto:key", "crypto:cert", "crypto:device", "crypto:approval", "data", "data:field", "data:masking", "profile"},
+		Menus: []string{"dashboard", "system", "system:user", "system:role", "system:menu", "system:dept", "system:position", "system:config", "system:license", "crypto", "crypto:key", "crypto:cert", "crypto:device", "crypto:approval", "data", "data:field", "data:masking", "security", "security:totp", "security:accounts", "security:data-scope", "compliance", "compliance:self-check", "compliance:evidence", "profile"},
 	},
 	{
 		Code: "aud_admin", Name: "审计员", Description: "只读审计与链校验，不得维护用户与授权",
 		Permissions: []string{
-			"auth:me", "auth:logout", "auth:password",
+			"auth:me", "auth:logout", "auth:password", "auth:totp:manage",
 			"audit:event:list", "audit:event:read", "audit:event:export", "audit:verify", "audit:anchor:list",
 			"audit:archive:list", "audit:archive:read", "audit:archive:create", "audit:archive:verify",
 			"audit:policy:read", "audit:policy:update",
+			"authz:relation:view", "authz:resource:view",
+			"account:governance:view",
+			"compliance:baseline:view", "compliance:assessment:view", "compliance:evidence:export",
+			"compliance:package:verify",
 		},
-		Menus: []string{"dashboard", "audit", "audit:event", "audit:verify", "audit:archive", "profile"},
+		Menus: []string{"dashboard", "audit", "audit:event", "audit:verify", "audit:archive", "compliance", "compliance:self-check", "compliance:evidence", "profile"},
 	},
 	{
 		Code: "biz_user", Name: "业务用户", Description: "默认业务访问角色",
-		Permissions: []string{"auth:me", "auth:logout", "auth:password"},
+		Permissions: []string{"auth:me", "auth:logout", "auth:password", "auth:totp:manage", "auth:session:revoke-all"},
 		Menus:       []string{"dashboard", "profile"},
 	},
 }
@@ -246,6 +290,13 @@ var configDefaults = []struct {
 	{"audit.archive_max_batch", "50000", "单次归档最大事件数"},
 	{"system.version", "1.0.0-M2", "产品版本"},
 	{"system.bootstrap_completed", "0", "初始超级管理员是否完成降权"},
+	{"security.totp.enabled", "true", "双因子 TOTP 能力开关，默认不强制"},
+	{"security.totp.default_required", "false", "新角色是否默认要求 TOTP"},
+	{"security.totp.challenge_minutes", "5", "口令通过后二次校验挑战有效期（分钟）"},
+	{"security.totp.max_attempts", "5", "TOTP 连续失败锁定阈值"},
+	{"security.totp.window", "1", "TOTP 允许的时间窗口步数"},
+	{"security.governance.long_unused_days", "180", "长期未登录判定天数"},
+	{"compliance.baseline_version", "baseline-v1.0", "合规自检基线版本"},
 }
 
 // Run seeds permissions, menus, roles, mappings and baseline configuration.
@@ -373,6 +424,17 @@ func Run(ctx context.Context, db gdb.DB, d dialect.Dialect) error {
 			VALUES (?, ?, '', '', ?, ?, '[]', 'server', 1, 1, 'seed', ?, ?)`+maskUpsert,
 			m.Name, m.Target, m.Before, m.After, now, now); err != nil {
 			return fmt.Errorf("seed masking rule %s: %w", m.Name, err)
+		}
+	}
+	itemUpsert := d.UpsertClause([]string{"id"},
+		[]string{"category", "title", "requirement", "evidence_method", "mandatory", "weight", "baseline_version", "sort"})
+	for _, it := range baseline.Items() {
+		if _, err := db.Exec(ctx, `INSERT INTO sys_compliance_item
+			(id, category, title, requirement, evidence_method, mandatory, weight, baseline_version, sort)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`+itemUpsert,
+			it.ID, it.Category, it.Title, it.Requirement, it.EvidenceMethod,
+			d.Boolean(it.Mandatory), it.Weight, baseline.Version, it.ID); err != nil {
+			return fmt.Errorf("seed compliance item %d: %w", it.ID, err)
 		}
 	}
 	deptUpsert := d.UpsertClause([]string{"code"}, []string{"name"})

@@ -73,6 +73,10 @@ var (
 	CryptoSoftForbidden   = &Error{Code: "CRYPTO_SOFT_FORBIDDEN", Message: "生产模式禁止使用软件密码模块", Status: http.StatusInternalServerError}
 	SM2DecryptFailed      = &Error{Code: "SM2_DECRYPT_FAILED", Message: "口令密文解析失败", Status: http.StatusBadRequest}
 
+	TOTPInvalid            = &Error{Code: "TOTP_INVALID", Message: "动态口令错误或已被使用", Status: http.StatusUnauthorized}
+	TOTPChallengeExpired   = &Error{Code: "TOTP_CHALLENGE_EXPIRED", Message: "二次校验挑战已失效，请重新登录", Status: http.StatusUnauthorized}
+	TOTPEnrollmentRequired = &Error{Code: "TOTP_ENROLLMENT_REQUIRED", Message: "当前角色要求绑定 TOTP，请先完成绑定", Status: http.StatusForbidden}
+
 	AuditChainBroken = &Error{Code: "AUDIT_CHAIN_BROKEN", Message: "审计链校验失败", Status: http.StatusConflict}
 	AuditImmutable   = &Error{Code: "AUDIT_IMMUTABLE", Message: "审计记录只追加，不允许删除或修改", Status: http.StatusMethodNotAllowed}
 	SodViolation     = &Error{Code: "SOD_VIOLATION", Message: "违反三员分立职责互斥规则", Status: http.StatusForbidden}

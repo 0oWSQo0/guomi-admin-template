@@ -107,11 +107,46 @@ type UserFilter struct {
 	Status     string
 	Offset     int
 	Limit      int
+	// Scope applies row-level data permission. A nil scope means unrestricted
+	// (caller already resolved that the principal holds an "all" scope).
+	Scope *ScopeFilter
+}
+
+// ScopeFilter is a resolved row-level data range. When All is false only the
+// listed departments plus the optional self account are visible.
+type ScopeFilter struct {
+	All        bool
+	DeptIDs    []int64
+	SelfUserID int64
+}
+
+func (f *ScopeFilter) condition(where *[]string, args *[]any) {
+	if f == nil || f.All {
+		return
+	}
+	clauses := []string{}
+	if len(f.DeptIDs) > 0 {
+		placeholders := strings.TrimRight(strings.Repeat("?,", len(f.DeptIDs)), ",")
+		clauses = append(clauses, "dept_id IN ("+placeholders+")")
+		for _, id := range f.DeptIDs {
+			*args = append(*args, id)
+		}
+	}
+	if f.SelfUserID > 0 {
+		clauses = append(clauses, "id = ?")
+		*args = append(*args, f.SelfUserID)
+	}
+	if len(clauses) == 0 {
+		*where = append(*where, "1=0")
+		return
+	}
+	*where = append(*where, "("+strings.Join(clauses, " OR ")+")")
 }
 
 func (s *Store) ListUsers(ctx context.Context, f UserFilter) ([]entity.User, int, error) {
 	where := []string{"1=1"}
 	args := []any{}
+	f.Scope.condition(&where, &args)
 	keywords := []string{}
 	if f.Keyword != "" {
 		keywords = append(keywords, "username LIKE ?", "display_name LIKE ?")
@@ -210,7 +245,7 @@ func (s *Store) UpdatePassword(ctx context.Context, q Querier, id int64, hash st
 
 func (s *Store) UserRoles(ctx context.Context, userID int64) ([]entity.Role, error) {
 	var roles []entity.Role
-	err := s.DB.GetScan(ctx, &roles, `SELECT r.id, r.parent_id, r.code, r.name, r.description, r.builtin, r.status, r.created_at, r.updated_at
+	err := s.DB.GetScan(ctx, &roles, `SELECT r.id, r.parent_id, r.code, r.name, r.description, r.builtin, r.status, r.totp_required, r.created_at, r.updated_at
 		FROM sys_role r JOIN sys_user_role ur ON ur.role_id = r.id WHERE ur.user_id = ? ORDER BY r.id`, userID)
 	return roles, err
 }
@@ -226,7 +261,7 @@ func (s *Store) UserRolesBatch(ctx context.Context, userIDs []int64) (map[int64]
 	for _, id := range userIDs {
 		args = append(args, id)
 	}
-	rows, err := s.DB.GetAll(ctx, `SELECT ur.user_id, r.id, r.parent_id, r.code, r.name, r.description, r.builtin, r.status, r.created_at, r.updated_at
+	rows, err := s.DB.GetAll(ctx, `SELECT ur.user_id, r.id, r.parent_id, r.code, r.name, r.description, r.builtin, r.status, r.totp_required, r.created_at, r.updated_at
 		FROM sys_role r JOIN sys_user_role ur ON ur.role_id = r.id WHERE ur.user_id IN (`+placeholders+`) ORDER BY r.id`, args...)
 	if err != nil {
 		return nil, err
@@ -237,7 +272,8 @@ func (s *Store) UserRolesBatch(ctx context.Context, userIDs []int64) (map[int64]
 			ID: row["id"].Int64(), ParentID: row["parent_id"].Int64(), Code: row["code"].String(),
 			Name: row["name"].String(), Description: row["description"].String(),
 			Builtin: row["builtin"].Bool(), Status: row["status"].String(),
-			CreatedAt: row["created_at"].Time(), UpdatedAt: row["updated_at"].Time(),
+			TOTPRequired: row["totp_required"].Bool(),
+			CreatedAt:    row["created_at"].Time(), UpdatedAt: row["updated_at"].Time(),
 		}
 		out[uid] = append(out[uid], r)
 	}

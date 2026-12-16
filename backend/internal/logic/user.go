@@ -65,9 +65,13 @@ func (l *Logic) ListUsers(ctx context.Context, p *authctx.Principal, keyword str
 	}
 	offset, limit := normalizePage(page, size)
 	phoneIndex, emailIndex := l.searchIndexes(keyword)
+	scope, _, err := l.resolveDataScope(ctx, p)
+	if err != nil {
+		return nil, err
+	}
 	users, total, err := store.ListUsers(ctx, dao.UserFilter{
 		Keyword: strings.TrimSpace(keyword), PhoneIndex: phoneIndex, EmailIndex: emailIndex,
-		DeptID: deptID, Status: status, Offset: offset, Limit: limit,
+		DeptID: deptID, Status: status, Offset: offset, Limit: limit, Scope: scope,
 	})
 	if err != nil {
 		return nil, errcode.Internal.Wrap(err)
@@ -109,6 +113,17 @@ func (l *Logic) GetUser(ctx context.Context, p *authctx.Principal, id int64) (*U
 		return nil, errcode.Internal.Wrap(err)
 	}
 	if user == nil {
+		return nil, errcode.NotFound
+	}
+	allowed, err := l.scopeAllowsUser(ctx, p, user)
+	if err != nil {
+		return nil, err
+	}
+	if !allowed {
+		ev := failed(consts.ActionAccessDenied, "user", idStr(id))
+		ev.RiskLevel = consts.RiskMedium
+		ev.Detail = map[string]any{"reason": "data_scope", "userId": id}
+		l.record(ctx, ev)
 		return nil, errcode.NotFound
 	}
 	roles, err := store.UserRoles(ctx, id)

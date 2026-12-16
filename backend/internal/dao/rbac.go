@@ -14,7 +14,7 @@ import (
 
 func (s *Store) RoleByID(ctx context.Context, id int64) (*entity.Role, error) {
 	var r entity.Role
-	err := s.DB.GetScan(ctx, &r, `SELECT id, parent_id, code, name, description, builtin, status, created_at, updated_at
+	err := s.DB.GetScan(ctx, &r, `SELECT id, parent_id, code, name, description, builtin, status, totp_required, created_at, updated_at
 		FROM sys_role WHERE id = ?`, id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -30,7 +30,7 @@ func (s *Store) RoleByID(ctx context.Context, id int64) (*entity.Role, error) {
 
 func (s *Store) RoleByCode(ctx context.Context, code string) (*entity.Role, error) {
 	var r entity.Role
-	err := s.DB.GetScan(ctx, &r, `SELECT id, parent_id, code, name, description, builtin, status, created_at, updated_at
+	err := s.DB.GetScan(ctx, &r, `SELECT id, parent_id, code, name, description, builtin, status, totp_required, created_at, updated_at
 		FROM sys_role WHERE code = ?`, code)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -46,7 +46,7 @@ func (s *Store) RoleByCode(ctx context.Context, code string) (*entity.Role, erro
 
 func (s *Store) ListRoles(ctx context.Context) ([]entity.Role, error) {
 	var out []entity.Role
-	err := s.DB.GetScan(ctx, &out, `SELECT id, parent_id, code, name, description, builtin, status, created_at, updated_at
+	err := s.DB.GetScan(ctx, &out, `SELECT id, parent_id, code, name, description, builtin, status, totp_required, created_at, updated_at
 		FROM sys_role ORDER BY id`)
 	return out, err
 }
@@ -354,4 +354,53 @@ func (s *Store) CountUsersInPosition(ctx context.Context, id int64) (int, error)
 		return 0, err
 	}
 	return v.Int(), nil
+}
+
+// RolePermissionMapping is one role-permission edge.
+type RolePermissionMapping struct {
+	RoleID         int64  `orm:"role_id"`
+	PermissionCode string `orm:"code"`
+}
+
+// AllRolePermissions returns every role-permission edge for the resource map.
+func (s *Store) AllRolePermissions(ctx context.Context) ([]RolePermissionMapping, error) {
+	rows, err := s.DB.GetAll(ctx, `SELECT rp.role_id, p.code FROM sys_role_permission rp
+		JOIN sys_permission p ON p.id = rp.permission_id ORDER BY rp.role_id, p.code`)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]RolePermissionMapping, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, RolePermissionMapping{RoleID: row["role_id"].Int64(), PermissionCode: row["code"].String()})
+	}
+	return out, nil
+}
+
+// RelationUser is a compact principal in an authorization relation.
+type RelationUser struct {
+	ID          int64  `json:"id"`
+	Username    string `json:"username"`
+	DisplayName string `json:"displayName"`
+	Status      string `json:"status"`
+}
+
+// UsersByRoleID lists the accounts holding a role (cap applied).
+func (s *Store) UsersByRoleID(ctx context.Context, roleID int64, limit int) ([]RelationUser, error) {
+	if limit <= 0 {
+		limit = 50
+	}
+	rows, err := s.DB.GetAll(ctx, `SELECT u.id, u.username, u.display_name, u.status
+		FROM sys_user u JOIN sys_user_role ur ON ur.user_id = u.id
+		WHERE ur.role_id = ? ORDER BY u.id LIMIT ?`, roleID, limit)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]RelationUser, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, RelationUser{
+			ID: row["id"].Int64(), Username: row["username"].String(),
+			DisplayName: row["display_name"].String(), Status: row["status"].String(),
+		})
+	}
+	return out, nil
 }

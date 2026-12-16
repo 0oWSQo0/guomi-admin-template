@@ -20,6 +20,7 @@ import (
 
 	"gmcms.local/server/internal/app"
 	"gmcms.local/server/internal/logic"
+	"gmcms.local/server/internal/pkg/compliancepkg"
 	"gmcms.local/server/internal/pkg/config"
 	"gmcms.local/server/internal/pkg/cryptosvc"
 	"gmcms.local/server/internal/pkg/dialect"
@@ -58,11 +59,13 @@ func run(args []string) error {
 		return cryptoRotate(args)
 	case "data-encrypt":
 		return dataEncrypt(args)
+	case "compliance-verify":
+		return complianceVerify(args)
 	case "version":
 		fmt.Printf("gm_cms %s (schema %s)\n", app.Version, migrations.CurrentVersion())
 		return nil
 	default:
-		return fmt.Errorf("未知命令 %q，可用命令: serve|migrate|install-token|audit-verify|audit-archive|crypto-status|crypto-rotate|data-encrypt|version", command)
+		return fmt.Errorf("未知命令 %q，可用命令: serve|migrate|install-token|audit-verify|audit-archive|crypto-status|crypto-rotate|data-encrypt|compliance-verify|version", command)
 	}
 }
 
@@ -276,6 +279,40 @@ func installToken(args []string) error {
 	}
 	fmt.Println(token)
 	fmt.Fprintf(os.Stderr, "有效期至 %s\n", expires.Local().Format(time.RFC3339))
+	return nil
+}
+
+// complianceVerify checks a COMP-04 evidence package offline (SM3 digest and
+// SM2 signature). It needs the same audit signing key, not a database.
+func complianceVerify(args []string) error {
+	fs := flag.NewFlagSet("compliance-verify", flag.ExitOnError)
+	path := fs.String("file", "", "证据包 JSON 文件路径")
+	cfg, err := loadConfig(fs, args)
+	if err != nil {
+		return err
+	}
+	initLogger(cfg.Log.Level)
+	if strings.TrimSpace(*path) == "" {
+		return errors.New("必须指定 -file")
+	}
+	raw, err := os.ReadFile(*path)
+	if err != nil {
+		return fmt.Errorf("读取证据包失败: %w", err)
+	}
+	env, err := compliancepkg.ParseEnvelope(raw)
+	if err != nil {
+		return fmt.Errorf("解析证据包失败: %w", err)
+	}
+	crypto, err := cryptosvc.New(cfg.Crypto, cfg.Server.Env)
+	if err != nil {
+		return err
+	}
+	result := compliancepkg.Verify(crypto, env)
+	out, _ := json.MarshalIndent(result, "", "  ")
+	fmt.Println(string(out))
+	if !result.Valid {
+		return fmt.Errorf("证据包校验失败: %s", result.Reason)
+	}
 	return nil
 }
 

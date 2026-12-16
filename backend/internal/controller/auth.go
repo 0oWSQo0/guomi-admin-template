@@ -20,15 +20,22 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, r, err)
 		return
 	}
-	maxAge := int(time.Until(result.ExpiresAt).Seconds())
+	if result.Token != "" {
+		setSessionCookie(w, result.Token, result.ExpiresAt)
+	}
+	writeOK(w, r, result)
+}
+
+// setSessionCookie keeps login and second-factor completion consistent.
+func setSessionCookie(w http.ResponseWriter, token string, expiresAt time.Time) {
+	maxAge := int(time.Until(expiresAt).Seconds())
 	if maxAge < 0 {
 		maxAge = 0
 	}
 	http.SetCookie(w, &http.Cookie{
-		Name: logic.SessionCookie, Value: result.Token, Path: "/", HttpOnly: true,
+		Name: logic.SessionCookie, Value: token, Path: "/", HttpOnly: true,
 		SameSite: http.SameSiteStrictMode, MaxAge: maxAge,
 	})
-	writeOK(w, r, result)
 }
 
 // Logout serves POST /api/v1/auth/logout.

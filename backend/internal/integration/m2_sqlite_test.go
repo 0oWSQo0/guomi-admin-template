@@ -166,8 +166,8 @@ func TestM2SQLiteProfile(t *testing.T) {
 	if err != nil {
 		t.Fatalf("schema version: %v", err)
 	}
-	if !strings.HasPrefix(version.String(), "0005") {
-		t.Fatalf("expected schema 0005, got %q", version.String())
+	if !strings.HasPrefix(version.String(), "0006") {
+		t.Fatalf("expected schema 0006, got %q", version.String())
 	}
 
 	// A role that can list users but must see masked personal information.
@@ -545,7 +545,7 @@ func TestM2ContractSurface(t *testing.T) {
 			Version string `json:"version"`
 		} `json:"applied"`
 	}](t, h.must("GET", fmt.Sprintf("/api/v1/databases/%d/migrations", database.ID), token, nil, http.StatusOK).Data)
-	if migrations.SchemaVersion != "0005" || len(migrations.Applied) != 5 {
+	if migrations.SchemaVersion != "0006" || len(migrations.Applied) != 6 {
 		t.Fatalf("迁移版本查询错误: %+v", migrations)
 	}
 	h.must("DELETE", fmt.Sprintf("/api/v1/databases/%d", database.ID), token, nil, http.StatusOK)
