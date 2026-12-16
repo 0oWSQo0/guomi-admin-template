@@ -22,6 +22,7 @@ import (
 	"gmcms.local/server/internal/app"
 	"gmcms.local/server/internal/logic"
 	"gmcms.local/server/internal/modules"
+	_ "gmcms.local/server/internal/modules/example"
 	"gmcms.local/server/internal/pkg/compliancepkg"
 	"gmcms.local/server/internal/pkg/config"
 	"gmcms.local/server/internal/pkg/cryptosvc"

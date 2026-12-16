@@ -10,6 +10,57 @@ import (
 	"gmcms.local/server/internal/pkg/httpx"
 )
 
+// ListCryptoAlerts serves GET /api/v1/crypto/alerts (D-08).
+func (h *Handler) ListCryptoAlerts(w http.ResponseWriter, r *http.Request) {
+	query := r.URL.Query()
+	items, err := h.L.ListCryptoAlerts(h.ctx(r), query.Get("status"), query.Get("severity"), query.Get("type"))
+	if err != nil {
+		httpx.Error(w, r, err)
+		return
+	}
+	writeOK(w, r, items)
+}
+
+// AcknowledgeCryptoAlert serves POST /api/v1/crypto/alerts/{id}/ack.
+func (h *Handler) AcknowledgeCryptoAlert(w http.ResponseWriter, r *http.Request) {
+	p, err := h.principal(r)
+	if err != nil {
+		httpx.Error(w, r, err)
+		return
+	}
+	id, err := pathInt64(r, "id")
+	if err != nil {
+		httpx.Error(w, r, err)
+		return
+	}
+	view, err := h.L.AcknowledgeCryptoAlert(h.ctx(r), p, id)
+	if err != nil {
+		httpx.Error(w, r, err)
+		return
+	}
+	writeOK(w, r, view)
+}
+
+// CloseCryptoAlert serves POST /api/v1/crypto/alerts/{id}/close.
+func (h *Handler) CloseCryptoAlert(w http.ResponseWriter, r *http.Request) {
+	p, err := h.principal(r)
+	if err != nil {
+		httpx.Error(w, r, err)
+		return
+	}
+	id, err := pathInt64(r, "id")
+	if err != nil {
+		httpx.Error(w, r, err)
+		return
+	}
+	view, err := h.L.CloseCryptoAlert(h.ctx(r), p, id)
+	if err != nil {
+		httpx.Error(w, r, err)
+		return
+	}
+	writeOK(w, r, view)
+}
+
 // CryptoStatus serves GET /api/v1/crypto/status.
 func (h *Handler) CryptoStatus(w http.ResponseWriter, r *http.Request) {
 	status, err := h.L.CryptoStatus(h.ctx(r))

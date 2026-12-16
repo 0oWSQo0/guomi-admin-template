@@ -207,6 +207,26 @@ type Certificate struct {
 	RevokeReason      string     `json:"revokeReason" orm:"revoke_reason"`
 }
 
+// CryptoAlert is one password-service alert (device, certificate or key).
+type CryptoAlert struct {
+	ID             int64      `json:"id" orm:"id"`
+	Type           string     `json:"type" orm:"alert_type"`
+	Severity       string     `json:"severity" orm:"severity"`
+	Title          string     `json:"title" orm:"title"`
+	Message        string     `json:"message" orm:"message"`
+	SourceType     string     `json:"sourceType" orm:"source_type"`
+	SourceID       int64      `json:"sourceId" orm:"source_id"`
+	SourceName     string     `json:"sourceName" orm:"source_name"`
+	Status         string     `json:"status" orm:"status"`
+	OccurredAt     time.Time  `json:"occurredAt" orm:"occurred_at"`
+	AcknowledgedBy string     `json:"acknowledgedBy,omitempty" orm:"acknowledged_by"`
+	AcknowledgedAt *time.Time `json:"acknowledgedAt,omitempty" orm:"acknowledged_at"`
+	ClosedBy       string     `json:"closedBy,omitempty" orm:"closed_by"`
+	ClosedAt       *time.Time `json:"closedAt,omitempty" orm:"closed_at"`
+	CreatedAt      time.Time  `json:"createdAt" orm:"created_at"`
+	UpdatedAt      time.Time  `json:"updatedAt" orm:"updated_at"`
+}
+
 // AuditArchive is a sealed, immutable segment of the audit chain.
 type AuditArchive struct {
 	ID          int64     `json:"id" orm:"id"`

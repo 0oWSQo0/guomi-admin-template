@@ -41,6 +41,7 @@ components:
         details: {}
     InstallStatus:
       type: object
+      required: [installed, version, tokenRequired, sourceAllowed, plaintextPasswordAllowed, sm2PublicKey, requiredDatabase, requiredOs, minimumSchema]
       properties:
         installed: {type: boolean}
         version: {type: string}
@@ -217,6 +218,88 @@ components:
         readonly: {type: boolean}
         encrypted: {type: boolean}
         isDefault: {type: boolean}
+    CryptoAlertSeverity:
+      type: string
+      enum: [critical, high, medium, low]
+    CryptoAlertType:
+      type: string
+      enum: [device_disconnect, device_degraded, cert_expiring, quota_exceeded, key_rotation_due]
+    CryptoAlertStatus:
+      type: string
+      enum: [open, acknowledged, closed]
+    CryptoAlertSourceType:
+      type: string
+      enum: [device, certificate, key]
+    CryptoAlert:
+      type: object
+      required: [id, type, severity, title, message, sourceType, sourceId, sourceName, occurredAt, status]
+      properties:
+        id: {type: integer, format: int64}
+        type: {$ref: '#/components/schemas/CryptoAlertType'}
+        severity: {$ref: '#/components/schemas/CryptoAlertSeverity'}
+        title: {type: string}
+        message: {type: string}
+        sourceType: {$ref: '#/components/schemas/CryptoAlertSourceType'}
+        sourceId: {type: integer, format: int64}
+        sourceName: {type: string}
+        occurredAt: {type: string, format: date-time}
+        status: {$ref: '#/components/schemas/CryptoAlertStatus'}
+        acknowledgedBy: {type: string}
+        acknowledgedAt: {type: string, format: date-time}
+        closedBy: {type: string}
+        closedAt: {type: string, format: date-time}
+    CryptoAlertList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/CryptoAlert'}
+    ModuleRouteInfo:
+      type: object
+      required: [module, method, pattern, permission]
+      properties:
+        module: {type: string}
+        method: {type: string}
+        pattern: {type: string}
+        permission: {type: string}
+    ModuleMenuInfo:
+      type: object
+      required: [code, name, path]
+      properties:
+        code: {type: string}
+        parent: {type: string}
+        name: {type: string}
+        path: {type: string}
+    ModuleInfo:
+      type: object
+      required: [id, name, permissions, routes, menus]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        permissions:
+          type: array
+          items: {type: string}
+        routes:
+          type: array
+          items: {$ref: '#/components/schemas/ModuleRouteInfo'}
+        menus:
+          type: array
+          items: {$ref: '#/components/schemas/ModuleMenuInfo'}
+    ModuleList:
+      type: object
+      required: [modules]
+      properties:
+        modules:
+          type: array
+          items: {$ref: '#/components/schemas/ModuleInfo'}
+    ModuleRouteList:
+      type: object
+      required: [routes]
+      properties:
+        routes:
+          type: array
+          items: {$ref: '#/components/schemas/ModuleRouteInfo'}
 paths:
   /api/v1/contract:
     get:
@@ -1029,6 +1112,41 @@ paths:
   /api/v1/crypto/status:
     get:
       summary: 密码服务健康与降级状态
+      responses:
+        "200": {description: OK}
+  /api/v1/crypto/alerts:
+    get:
+      summary: 密码告警列表（设备/证书/密钥）
+      parameters:
+        - {name: status, in: query, schema: {$ref: '#/components/schemas/CryptoAlertStatus'}}
+        - {name: severity, in: query, schema: {$ref: '#/components/schemas/CryptoAlertSeverity'}}
+        - {name: type, in: query, schema: {$ref: '#/components/schemas/CryptoAlertType'}}
+      responses:
+        "200": {description: OK}
+  /api/v1/crypto/alerts/{id}/ack:
+    post:
+      summary: 确认受理密码告警（open -> acknowledged）
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+        "409": {description: 仅待处理告警可确认}
+  /api/v1/crypto/alerts/{id}/close:
+    post:
+      summary: 关闭密码告警（open/acknowledged -> closed）
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+        "409": {description: 告警已关闭}
+  /api/v1/modules:
+    get:
+      summary: 已注册业务模块清单（BL-023，含权限、路由与菜单）
+      responses:
+        "200": {description: OK}
+  /api/v1/modules/routes:
+    get:
+      summary: 已注册业务模块路由清单
       responses:
         "200": {description: OK}
   /api/v1/crypto/keys:

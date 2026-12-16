@@ -17,10 +17,10 @@ type Route struct {
 
 // Menu is one navigation entry contributed by a module.
 type Menu struct {
-	Code   string
-	Parent string
-	Name   string
-	Path   string
+	Code   string `json:"code"`
+	Parent string `json:"parent,omitempty"`
+	Name   string `json:"name"`
+	Path   string `json:"path"`
 }
 
 // Module describes a registered business module.

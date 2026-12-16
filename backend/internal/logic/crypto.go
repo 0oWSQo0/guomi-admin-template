@@ -3,6 +3,7 @@ package logic
 import (
 	"context"
 	"crypto/x509"
+	"fmt"
 	"strings"
 	"time"
 
@@ -384,6 +385,16 @@ func (l *Logic) WarnExpiringCertificates(ctx context.Context) (int, error) {
 		ev.RiskLevel = consts.RiskMedium
 		ev.Detail = map[string]any{"id": c.ID, "name": c.Name, "usage": c.Usage, "notAfter": c.NotAfter}
 		l.record(ctx, ev)
+		severity := AlertSeverityMedium
+		if c.NotAfter.Before(time.Now().UTC().AddDate(0, 0, 7)) {
+			severity = AlertSeverityHigh
+		}
+		_, _ = l.RaiseCryptoAlert(ctx, RaiseCryptoAlertInput{
+			Type: AlertTypeCertExpiring, Severity: severity,
+			Title:      "证书即将到期：" + c.Name,
+			Message:    fmt.Sprintf("证书 %s 将于 %s 到期，请及时续期或更换", c.Name, c.NotAfter.UTC().Format(time.RFC3339)),
+			SourceType: AlertSourceCertificate, SourceID: c.ID, SourceName: c.Name,
+		})
 		if err := store.MarkCertificateWarned(ctx, c.ID, time.Now().UTC()); err != nil {
 			return 0, errcode.Internal.Wrap(err)
 		}
@@ -421,6 +432,13 @@ func (l *Logic) RecordHealthChange(healthy bool, reason string) {
 	ev.RiskLevel = risk
 	ev.Detail = map[string]any{"reason": reason}
 	l.Record(context.Background(), ev)
+	if !healthy {
+		_, _ = l.RaiseCryptoAlert(context.Background(), RaiseCryptoAlertInput{
+			Type: AlertTypeDeviceDegraded, Severity: AlertSeverityCritical,
+			Title: "密码服务降级：" + l.Crypto.Provider(), Message: reason,
+			SourceType: AlertSourceDevice, SourceName: l.Crypto.Provider(),
+		})
+	}
 }
 
 // RenewCertificateInput replaces certificate material while keeping its usage.

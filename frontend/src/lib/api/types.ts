@@ -1,7 +1,27 @@
 /**
  * 与 backend/contracts/openapi.yaml（1.0.0-RC3）及后端 DTO 对齐的类型。
- * 密码告警仍由开发 mock 提供，其余 M2-S1 类型均以后端当前路由与 DTO 为准。
+ * 契约内 DTO 一律从 contract.generated 重导出（BL-005/BL-068/D-11），不要手写。
  */
+
+// 由 openapi.yaml 生成，禁止手写重复定义（防漂移测试会失败）。
+export type {
+  ChangePasswordInput,
+  CryptoAlert,
+  CryptoAlertList,
+  CryptoAlertSeverity,
+  CryptoAlertSourceType,
+  CryptoAlertStatus,
+  CryptoAlertType,
+  DBInput,
+  InstallStatus,
+  LoginInput,
+  ModuleInfo,
+  ModuleList,
+  ModuleMenuInfo,
+  ModuleRouteInfo,
+  ModuleRouteList,
+  RoleInput,
+} from './contract.generated'
 
 export type Envelope<T> = {
   code: string
@@ -24,33 +44,11 @@ export type PageResult<T> = {
   items: T[]
 }
 
-export type InstallStatus = {
-  installed: boolean
-  version: string
-  tokenRequired: boolean
-  sourceAllowed: boolean
-  plaintextPasswordAllowed: boolean
-  sm2PublicKey: string
-  requiredDatabase: string
-  requiredOs: string
-  minimumSchema: string
-}
-
 export type VersionInfo = {
   version?: string
   schema?: string
   builtAt?: string
   [key: string]: unknown
-}
-
-export type DBInput = {
-  host: string
-  port: number
-  name: string
-  user: string
-  passwordCipher?: string
-  password?: string
-  charset?: 'utf8mb4'
 }
 
 export type DBTestResult = {
@@ -126,12 +124,6 @@ export type Profile = {
   lastLoginAt?: string
 }
 
-export type LoginInput = {
-  username: string
-  passwordCipher?: string
-  password?: string
-}
-
 export type LoginResult = {
   token: string
   expiresAt: string
@@ -148,13 +140,6 @@ export type LoginResult = {
   totpEnrollmentRequired?: boolean
   /** P-09：登录响应直接下发合并后的布局与 ETag */
   layout?: LayoutBootstrap
-}
-
-export type ChangePasswordInput = {
-  oldPasswordCipher?: string
-  newPasswordCipher?: string
-  oldPassword?: string
-  newPassword?: string
 }
 
 export type UserView = {
@@ -208,13 +193,6 @@ export type RoleView = {
   totpRequired?: boolean
   permissions?: string[]
   menuIds?: number[]
-}
-
-export type RoleInput = {
-  code?: string
-  name?: string
-  description?: string
-  parentId?: number
 }
 
 export type PermissionItem = {
@@ -469,30 +447,6 @@ export type CryptoStatus = CryptoHealth & {
   certificates: number
   expiringCertificates: number
   activeVersions: Record<string, number>
-}
-
-export type CryptoAlertSeverity = 'critical' | 'high' | 'medium' | 'low'
-export type CryptoAlertType =
-  | 'device_disconnect'
-  | 'device_degraded'
-  | 'cert_expiring'
-  | 'quota_exceeded'
-  | 'key_rotation_due'
-export type CryptoAlertStatus = 'open' | 'acknowledged' | 'closed'
-
-export type CryptoAlert = {
-  id: number
-  type: CryptoAlertType
-  severity: CryptoAlertSeverity
-  title: string
-  message: string
-  sourceType: 'device' | 'certificate' | 'key'
-  sourceId: number
-  sourceName: string
-  occurredAt: string
-  status: CryptoAlertStatus
-  acknowledgedBy?: string
-  acknowledgedAt?: string
 }
 
 export type DataFieldLevel = 'public' | 'internal' | 'sensitive' | 'core'

@@ -56,11 +56,55 @@ func Routes() ([]string, error) {
 	return out, nil
 }
 
+// schemaNode is the subset of JSON Schema used by openapi.yaml.
+type schemaNode struct {
+	Type                 string                 `yaml:"type"`
+	Format               string                 `yaml:"format"`
+	Enum                 []any                  `yaml:"enum"`
+	Ref                  string                 `yaml:"$ref"`
+	Items                *schemaNode            `yaml:"items"`
+	Properties           map[string]*schemaNode `yaml:"properties"`
+	Required             []string               `yaml:"required"`
+	AdditionalProperties any                    `yaml:"additionalProperties"`
+	Nullable             bool                   `yaml:"nullable"`
+	Description          string                 `yaml:"description"`
+}
+
+// Schemas returns the component schema names, sorted.
+func Schemas() ([]string, error) {
+	doc, err := parseSchemas()
+	if err != nil {
+		return nil, err
+	}
+	names := make([]string, 0, len(doc))
+	for name := range doc {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	return names, nil
+}
+
+func parseSchemas() (map[string]*schemaNode, error) {
+	var doc struct {
+		Components struct {
+			Schemas map[string]*schemaNode `yaml:"schemas"`
+		} `yaml:"components"`
+	}
+	if err := yaml.Unmarshal(spec, &doc); err != nil {
+		return nil, err
+	}
+	return doc.Components.Schemas, nil
+}
+
 // GeneratedTS renders the TypeScript module consumed by the frontend. It is
 // produced from openapi.yaml, never hand-edited, so a contract change that is
 // not synced fails TestGeneratedTSInSync.
 func GeneratedTS() ([]byte, error) {
 	routes, err := Routes()
+	if err != nil {
+		return nil, err
+	}
+	schemas, err := parseSchemas()
 	if err != nil {
 		return nil, err
 	}
@@ -74,6 +118,123 @@ func GeneratedTS() ([]byte, error) {
 		fmt.Fprintf(&buf, "  %q,\n", route)
 	}
 	buf.WriteString("] as const\n\n")
-	buf.WriteString("export type ApiRoute = (typeof API_ROUTES)[number]\n")
+	buf.WriteString("export type ApiRoute = (typeof API_ROUTES)[number]\n\n")
+	buf.WriteString("// DTOs generated from components.schemas. Import these instead of\n// hand-writing request/response types (BL-005 / BL-068 / D-11).\n")
+	names := make([]string, 0, len(schemas))
+	for name := range schemas {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		emitSchema(&buf, name, schemas[name])
+	}
 	return buf.Bytes(), nil
+}
+
+func emitSchema(buf *bytes.Buffer, name string, node *schemaNode) {
+	if node == nil {
+		fmt.Fprintf(buf, "export type %s = unknown\n\n", name)
+		return
+	}
+	if len(node.Enum) > 0 && node.Type != "object" {
+		fmt.Fprintf(buf, "export type %s = %s\n\n", name, tsEnum(node))
+		return
+	}
+	if node.Ref != "" {
+		fmt.Fprintf(buf, "export type %s = %s\n\n", name, tsType(node, ""))
+		return
+	}
+	if node.Type == "object" || len(node.Properties) > 0 {
+		fmt.Fprintf(buf, "export interface %s %s\n\n", name, tsObject(node, ""))
+		return
+	}
+	fmt.Fprintf(buf, "export type %s = %s\n\n", name, tsType(node, ""))
+}
+
+func tsEnum(node *schemaNode) string {
+	parts := make([]string, 0, len(node.Enum))
+	for _, v := range node.Enum {
+		switch value := v.(type) {
+		case string:
+			parts = append(parts, fmt.Sprintf("%q", value))
+		case nil:
+			parts = append(parts, "null")
+		default:
+			parts = append(parts, fmt.Sprint(value))
+		}
+	}
+	return strings.Join(parts, " | ")
+}
+
+func tsRefName(ref string) string {
+	parts := strings.Split(ref, "/")
+	return parts[len(parts)-1]
+}
+
+func tsType(node *schemaNode, indent string) string {
+	if node == nil {
+		return "unknown"
+	}
+	out := ""
+	switch {
+	case node.Ref != "":
+		out = tsRefName(node.Ref)
+	case len(node.Enum) > 0:
+		out = tsEnum(node)
+	case node.Type == "array":
+		item := tsType(node.Items, indent)
+		if strings.Contains(item, " | ") {
+			item = "(" + item + ")"
+		}
+		out = item + "[]"
+	case node.Type == "object" || len(node.Properties) > 0:
+		out = tsObject(node, indent)
+	case node.Type == "integer" || node.Type == "number":
+		out = "number"
+	case node.Type == "boolean":
+		out = "boolean"
+	case node.Type == "string":
+		out = "string"
+	default:
+		out = "unknown"
+	}
+	if node.Nullable && out != "unknown" {
+		out += " | null"
+	}
+	return out
+}
+
+func tsObject(node *schemaNode, indent string) string {
+	if len(node.Properties) == 0 {
+		return "Record<string, unknown>"
+	}
+	required := map[string]bool{}
+	for _, name := range node.Required {
+		required[name] = true
+	}
+	names := make([]string, 0, len(node.Properties))
+	for name := range node.Properties {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	inner := indent + "  "
+	var b strings.Builder
+	b.WriteString("{\n")
+	for _, name := range names {
+		prop := node.Properties[name]
+		optional := "?"
+		if required[name] {
+			optional = ""
+		}
+		fmt.Fprintf(&b, "%s%s%s: %s\n", inner, tsPropName(name), optional, tsType(prop, inner))
+	}
+	b.WriteString(indent + "}")
+	return b.String()
+}
+
+func tsPropName(name string) string {
+	if regexp.MustCompile(`^[A-Za-z_$][A-Za-z0-9_$]*$`).MatchString(name) {
+		return name
+	}
+	return fmt.Sprintf("%q", name)
 }

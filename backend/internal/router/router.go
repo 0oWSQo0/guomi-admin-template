@@ -202,6 +202,9 @@ func (rt *Router) register() {
 	rt.secured("GET", "/api/v1/audit/archives/{id}/events", consts.PermAuditArchiveRead, h.QueryAuditArchive)
 
 	rt.secured("GET", "/api/v1/crypto/status", consts.PermCryptoStatus, h.CryptoStatus)
+	rt.secured("GET", "/api/v1/crypto/alerts", consts.PermCryptoAlertList, h.ListCryptoAlerts)
+	rt.secured("POST", "/api/v1/crypto/alerts/{id}/ack", consts.PermCryptoAlertAck, h.AcknowledgeCryptoAlert)
+	rt.secured("POST", "/api/v1/crypto/alerts/{id}/close", consts.PermCryptoAlertClose, h.CloseCryptoAlert)
 	rt.secured("GET", "/api/v1/crypto/keys", consts.PermCryptoKeyList, h.ListCryptoKeys)
 	rt.secured("POST", "/api/v1/crypto/keys/{purpose}/rotate", consts.PermCryptoKeyRotate, h.RotateCryptoKey)
 	rt.secured("POST", "/api/v1/crypto/keys/{purpose}/{version}/archive", consts.PermCryptoKeyArch, h.ArchiveCryptoKey)
@@ -297,6 +300,11 @@ func (rt *Router) register() {
 	rt.secured("GET", "/api/v1/business-init", consts.PermBusinessInitView, h.GetBusinessInit)
 	rt.secured("PUT", "/api/v1/business-init/steps/{key}", consts.PermBusinessInitUpdate, h.UpdateBusinessInitStep)
 	rt.secured("POST", "/api/v1/business-init/complete", consts.PermBusinessInitUpdate, h.CompleteBusinessInit)
+
+	// BL-023: the module registry is introspectable so a new module is added by
+	// registering it, never by editing the core router.
+	rt.secured("GET", "/api/v1/modules", consts.PermModuleView, h.ListModules)
+	rt.secured("GET", "/api/v1/modules/routes", consts.PermModuleView, h.ListModuleRoutes)
 }
 
 // authenticated enforces installation, session validity, password-change

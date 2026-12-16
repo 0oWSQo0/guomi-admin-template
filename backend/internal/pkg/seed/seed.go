@@ -6,10 +6,12 @@ package seed
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
 
+	"gmcms.local/server/internal/modules"
 	"gmcms.local/server/internal/pkg/baseline"
 	"gmcms.local/server/internal/pkg/consts"
 	"gmcms.local/server/internal/pkg/dialect"
@@ -71,6 +73,9 @@ var permissions = []permission{
 	{"audit:archive:read", "审计归档检索", "AUDIT", "api", "检索已归档审计事件（审计员）"},
 
 	{"crypto:status:read", "密码服务状态", "CRYPTO", "api", "查看密码服务健康与降级状态"},
+	{"crypto:alert:list", "密码告警查看", "CRYPTO", "api", "查看密码设备、证书与密钥告警（D-08）"},
+	{"crypto:alert:ack", "密码告警确认", "CRYPTO", "api", "确认已受理的密码告警"},
+	{"crypto:alert:close", "密码告警关闭", "CRYPTO", "api", "关闭已处置的密码告警"},
 	{"crypto:key:list", "密钥台账查看", "CRYPTO", "api", "查看密钥版本与状态（不含密钥值）"},
 	{"crypto:key:rotate", "密钥轮换", "CRYPTO", "api", "轮换工作密钥或签名密钥"},
 	{"crypto:key:archive", "密钥归档", "CRYPTO", "api", "归档历史密钥版本"},
@@ -168,6 +173,7 @@ var permissions = []permission{
 
 	{"system:business-init:view", "业务初始化查看", "SYS", "api", "查看业务初始化向导状态"},
 	{"system:business-init:update", "业务初始化操作", "SYS", "api", "推进或完成业务初始化向导"},
+	{"system:module:view", "模块注册查看", "SYS", "api", "查看已注册业务模块与路由清单（BL-023）"},
 }
 
 var menus = []menu{
@@ -190,6 +196,7 @@ var menus = []menu{
 	{"crypto:cert", "双证书管理", "/crypto/certificates", "crypto/certificates", "file-badge", "menu", "crypto", "crypto", 42, true},
 	{"crypto:device", "密码设备", "/crypto/devices", "crypto/devices", "cpu", "menu", "crypto", "crypto", 43, true},
 	{"crypto:approval", "轮换复核", "/crypto/approvals", "crypto/approvals", "user-check", "menu", "crypto", "crypto", 44, true},
+	{"crypto:alert", "告警处置", "/crypto/alerts", "crypto/alerts", "bell", "menu", "crypto", "crypto", 45, true},
 	{"data", "数据安全", "/data", "", "database", "dir", "data", "", 50, true},
 	{"data:field", "加密字段", "/data/fields", "data/fields", "lock", "menu", "data", "data", 51, true},
 	{"data:masking", "脱敏规则", "/data/masking", "data/masking", "eye-off", "menu", "data", "data", 52, true},
@@ -247,7 +254,8 @@ var roles = []roleDef{
 			"system:position:list", "system:position:create", "system:position:update", "system:position:delete",
 			"system:session:list", "system:session:revoke",
 			"system:config:read", "system:license:read", "system:user:sensitive",
-			"crypto:status:read", "crypto:key:list", "crypto:cert:list",
+			"system:module:view",
+			"crypto:status:read", "crypto:alert:list", "crypto:alert:ack", "crypto:alert:close", "crypto:key:list", "crypto:cert:list",
 			"crypto:device:view", "crypto:device:list",
 			"data:field:view", "data:field:list", "data:masking:view", "data:masking:list",
 			"system:database:view", "system:database:list", "system:database:create", "system:database:update",
@@ -263,7 +271,7 @@ var roles = []roleDef{
 			"system:layout:view", "system:layout:update",
 			"system:business-init:view", "system:business-init:update",
 		},
-		Menus: []string{"dashboard", "system", "system:user", "system:role", "system:menu", "system:dept", "system:position", "system:session", "system:config", "system:license", "system:database", "system:dictionary", "system:files", "system:import-export", "system:layout", "system:business-init", "crypto", "crypto:key", "crypto:cert", "crypto:device", "data", "data:field", "data:masking", "security", "security:totp", "security:accounts", "security:data-scope", "security:watermark", "compliance", "compliance:self-check", "profile"},
+		Menus: []string{"dashboard", "system", "system:user", "system:role", "system:menu", "system:dept", "system:position", "system:session", "system:config", "system:license", "system:database", "system:dictionary", "system:files", "system:import-export", "system:layout", "system:business-init", "crypto", "crypto:key", "crypto:cert", "crypto:device", "crypto:alert", "data", "data:field", "data:masking", "security", "security:totp", "security:accounts", "security:data-scope", "security:watermark", "compliance", "compliance:self-check", "profile"},
 	},
 	{
 		Code: "sec_admin", Name: "安全管理员", Description: "负责角色授权与安全策略，不得查看审计",
@@ -273,8 +281,9 @@ var roles = []roleDef{
 			"system:role:list", "system:role:create", "system:role:update", "system:role:delete", "system:role:grant",
 			"system:menu:list", "system:dept:list", "system:position:list",
 			"system:config:read", "system:config:update",
-			"system:license:read", "system:license:update",
-			"crypto:status:read", "crypto:key:list", "crypto:key:rotate", "crypto:key:archive", "crypto:key:destroy",
+			"system:license:read", "system:license:update", "system:module:view",
+			"crypto:status:read", "crypto:alert:list", "crypto:alert:ack", "crypto:alert:close",
+			"crypto:key:list", "crypto:key:rotate", "crypto:key:archive", "crypto:key:destroy",
 			"crypto:cert:list", "crypto:cert:create", "crypto:cert:revoke", "crypto:cert:renew",
 			"crypto:key:generate", "crypto:key:approve", "crypto:approval:list",
 			"crypto:device:view", "crypto:device:list", "crypto:device:create", "crypto:device:update",
@@ -292,7 +301,7 @@ var roles = []roleDef{
 			"system:dict:view", "system:layout:view", "system:layout:update", "system:layout:reset",
 			"system:business-init:view", "system:business-init:update",
 		},
-		Menus: []string{"dashboard", "system", "system:user", "system:role", "system:menu", "system:dept", "system:position", "system:config", "system:license", "system:layout", "system:business-init", "crypto", "crypto:key", "crypto:cert", "crypto:device", "crypto:approval", "data", "data:field", "data:masking", "security", "security:totp", "security:accounts", "security:data-scope", "security:watermark", "compliance", "compliance:self-check", "compliance:evidence", "profile"},
+		Menus: []string{"dashboard", "system", "system:user", "system:role", "system:menu", "system:dept", "system:position", "system:config", "system:license", "system:layout", "system:business-init", "crypto", "crypto:key", "crypto:cert", "crypto:device", "crypto:approval", "crypto:alert", "data", "data:field", "data:masking", "security", "security:totp", "security:accounts", "security:data-scope", "security:watermark", "compliance", "compliance:self-check", "compliance:evidence", "profile"},
 	},
 	{
 		Code: "aud_admin", Name: "审计员", Description: "只读审计与链校验，不得维护用户与授权",
@@ -303,13 +312,14 @@ var roles = []roleDef{
 			"audit:policy:read", "audit:policy:update",
 			"authz:relation:view", "authz:resource:view",
 			"account:governance:view",
+			"crypto:alert:list", "system:module:view",
 			"compliance:baseline:view", "compliance:assessment:view", "compliance:evidence:export",
 			"compliance:package:verify",
 			"export:request:view", "export:request:download",
 			"data:watermark:view", "system:dict:view", "system:file:view", "system:file:download",
 			"system:business-init:view",
 		},
-		Menus: []string{"dashboard", "audit", "audit:event", "audit:verify", "audit:archive", "compliance", "compliance:self-check", "compliance:evidence", "system:business-init", "profile"},
+		Menus: []string{"dashboard", "audit", "audit:event", "audit:verify", "audit:archive", "crypto:alert", "compliance", "compliance:self-check", "compliance:evidence", "system:business-init", "profile"},
 	},
 	{
 		Code: "biz_user", Name: "业务用户", Description: "默认业务访问角色",
@@ -368,6 +378,17 @@ func Run(ctx context.Context, db gdb.DB, d dialect.Dialect) error {
 			VALUES (?, ?, ?, ?, ?)`+permUpsert,
 			p.Code, p.Name, p.Module, p.Type, p.Description); err != nil {
 			return fmt.Errorf("seed permission %s: %w", p.Code, err)
+		}
+	}
+	// BL-023: business modules contribute their permission codes through the
+	// registry, so a new module never requires touching this seed list.
+	for _, mod := range modules.All() {
+		for _, code := range mod.Permissions {
+			if _, err := db.Exec(ctx, `INSERT INTO sys_permission (code, name, module, type, description)
+				VALUES (?, ?, ?, 'api', ?)`+permUpsert,
+				code, mod.Name+"-"+code, strings.ToUpper(mod.ID), "模块 "+mod.ID+" 注册的权限"); err != nil {
+				return fmt.Errorf("seed module permission %s: %w", code, err)
+			}
 		}
 	}
 	menuUpsert := d.UpsertClause([]string{"code"},
