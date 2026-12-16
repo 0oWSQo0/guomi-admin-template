@@ -1,5 +1,6 @@
 import {
   ChevronDown,
+  LayoutDashboard,
   LogOut,
   Monitor,
   Moon,
@@ -135,6 +136,9 @@ export function UserMenu() {
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={() => navigate('/profile')}>
           <UserRound /> 个人中心
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => navigate('/profile/workspace')}>
+          <LayoutDashboard /> 个人工作台
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => lock()}>
           <Moon /> 锁定会话

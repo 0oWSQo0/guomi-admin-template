@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 
 import { ForbiddenState } from '@/components/common/states'
@@ -25,8 +25,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { SchemaForm, useSchemaForm, type Schema } from '@/components/schema-form'
 import { api } from '@/lib/api/endpoints'
 import type { Dictionary, DictionaryItem } from '@/lib/api/types'
 import { formatDateTime } from '@/lib/utils'
@@ -34,35 +33,86 @@ import { usePermission } from '@/stores/auth'
 
 type Category = Dictionary['category']
 
-type TypeForm = {
-  code: string
-  name: string
-  category: Category
-  status: Dictionary['status']
-  description: string
-}
-type ItemForm = {
-  label: string
-  value: string
-  sort: string
-  status: DictionaryItem['status']
-  extra: string
-}
-
-const EMPTY_TYPE: TypeForm = {
-  code: '',
-  name: '',
-  category: 'business',
-  status: 'active',
-  description: '',
-}
-const EMPTY_ITEM: ItemForm = { label: '', value: '', sort: '10', status: 'active', extra: '' }
-
 const CATEGORY_LABEL: Record<Category, string> = {
   business: '业务',
   system: '系统',
   security: '安全',
 }
+
+/** 字典表单只由 schema 描述，页面不再手写字段与校验（SYS-09 / BL-036） */
+function dictionarySchema(editing: boolean): Schema {
+  return {
+    columns: 2,
+    fields: [
+      {
+        name: 'code',
+        label: '编码',
+        type: 'input',
+        required: true,
+        minLength: 3,
+        maxLength: 32,
+        disabled: editing,
+        placeholder: 'snake_case_code',
+        description: '创建后不可修改，业务侧按编码引用',
+        pattern: {
+          value: '^[a-z][a-z0-9_]*$',
+          message: '以小写字母开头，仅含小写字母、数字与下划线',
+        },
+      },
+      { name: 'name', label: '名称', type: 'input', required: true, maxLength: 64 },
+      {
+        name: 'category',
+        label: '分类',
+        type: 'select',
+        required: true,
+        options: (Object.keys(CATEGORY_LABEL) as Category[]).map((value) => ({
+          value,
+          label: CATEGORY_LABEL[value],
+        })),
+      },
+      { name: 'enabled', label: '启用', type: 'switch', description: '停用后该字典不再参与业务选项' },
+      {
+        name: 'description',
+        label: '说明',
+        type: 'textarea',
+        maxLength: 200,
+        span: 2,
+        placeholder: '用途与取值范围',
+      },
+    ],
+  }
+}
+
+const DICTIONARY_INITIAL = {
+  code: '',
+  name: '',
+  category: 'business',
+  enabled: true,
+  description: '',
+}
+
+const dictionaryItemSchema: Schema = {
+  columns: 2,
+  fields: [
+    { name: 'label', label: '标签', type: 'input', required: true, maxLength: 64 },
+    {
+      name: 'value',
+      label: '值',
+      type: 'input',
+      required: true,
+      maxLength: 64,
+      pattern: {
+        value: '^[A-Za-z0-9_.:-]+$',
+        message: '仅允许字母、数字与 _ . : -',
+      },
+    },
+    { name: 'sort', label: '排序', type: 'number', min: 0, max: 9999 },
+    { name: 'enabled', label: '启用', type: 'switch', description: '停用后不参与选项渲染' },
+    { name: 'extra', label: '扩展', type: 'input', maxLength: 200, span: 2, placeholder: 'JSON 或备注，可选' },
+  ],
+}
+
+const ITEM_INITIAL = { label: '', value: '', sort: 10, enabled: true, extra: '' }
 
 type DeleteTarget = { kind: 'type' | 'item'; id: number; itemId?: number; label: string }
 
@@ -73,10 +123,11 @@ export function DictionaryPage() {
   const [keyword, setKeyword] = useState('')
   const [typeOpen, setTypeOpen] = useState(false)
   const [editingType, setEditingType] = useState<Dictionary | null>(null)
-  const [typeForm, setTypeForm] = useState<TypeForm>(EMPTY_TYPE)
+  const typeSchema = useMemo(() => dictionarySchema(Boolean(editingType)), [editingType])
+  const typeForm = useSchemaForm(typeSchema, DICTIONARY_INITIAL)
   const [itemOpen, setItemOpen] = useState(false)
   const [editingItem, setEditingItem] = useState<DictionaryItem | null>(null)
-  const [itemForm, setItemForm] = useState<ItemForm>(EMPTY_ITEM)
+  const itemForm = useSchemaForm(dictionaryItemSchema, ITEM_INITIAL)
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null)
 
   const allowed = can('system:dict:view')
@@ -105,21 +156,18 @@ export function DictionaryPage() {
   }
 
   const saveType = useMutation({
-    mutationFn: () =>
-      editingType
-        ? api.dictionaries.update(editingType.id, {
-            name: typeForm.name.trim(),
-            category: typeForm.category,
-            status: typeForm.status,
-            description: typeForm.description.trim(),
-          })
-        : api.dictionaries.create({
-            code: typeForm.code.trim(),
-            name: typeForm.name.trim(),
-            category: typeForm.category,
-            status: typeForm.status,
-            description: typeForm.description.trim(),
-          }),
+    mutationFn: () => {
+      const values = typeForm.values
+      const payload = {
+        name: String(values.name).trim(),
+        category: String(values.category) as Category,
+        status: (values.enabled === true ? 'active' : 'disabled') as Dictionary['status'],
+        description: String(values.description ?? '').trim(),
+      }
+      return editingType
+        ? api.dictionaries.update(editingType.id, payload)
+        : api.dictionaries.create({ ...payload, code: String(values.code).trim() })
+    },
     onSuccess: (data) => {
       toast.success(editingType ? '字典已更新' : '字典已创建')
       setTypeOpen(false)
@@ -131,22 +179,19 @@ export function DictionaryPage() {
   })
 
   const saveItem = useMutation({
-    mutationFn: () =>
-      editingItem
-        ? api.dictionaries.updateItem(activeId!, editingItem.id, {
-            label: itemForm.label.trim(),
-            value: itemForm.value.trim(),
-            sort: Number(itemForm.sort) || 10,
-            status: itemForm.status,
-            extra: itemForm.extra.trim(),
-          })
-        : api.dictionaries.createItem(activeId!, {
-            label: itemForm.label.trim(),
-            value: itemForm.value.trim(),
-            sort: Number(itemForm.sort) || 10,
-            status: itemForm.status,
-            extra: itemForm.extra.trim(),
-          }),
+    mutationFn: () => {
+      const values = itemForm.values
+      const payload = {
+        label: String(values.label).trim(),
+        value: String(values.value).trim(),
+        sort: Number(values.sort) || 10,
+        status: (values.enabled === true ? 'active' : 'disabled') as DictionaryItem['status'],
+        extra: String(values.extra ?? '').trim(),
+      }
+      return editingItem
+        ? api.dictionaries.updateItem(activeId!, editingItem.id, payload)
+        : api.dictionaries.createItem(activeId!, payload)
+    },
     onSuccess: () => {
       toast.success(editingItem ? '字典项已更新' : '字典项已创建')
       setItemOpen(false)
@@ -177,18 +222,18 @@ export function DictionaryPage() {
 
   const openCreateType = () => {
     setEditingType(null)
-    setTypeForm(EMPTY_TYPE)
+    typeForm.reset(DICTIONARY_INITIAL)
     saveType.reset()
     setTypeOpen(true)
   }
 
   const openEditType = (row: Dictionary) => {
     setEditingType(row)
-    setTypeForm({
+    typeForm.reset({
       code: row.code,
       name: row.name,
       category: row.category,
-      status: row.status,
+      enabled: row.status === 'active',
       description: row.description,
     })
     saveType.reset()
@@ -197,18 +242,18 @@ export function DictionaryPage() {
 
   const openCreateItem = () => {
     setEditingItem(null)
-    setItemForm(EMPTY_ITEM)
+    itemForm.reset(ITEM_INITIAL)
     saveItem.reset()
     setItemOpen(true)
   }
 
   const openEditItem = (row: DictionaryItem) => {
     setEditingItem(row)
-    setItemForm({
+    itemForm.reset({
       label: row.label,
       value: row.value,
-      sort: String(row.sort),
-      status: row.status,
+      sort: row.sort,
+      enabled: row.status === 'active',
       extra: row.extra,
     })
     saveItem.reset()
@@ -412,86 +457,17 @@ export function DictionaryPage() {
           <DialogHeader>
             <DialogTitle>{editingType ? '编辑字典' : '新建字典'}</DialogTitle>
           </DialogHeader>
-          <div className="space-y-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="dict-code" className="text-[11px] text-muted-foreground">
-                编码
-              </Label>
-              <Input
-                id="dict-code"
-                className="font-mono"
-                value={typeForm.code}
-                disabled={Boolean(editingType)}
-                placeholder="snake_case_code"
-                onChange={(event) => setTypeForm((prev) => ({ ...prev, code: event.target.value }))}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="dict-name" className="text-[11px] text-muted-foreground">
-                名称
-              </Label>
-              <Input
-                id="dict-name"
-                value={typeForm.name}
-                onChange={(event) => setTypeForm((prev) => ({ ...prev, name: event.target.value }))}
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label className="text-[11px] text-muted-foreground">分类</Label>
-                <Select
-                  value={typeForm.category}
-                  onValueChange={(value) => setTypeForm((prev) => ({ ...prev, category: value as Category }))}
-                >
-                  <SelectTrigger aria-label="分类">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {(Object.keys(CATEGORY_LABEL) as Category[]).map((value) => (
-                      <SelectItem key={value} value={value}>
-                        {CATEGORY_LABEL[value]}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-[11px] text-muted-foreground">状态</Label>
-                <Select
-                  value={typeForm.status}
-                  onValueChange={(value) =>
-                    setTypeForm((prev) => ({ ...prev, status: value as Dictionary['status'] }))
-                  }
-                >
-                  <SelectTrigger aria-label="状态">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="active">启用</SelectItem>
-                    <SelectItem value="disabled">停用</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="dict-description" className="text-[11px] text-muted-foreground">
-                说明
-              </Label>
-              <Input
-                id="dict-description"
-                value={typeForm.description}
-                onChange={(event) => setTypeForm((prev) => ({ ...prev, description: event.target.value }))}
-              />
-            </div>
-          </div>
+          <SchemaForm schema={typeSchema} form={typeForm} idPrefix="dict-type" disabled={saveType.isPending} />
           <DialogFooter>
             <Button variant="outline" size="sm" onClick={() => setTypeOpen(false)}>
               取消
             </Button>
             <Button
               size="sm"
-              disabled={saveType.isPending || !typeForm.name.trim() || (!editingType && !typeForm.code.trim())}
-              onClick={() => saveType.mutate()}
+              disabled={saveType.isPending}
+              onClick={() => {
+                if (typeForm.validate()) saveType.mutate()
+              }}
             >
               {saveType.isPending ? '保存中…' : '保存'}
             </Button>
@@ -504,79 +480,17 @@ export function DictionaryPage() {
           <DialogHeader>
             <DialogTitle>{editingItem ? '编辑字典项' : '新增字典项'}</DialogTitle>
           </DialogHeader>
-          <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="dict-item-label" className="text-[11px] text-muted-foreground">
-                  标签
-                </Label>
-                <Input
-                  id="dict-item-label"
-                  value={itemForm.label}
-                  onChange={(event) => setItemForm((prev) => ({ ...prev, label: event.target.value }))}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="dict-item-value" className="text-[11px] text-muted-foreground">
-                  值
-                </Label>
-                <Input
-                  id="dict-item-value"
-                  className="font-mono"
-                  value={itemForm.value}
-                  onChange={(event) => setItemForm((prev) => ({ ...prev, value: event.target.value }))}
-                />
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="dict-item-sort" className="text-[11px] text-muted-foreground">
-                  排序
-                </Label>
-                <Input
-                  id="dict-item-sort"
-                  type="number"
-                  value={itemForm.sort}
-                  onChange={(event) => setItemForm((prev) => ({ ...prev, sort: event.target.value }))}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-[11px] text-muted-foreground">状态</Label>
-                <Select
-                  value={itemForm.status}
-                  onValueChange={(value) =>
-                    setItemForm((prev) => ({ ...prev, status: value as DictionaryItem['status'] }))
-                  }
-                >
-                  <SelectTrigger aria-label="字典项状态">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="active">启用</SelectItem>
-                    <SelectItem value="disabled">停用</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="dict-item-extra" className="text-[11px] text-muted-foreground">
-                扩展
-              </Label>
-              <Input
-                id="dict-item-extra"
-                value={itemForm.extra}
-                onChange={(event) => setItemForm((prev) => ({ ...prev, extra: event.target.value }))}
-              />
-            </div>
-          </div>
+          <SchemaForm schema={dictionaryItemSchema} form={itemForm} idPrefix="dict-item" disabled={saveItem.isPending} />
           <DialogFooter>
             <Button variant="outline" size="sm" onClick={() => setItemOpen(false)}>
               取消
             </Button>
             <Button
               size="sm"
-              disabled={saveItem.isPending || !itemForm.label.trim() || !itemForm.value.trim()}
-              onClick={() => saveItem.mutate()}
+              disabled={saveItem.isPending}
+              onClick={() => {
+                if (itemForm.validate()) saveItem.mutate()
+              }}
             >
               {saveItem.isPending ? '保存中…' : '保存'}
             </Button>

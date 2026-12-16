@@ -105,6 +105,9 @@ const DatabaseSettingsPage = lazy(() =>
   import('@/pages/DatabaseSettings').then((module) => ({ default: module.DatabaseSettingsPage })),
 )
 const ProfilePage = lazy(() => import('@/pages/Profile').then((module) => ({ default: module.ProfilePage })))
+const WorkspacePage = lazy(() =>
+  import('@/pages/Workspace').then((module) => ({ default: module.WorkspacePage })),
+)
 const NotFoundPage = lazy(() =>
   import('@/pages/NotFound').then((module) => ({ default: module.NotFoundPage })),
 )
@@ -296,6 +299,7 @@ function AppRoutes() {
               <Route path="/system/branding" element={<BrandingPage />} />
               <Route path="/system/business-init" element={<BusinessInitPage />} />
               <Route path="/profile" element={<ProfilePage />} />
+              <Route path="/profile/workspace" element={<WorkspacePage />} />
             </Route>
           </Route>
           <Route path="*" element={<NotFoundPage />} />

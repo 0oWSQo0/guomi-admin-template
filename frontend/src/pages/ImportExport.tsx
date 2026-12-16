@@ -19,6 +19,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { SavedViewBar } from '@/components/views/SavedViewBar'
 import { Textarea } from '@/components/ui/textarea'
 import { ApiError } from '@/lib/api/client'
 import { api } from '@/lib/api/endpoints'
@@ -61,7 +62,6 @@ export function ImportExportPage() {
   const profile = useAuthStore((state) => state.profile)
   const queryClient = useQueryClient()
   const [tab, setTab] = useState<'exports' | 'imports'>('exports')
-  const [scope, setScope] = useState<'mine' | 'pending'>('mine')
 
   const exportAllowed = can('export:request:view')
   const importAllowed = can('system:import:view')
@@ -71,9 +71,14 @@ export function ImportExportPage() {
 
   const filters = usePersistentFilters('/system/import-export', {
     status: '',
+    scope: 'mine',
     page: 1,
     pageSize: 20,
   })
+  // 视图保存需要恢复分栏，scope 跟随页面筛选缓存；非审批人始终回到“我的申请”
+  const scope: 'mine' | 'pending' =
+    filters.filters.scope === 'pending' && canApprove ? 'pending' : 'mine'
+  const setScope = (value: 'mine' | 'pending') => filters.setFilter({ scope: value, page: 1 })
   // 申请人过滤只对当前会话有效，避免跨账号泄漏上一位审批人的过滤条件
   const [ownerInput, setOwnerInput] = useState('')
   const importFilters = usePersistentFilters('/system/import-export/imports', {
@@ -504,7 +509,6 @@ export function ImportExportPage() {
             onValueChange={(value) => {
               setScope(value as 'mine' | 'pending')
               setOwnerInput('')
-              filters.setFilter({ page: 1 })
             }}
           >
             <TabsList className="h-8">
@@ -555,6 +559,23 @@ export function ImportExportPage() {
           }}
           actions={exportActions.filter((action) => (scope === 'pending' ? action.id !== 'download' : action.id !== 'approve' && action.id !== 'reject'))}
           actionsWidth="w-28"
+          toolbar={
+            <SavedViewBar
+              pageKey="/system/import-export#exports"
+              pageTitle="导出审批"
+              path="/system/import-export"
+              state={{ ...filters.filters, owner: ownerInput }}
+              onApply={(next) => {
+                filters.setFilter({
+                  scope: next.scope === 'pending' ? 'pending' : 'mine',
+                  status: String(next.status ?? ''),
+                  page: Number(next.page) || 1,
+                  pageSize: Number(next.pageSize) || 20,
+                })
+                setOwnerInput(String(next.owner ?? ''))
+              }}
+            />
+          }
           footerNote={`服务端分页总数 ${exportsQuery.data?.total ?? 0} 条 · 批准后 24 小时内可下载带水印文件`}
         />
       </TabsContent>
