@@ -867,6 +867,8 @@ export type EvidenceVerification = {
 export type LayoutBootstrap = {
   /** 系统 < 角色 < 用户 逐字段合并后的布局 */
   layout: LayoutBootstrapLayout
+  /** 仅用户自身的增量覆盖字段（watermark 恒为强制开启）；角色默认变化仍会作用于未覆盖字段 */
+  userLayer?: LayoutBootstrapLayout
   version: string
   etag: string
   /** 例如 ["system","role:3","user"] */

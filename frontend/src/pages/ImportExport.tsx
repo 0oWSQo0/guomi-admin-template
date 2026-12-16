@@ -65,6 +65,7 @@ export function ImportExportPage() {
 
   const exportAllowed = can('export:request:view')
   const importAllowed = can('system:import:view')
+  const canApprove = can('export:request:approve')
   const canCreate = can('export:request:create')
   const canImport = can('system:import:create')
 
@@ -73,6 +74,8 @@ export function ImportExportPage() {
     page: 1,
     pageSize: 20,
   })
+  // 申请人过滤只对当前会话有效，避免跨账号泄漏上一位审批人的过滤条件
+  const [ownerInput, setOwnerInput] = useState('')
   const importFilters = usePersistentFilters('/system/import-export/imports', {
     page: 1,
     pageSize: 20,
@@ -101,11 +104,21 @@ export function ImportExportPage() {
   })
 
   const scopeStatus = scope === 'pending' ? 'pending' : filters.filters.status
+  const ownerFilter = scope === 'pending' && canApprove ? ownerInput.trim() : ''
   const exportsQuery = useQuery({
-    queryKey: ['export-requests', scopeStatus, filters.filters.page, filters.filters.pageSize],
+    queryKey: [
+      'export-requests',
+      scope,
+      scopeStatus,
+      ownerFilter,
+      filters.filters.page,
+      filters.filters.pageSize,
+    ],
     queryFn: () =>
       api.exports.list({
         status: scopeStatus || undefined,
+        mine: scope === 'mine' ? true : undefined,
+        owner: ownerFilter || undefined,
         page: Number(filters.filters.page),
         pageSize: Number(filters.filters.pageSize),
       }),
@@ -219,9 +232,7 @@ export function ImportExportPage() {
     return <ForbiddenState permission="export:request:view" />
   }
 
-  const rows = (exportsQuery.data?.items ?? []).filter((row) =>
-    scope === 'mine' ? row.requestedBy === profile?.username : row.requestedBy !== profile?.username,
-  )
+  const rows = exportsQuery.data?.items ?? []
 
   const statusFilters: FilterDef[] = [
     {
@@ -357,6 +368,20 @@ export function ImportExportPage() {
     },
   ]
 
+  const pendingFilters: FilterDef[] = [
+    {
+      kind: 'text',
+      id: 'owner',
+      label: '申请人',
+      placeholder: '按申请人账号过滤',
+      mono: true,
+    },
+  ]
+
+  const scopeFilters = scope === 'pending' ? (canApprove ? pendingFilters : undefined) : statusFilters
+  const scopeFilterValues: Record<string, string> =
+    scope === 'pending' ? { owner: ownerInput } : { status: filters.filters.status }
+
   const importColumns: ColumnDef<ImportJob>[] = [
     {
       id: 'file',
@@ -474,19 +499,28 @@ export function ImportExportPage() {
 
       <TabsContent value="exports" className="space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <Tabs value={scope} onValueChange={(value) => setScope(value as 'mine' | 'pending')}>
+          <Tabs
+            value={scope}
+            onValueChange={(value) => {
+              setScope(value as 'mine' | 'pending')
+              setOwnerInput('')
+              filters.setFilter({ page: 1 })
+            }}
+          >
             <TabsList className="h-8">
               <TabsTrigger value="mine" className="text-[12px]">
                 我的申请
               </TabsTrigger>
-              <TabsTrigger value="pending" className="text-[12px]">
-                待我审批
-              </TabsTrigger>
+              {canApprove && (
+                <TabsTrigger value="pending" className="text-[12px]">
+                  待我审批
+                </TabsTrigger>
+              )}
             </TabsList>
           </Tabs>
           <div className="text-[11px] text-muted-foreground">
             {scope === 'pending'
-              ? '仅展示他人提交的待审批申请，申请人不得自审。'
+              ? '展示待审批的导出申请，可按申请人过滤；本人提交的申请不可自审。'
               : '仅展示本人提交的导出申请与下载状态。'}
           </div>
         </div>
@@ -499,12 +533,19 @@ export function ImportExportPage() {
           error={exportsQuery.isError ? exportsQuery.error : undefined}
           onRetry={() => void exportsQuery.refetch()}
           empty={{ title: scope === 'pending' ? '没有待我审批的导出申请' : '还没有导出申请' }}
-          filters={scope === 'mine' ? statusFilters : undefined}
-          filterValues={{ status: filters.filters.status }}
+          filters={scopeFilters}
+          filterValues={scopeFilterValues}
           onFilterChange={(id, value) => {
             if (id === 'status') filters.setFilter({ status: value, page: 1 })
+            if (id === 'owner') {
+              setOwnerInput(value)
+              filters.setFilter({ page: 1 })
+            }
           }}
-          onFilterReset={() => filters.resetFilters()}
+          onFilterReset={() => {
+            setOwnerInput('')
+            filters.resetFilters()
+          }}
           pagination={{
             page: Number(filters.filters.page),
             pageSize: Number(filters.filters.pageSize),

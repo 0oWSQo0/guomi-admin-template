@@ -42,6 +42,15 @@ const MODE_LABEL: Record<LayoutConfig['layout'], string> = {
   mix: '混合',
 }
 
+/** 用户增量层是否覆盖了某个字段（userLayer 只含用户自定义项） */
+function hasUserOverride(userLayer: Record<string, unknown>, path: string) {
+  const [head, leaf] = path.split('.')
+  const value = leaf
+    ? (userLayer[head] as Record<string, unknown> | undefined)?.[leaf]
+    : userLayer[path]
+  return value !== undefined
+}
+
 type RoleRow = RoleLayoutView & { roleCode: string; roleName: string }
 
 type RoleDraft = {
@@ -92,6 +101,7 @@ export function LayoutSettingsPage() {
   const queryClient = useQueryClient()
   const config = useLayoutStore((state) => state.config)
   const sources = useLayoutStore((state) => state.sources)
+  const userLayer = useLayoutStore((state) => state.userLayer)
   const version = useLayoutStore((state) => state.version)
   const resetUserLayer = useLayoutStore((state) => state.resetUserLayer)
   const [editing, setEditing] = useState<RoleRow | null>(null)
@@ -180,17 +190,18 @@ export function LayoutSettingsPage() {
   })
 
   const priorityRows = useMemo(
-    () => [
-      ['布局模式', MODE_LABEL[config.layout]],
-      ['内容密度', config.density === 'compact' ? '紧凑' : '舒适'],
-      ['动效', { full: '完整', standard: '标准', off: '关闭' }[config.motion]],
-      ['侧栏宽度', `${config.sidebarWidth}px`],
-      ['侧栏配色', config.sidebarTheme === 'dark' ? '深色' : '随主题'],
-      ['默认收起侧栏', config.sidebarCollapsed ? '是' : '否'],
-      ['页签栏', config.tabs.enabled ? `${config.tabs.max} 个` : '关闭'],
-      ['页签持久化', config.tabs.persist ? '是' : '否'],
-      ['圆角', `${config.radius}px`],
-    ] as Array<[string, string]>,
+    () =>
+      [
+        ['布局模式', MODE_LABEL[config.layout], 'layout'],
+        ['内容密度', config.density === 'compact' ? '紧凑' : '舒适', 'density'],
+        ['动效', { full: '完整', standard: '标准', off: '关闭' }[config.motion], 'motion'],
+        ['侧栏宽度', `${config.sidebarWidth}px`, 'sidebarWidth'],
+        ['侧栏配色', config.sidebarTheme === 'dark' ? '深色' : '随主题', 'sidebarTheme'],
+        ['默认收起侧栏', config.sidebarCollapsed ? '是' : '否', 'sidebarCollapsed'],
+        ['页签栏', config.tabs.enabled ? `${config.tabs.max} 个` : '关闭', 'tabs.enabled'],
+        ['页签持久化', config.tabs.persist ? '是' : '否', 'tabs.persist'],
+        ['圆角', `${config.radius}px`, 'radius'],
+      ] as Array<[string, string, string]>,
     [config],
   )
 
@@ -320,20 +331,24 @@ export function LayoutSettingsPage() {
               </tr>
             </thead>
             <tbody>
-              {priorityRows.map(([label, value]) => (
-                <tr key={label} className="border-t border-border">
-                  <td className="px-3 py-1.5">{label}</td>
-                  <td className="px-3 py-1.5 font-medium">{value}</td>
-                  <td className="px-3 py-1.5">
-                    <Badge
-                      variant={sources.includes('user') ? 'success' : sources.some((item) => item.startsWith('role')) ? 'warning' : 'secondary'}
-                      className="font-normal"
-                    >
-                      {sources.includes('user') ? '用户偏好' : sources.some((item) => item.startsWith('role')) ? '角色默认' : '系统默认'}
-                    </Badge>
-                  </td>
-                </tr>
-              ))}
+              {priorityRows.map(([label, value, path]) => {
+                const overridden = hasUserOverride(userLayer, path)
+                const roleScoped = !overridden && sources.some((item) => item.startsWith('role'))
+                return (
+                  <tr key={label} className="border-t border-border">
+                    <td className="px-3 py-1.5">{label}</td>
+                    <td className="px-3 py-1.5 font-medium">{value}</td>
+                    <td className="px-3 py-1.5">
+                      <Badge
+                        variant={overridden ? 'success' : roleScoped ? 'warning' : 'secondary'}
+                        className="font-normal"
+                      >
+                        {overridden ? '用户偏好' : roleScoped ? '角色默认' : '系统默认'}
+                      </Badge>
+                    </td>
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
         </div>

@@ -31,7 +31,7 @@ function moduleLabel(module: string) {
 }
 
 function flattenMenus(nodes: MenuNode[]): MenuNode[] {
-  return nodes.flatMap((node) => [node, ...flattenMenus(node.children)])
+  return nodes.flatMap((node) => [node, ...flattenMenus(node.children ?? [])])
 }
 
 export function MenusPage() {

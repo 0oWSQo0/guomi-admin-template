@@ -625,8 +625,16 @@ export const api = {
   },
   exports: {
     templates: () => request<ExportTemplate[]>('/api/v1/exports/templates'),
-    list: (query: { status?: string; page?: number; pageSize?: number }) =>
-      request<ExportRequestList>('/api/v1/export-requests', { query }),
+    list: (query: { status?: string; mine?: boolean; owner?: string; page?: number; pageSize?: number }) =>
+      request<ExportRequestList>('/api/v1/export-requests', {
+        query: {
+          status: query.status,
+          mine: query.mine ? '1' : undefined,
+          owner: query.owner,
+          page: query.page,
+          pageSize: query.pageSize,
+        },
+      }),
     get: (id: number) => request<ExportRequest>(`/api/v1/export-requests/${id}`),
     create: (input: CreateExportRequestInput) =>
       request<ExportRequest>('/api/v1/export-requests', { method: 'POST', body: input }),

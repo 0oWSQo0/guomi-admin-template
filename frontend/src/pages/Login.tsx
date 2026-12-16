@@ -238,6 +238,9 @@ export function LoginPage({ allowPlaintext }: { allowPlaintext: boolean }) {
                   </Button>
                 ))}
               </div>
+              <div className="text-[10px] leading-relaxed text-muted-foreground">
+                演示账号需在后端执行 seed-demo 后才会存在；生产环境不写入默认账号。
+              </div>
               <div className="flex items-center justify-between text-[10px] text-muted-foreground">
                 <Link to="/install" className="underline-offset-2 hover:underline">
                   安装向导

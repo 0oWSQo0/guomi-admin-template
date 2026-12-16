@@ -222,9 +222,12 @@ export const useLayoutStore = create<LayoutState>((set, get) => ({
   applyBootstrap: (bootstrap) => {
     const sources = bootstrap.sources ?? []
     const config = fromServerLayout(bootstrap.layout)
+    // 优先使用服务端返回的用户增量层；旧响应无 userLayer 时回退到整快照
+    const userLayerSource =
+      bootstrap.userLayer ?? (sources.includes('user') ? bootstrap.layout : undefined)
     set({
       config,
-      userLayer: sources.includes('user') ? toFrontendLayer(bootstrap.layout) : {},
+      userLayer: userLayerSource ? toFrontendLayer(userLayerSource) : {},
       version: bootstrap.version,
       etag: bootstrap.etag,
       sources,
