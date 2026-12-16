@@ -1,0 +1,620 @@
+[
+ {
+  "id": "install_status",
+  "name": "安装状态可访问且未安装",
+  "ok": true,
+  "detail": "installed=False tokenRequired=True"
+ },
+ {
+  "id": "install_bad_token",
+  "name": "错误安装令牌被拒",
+  "ok": true,
+  "detail": "st=403 code=INSTALL_TOKEN_INVALID"
+ },
+ {
+  "id": "install_token_ok",
+  "name": "正确安装令牌校验通过",
+  "ok": true,
+  "detail": "st=200"
+ },
+ {
+  "id": "install_test_db",
+  "name": "向导“测试连接”对最小权限运行账号通过（ddlProbe=false）",
+  "ok": false,
+  "detail": "st=400 code=INSTALL_DB_FAILED data=null detail={\"reason\": \"运行账号缺少必要 DML 权限（需要 SELECT/INSERT/UPDATE/DELETE），当前授权: GRANT USAGE ON *.* TO `gm_app`@`127.0.0.1` IDENTIFIED BY PASSWORD '*DF12C66DF339F75472ACFB08F58F13BB2D6CCA35'\"}"
+ },
+ {
+  "id": "install_test_db_migrator",
+  "name": "迁移账号可完成测试连接（变通路径）",
+  "ok": false,
+  "detail": "st=400 code=INSTALL_DB_FAILED data=null"
+ },
+ {
+  "id": "install_run",
+  "name": "向导安装成功（运行账号 DML + schema 已最新）",
+  "ok": true,
+  "detail": "st=201 code=OK data={\"installed\": true, \"installId\": \"92bced1de934fc74dc268ff69f01ac24\", \"version\": \"1.0.0-RC4\", \"installedAt\": \"2026-12-16T07:16:38.962Z\", \"adminUser\": \"admin\", \"bootstrapRequired\": true}"
+ },
+ {
+  "id": "install_repeat",
+  "name": "重复安装被拒",
+  "ok": true,
+  "detail": "st=410 code=INSTALL_CLOSED"
+ },
+ {
+  "id": "install_token_invalidated",
+  "name": "安装完成后令牌失效",
+  "ok": true,
+  "detail": "st=410 code=INSTALL_CLOSED"
+ },
+ {
+  "id": "login_initial",
+  "name": "初始管理员登录成功且要求改密",
+  "ok": true,
+  "detail": "st=200 mustChangePassword=True"
+ },
+ {
+  "id": "login_bootstrap",
+  "name": "初始登录要求三员引导",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "id": "must_change_blocks_business",
+  "name": "未改密时业务接口 403 PASSWORD_CHANGE_REQUIRED",
+  "ok": true,
+  "detail": "st=403 code=PASSWORD_CHANGE_REQUIRED"
+ },
+ {
+  "id": "must_change_me_allowed",
+  "name": "未改密时 /auth/me 可访问",
+  "ok": true,
+  "detail": "st=200"
+ },
+ {
+  "id": "change_password",
+  "name": "强制改密成功",
+  "ok": true,
+  "detail": "st=200 code=OK"
+ },
+ {
+  "id": "relogin_after_change",
+  "name": "改密后登录不再要求改密",
+  "ok": true,
+  "detail": "mustChangePassword=False"
+ },
+ {
+  "id": "business_after_change",
+  "name": "改密后业务接口放行",
+  "ok": true,
+  "detail": "st=200 code=OK"
+ },
+ {
+  "id": "roles_seeded",
+  "name": "内置角色齐备",
+  "ok": true,
+  "detail": "roles=['aud_admin', 'biz_user', 'sec_admin', 'super_admin', 'sys_admin']"
+ },
+ {
+  "id": "seed_demo",
+  "name": "三员账号种子可执行",
+  "ok": true,
+  "detail": "rc=0 [\n  {\n    \"username\": \"sysadmin\",\n    \"displayName\": \"系统管理员\",\n    \"role\": \"sys_admin\",\n    \"action\": \"created\"\n  },\n  {\n    \"username\": \"secadmin\",\n  "
+ },
+ {
+  "id": "three_admins_login",
+  "name": "三员账号可登录",
+  "ok": true,
+  "detail": "[('sysadmin', 200, 'OK'), ('secadmin', 200, 'OK'), ('auditor', 200, 'OK')]"
+ },
+ {
+  "id": "bootstrap_complete",
+  "name": "三员就绪后完成引导",
+  "ok": true,
+  "detail": "st=200 code=OK"
+ },
+ {
+  "id": "bootstrap_demoted",
+  "name": "引导后初始账号仅保留 sys_admin",
+  "ok": true,
+  "detail": "roles=['sys_admin']"
+ },
+ {
+  "id": "sod_sys_no_audit",
+  "name": "系统管理员无审计查看权限",
+  "ok": true,
+  "detail": "st=403 code=PERMISSION_DENIED"
+ },
+ {
+  "id": "audit_read_aud",
+  "name": "审计员可查看审计",
+  "ok": true,
+  "detail": "st=200 code=OK"
+ },
+ {
+  "id": "org_seeded",
+  "name": "部门与岗位种子可用",
+  "ok": true,
+  "detail": "depts=1 positions=1"
+ },
+ {
+  "id": "org_create",
+  "name": "新增部门与岗位",
+  "ok": true,
+  "detail": "dept=2 position=2 st=201"
+ },
+ {
+  "id": "user_create",
+  "name": "系统管理员创建用户（无授权）",
+  "ok": true,
+  "detail": "st=201 code=OK id=5"
+ },
+ {
+  "id": "user_duplicate",
+  "name": "重复账号被拒（409）",
+  "ok": true,
+  "detail": "st=409 code=CONFLICT"
+ },
+ {
+  "id": "user_assign_role",
+  "name": "安全管理员授予业务角色",
+  "ok": true,
+  "detail": "st=200 code=OK"
+ },
+ {
+  "id": "sod_multi_role",
+  "name": "兼岗授权被拒（SOD_VIOLATION）",
+  "ok": true,
+  "detail": "st=403 code=SOD_VIOLATION"
+ },
+ {
+  "id": "role_custom",
+  "name": "自定义角色与权限授予",
+  "ok": true,
+  "detail": "role=6 grant=200/OK assign=200/OK"
+ },
+ {
+  "id": "field_encrypt_db",
+  "name": "手机号在库中为密文（v1.field_encrypt）",
+  "ok": true,
+  "detail": "cipher=v1.field_encrypt.1.UK3f7tOu2xHqaHIH2fGikllgFrHeh98Ev8lI0Qg4g55pbBlSumt"
+ },
+ {
+  "id": "blind_index",
+  "name": "手机号盲索引精确查询命中",
+  "ok": true,
+  "detail": "total=1"
+ },
+ {
+  "id": "blind_index_no_fuzzy",
+  "name": "手机号模糊查询不命中",
+  "ok": true,
+  "detail": "total=0"
+ },
+ {
+  "id": "viewer_login",
+  "name": "只读账号登录",
+  "ok": true,
+  "detail": "st=200 code=OK"
+ },
+ {
+  "id": "viewer_relogin",
+  "name": "只读账号完成首登改密",
+  "ok": true,
+  "detail": "st=200 mustChangePassword=False"
+ },
+ {
+  "id": "mask_low_privilege",
+  "name": "低权限用户列表返回脱敏值（无手机号明文）",
+  "ok": true,
+  "detail": "st=200 total=7 target={\"id\": 5, \"username\": \"rc4user\", \"displayName\": \"验****户\", \"email\": \"r***@example.com\", \"phone\": \"139****1234\", \"deptId\": 2, \"positionId\": 2, \"status\": \"active\", \"roles\": [{\"id\": 5,"
+ },
+ {
+  "id": "rbac_deny",
+  "name": "越权接口直调 403 PERMISSION_DENIED",
+  "ok": true,
+  "detail": "st=403 code=PERMISSION_DENIED"
+ },
+ {
+  "id": "data_scope_custom",
+  "name": "自定义部门范围生效（仅可见本部门用户）",
+  "ok": true,
+  "detail": "scope_st=200 total=1"
+ },
+ {
+  "id": "data_scope_total",
+  "name": "分页总数同步过滤",
+  "ok": true,
+  "detail": "total=1"
+ },
+ {
+  "id": "business_init_view",
+  "name": "业务初始化 5 步可查看",
+  "ok": true,
+  "detail": "st=200 steps=5 enforce=True"
+ },
+ {
+  "id": "business_init_guard",
+  "name": "未完成初始化时业务接口 403 BUSINESS_INIT_REQUIRED",
+  "ok": true,
+  "detail": "st=403 code=BUSINESS_INIT_REQUIRED"
+ },
+ {
+  "id": "business_init_complete",
+  "name": "业务初始化完成并解除限制",
+  "ok": true,
+  "detail": "st=200 completedAt=2026-12-16T07:16:43.887Z"
+ },
+ {
+  "id": "business_after_init",
+  "name": "初始化后业务接口放行",
+  "ok": true,
+  "detail": "st=200 code=OK"
+ },
+ {
+  "id": "crypto_alert_route",
+  "name": "GET /crypto/alerts 已注册（非 404）",
+  "ok": true,
+  "detail": "st=200 code=OK count=0"
+ },
+ {
+  "id": "cert_import",
+  "name": "导入 10 天有效期证书",
+  "ok": true,
+  "detail": "st=201 code=OK"
+ },
+ {
+  "id": "cert_expiring_list",
+  "name": "到期证书清单可查询",
+  "ok": true,
+  "detail": "items=1 warn=30"
+ },
+ {
+  "id": "modules_registry",
+  "name": "已注册模块清单包含 example",
+  "ok": true,
+  "detail": "st=200 ids=['example']"
+ },
+ {
+  "id": "modules_routes",
+  "name": "模块路由已挂载（无需改核心路由）",
+  "ok": true,
+  "detail": "st=200 routes=[{\"module\": \"example\", \"method\": \"GET\", \"pattern\": \"/api/v1/examples/contracts\", \"permission\": \"example:contract:view\"}, {\"module\": \"example\", \"method\": \"GET\", \"pattern\": \"/api/v1/examples/contracts/template\", \"permission\": \"example:contract:view\"}]"
+ },
+ {
+  "id": "module_route_live",
+  "name": "示例模块路由可达（非 404，权限受控）",
+  "ok": true,
+  "detail": "st=403 code=PERMISSION_DENIED"
+ },
+ {
+  "id": "module_menu",
+  "name": "模块菜单随注册下发（/examples）",
+  "ok": true,
+  "detail": "menus=['/examples', '/examples/contracts']"
+ },
+ {
+  "id": "contract_endpoint",
+  "name": "契约版本/摘要/路由数可查",
+  "ok": true,
+  "detail": "data={\"routes\": 169, \"sha256\": \"0b353bc015f9738b0fd463294ec7440621ccbafd4de7af3da411a610a9e55157\", \"specPath\": \"/openapi.yaml\", \"version\": \"1.0.0-RC4\"}"
+ },
+ {
+  "id": "openapi_served",
+  "name": "OpenAPI 文档可下载",
+  "ok": true,
+  "detail": "bytes=63843 sha=0b353bc015f9738b"
+ },
+ {
+  "id": "audit_model",
+  "name": "审计事件含 actor/traceId/seq",
+  "ok": true,
+  "detail": "st=200 n=5 keys=['action', 'actorId', 'actorName', 'actorRoles', 'detail', 'eventId', 'hash', 'ip', 'occurredAt']"
+ },
+ {
+  "id": "audit_verify",
+  "name": "审计链校验通过",
+  "ok": true,
+  "detail": "data={\"valid\": true, \"checked\": 33, \"fromSeq\": 1, \"toSeq\": 33, \"headChecked\": true, \"headSeq\": 33, \"externalAnchorChecked\": true, \"externalAnchorSeq\": 33, \"anchorsChecked\": 0, \"anchorsValid\": 0}"
+ },
+ {
+  "id": "audit_immutable",
+  "name": "删除审计被拒 405 AUDIT_IMMUTABLE",
+  "ok": true,
+  "detail": "st=405 code=AUDIT_IMMUTABLE"
+ },
+ {
+  "id": "audit_tamper_detect",
+  "name": "篡改审计后校验失败并定位",
+  "ok": true,
+  "detail": "data={\"valid\": false, \"checked\": 3, \"fromSeq\": 32, \"toSeq\": 34, \"brokenSeq\": 34, \"reason\": \"记录内容哈希不匹配（疑似被篡改）\", \"headChecked\": true, \"headSeq\": 34, \"externalAnchorChecked\": true, \"externalAnchorSeq\": 34, \"anchorsChecked\": 0, \"anchorsValid\": 0}"
+ },
+ {
+  "id": "audit_restore",
+  "name": "恢复后校验重新通过",
+  "ok": true,
+  "detail": "valid=True"
+ },
+ {
+  "id": "audit_summary",
+  "name": "审计汇总可用",
+  "ok": true,
+  "detail": "st=200"
+ },
+ {
+  "id": "audit_archive",
+  "name": "超期事件可归档",
+  "ok": true,
+  "detail": "st=200 archived=True events=5"
+ },
+ {
+  "id": "audit_archive_verify",
+  "name": "归档链验签通过",
+  "ok": true,
+  "detail": "st=200 valid=True"
+ },
+ {
+  "id": "config_audit_before_after",
+  "name": "配置变更审计含 before/after",
+  "ok": true,
+  "detail": "detail={\"after\": \"9\", \"before\": \"8\", \"key\": \"security.password.min_length\", \"value\": \"9\"}"
+ },
+ {
+  "id": "layout_etag",
+  "name": "布局引导 ETag 304",
+  "ok": true,
+  "detail": "st=200 second=304 etag=\"2a6730fc994297b9\""
+ },
+ {
+  "id": "export_templates",
+  "name": "导出模板清单可用",
+  "ok": true,
+  "detail": "resources=['users', 'roles', 'dictionaries']"
+ },
+ {
+  "id": "export_request",
+  "name": "导出申请创建成功",
+  "ok": true,
+  "detail": "st=201 code=OK id=1"
+ },
+ {
+  "id": "export_self_approve_denied",
+  "name": "申请人自审被拒 EXPORT_SELF_APPROVE",
+  "ok": true,
+  "detail": "st=403 code=EXPORT_SELF_APPROVE"
+ },
+ {
+  "id": "export_unapproved_denied",
+  "name": "未审批下载被拒",
+  "ok": true,
+  "detail": "st=403"
+ },
+ {
+  "id": "export_approve",
+  "name": "安全管理员审批通过",
+  "ok": true,
+  "detail": "st=200 status=approved"
+ },
+ {
+  "id": "export_download_watermark",
+  "name": "审批后下载成功且每行末列带水印",
+  "ok": true,
+  "detail": "st=200 data_rows=7 header_tail=导出水印 first_tail=安装管理员|admin|2026-12-16T07:16:46Z|127.0.0.1|69213f6a66fe275b"
+ },
+ {
+  "id": "export_watermark_persist",
+  "name": "删除表头后数据行水印仍在",
+  "ok": true,
+  "detail": "data_rows=7"
+ },
+ {
+  "id": "watermark_enforced",
+  "name": "水印策略强制生效且用户不可关闭",
+  "ok": true,
+  "detail": "data={\"enabled\": true, \"enforced\": true, \"userCanDisable\": false, \"exportForced\": true, \"matchedPermissionCodes\": [\"crypto:cert:list\", \"crypto:key:list\", \"export:request:view\", \"system:dept:list\", \"system:"
+ },
+ {
+  "id": "compliance_baseline",
+  "name": "64 项合规基线可查看",
+  "ok": true,
+  "detail": "total=64 mandatory=39 threshold=90"
+ },
+ {
+  "id": "compliance_mapping",
+  "name": "64/64 四项映射完整",
+  "ok": true,
+  "detail": "mapped=64/64"
+ },
+ {
+  "id": "assessment_create",
+  "name": "自检评估创建成功",
+  "ok": true,
+  "detail": "st=201 id=1"
+ },
+ {
+  "id": "evidence_collect",
+  "name": "证据自动采集成功",
+  "ok": true,
+  "detail": "st=200 data={\"assessmentId\": 1, \"blocks\": [{\"contentHash\": \"f12b7ca5deadb3d2bca8249c39ec3f44332b6a680fe375ba207cde47122b20a9\", \"id\": 1, \"name\": \"安全配置快照\", \"type\": "
+ },
+ {
+  "id": "assessment_complete",
+  "name": "自检完成并给出结论",
+  "ok": true,
+  "detail": "score=100 conclusion=passed"
+ },
+ {
+  "id": "assessment_mandatory_fail",
+  "name": "M 项不符合直接判定不通过",
+  "ok": true,
+  "detail": "score=98.44 conclusion=failed mandatoryFailed=1"
+ },
+ {
+  "id": "evidence_package_export",
+  "name": "证据包导出（payload+签名）",
+  "ok": true,
+  "detail": "st=200 keys=['algorithm', 'digest', 'payload', 'publicKey', 'signature'] file=/tmp/rc4/114/compliance/assessment-1.json"
+ },
+ {
+  "id": "evidence_verify",
+  "name": "证据包验签通过",
+  "ok": true,
+  "detail": "v={\"valid\": true, \"digestMatch\": true, \"signatureValid\": true, \"packageId\": \"cmp-1-1797405416\", \"assessmentId\": 1, \"generatedAt\": \"2026-12-16T07:16:56.962Z\", \"items\": 64, \"evidence\": 7, \"expectedDigest\": \"27cfc586e7171075266dc10effcd4055a416b31096586a9"
+ },
+ {
+  "id": "evidence_tamper_detect",
+  "name": "篡改证据包后验签失败",
+  "ok": true,
+  "detail": "v={\"valid\": false, \"digestMatch\": false, \"signatureValid\": false, \"packageId\": \"cmp-1-1797405416\", \"assessmentId\": 1, \"generatedAt\": \"2026-12-16T07:16:56.962Z\", \"items\": 64, \"evidence\": 7, \"expectedDige"
+ },
+ {
+  "id": "evidence_cli_verify",
+  "name": "内置 CLI 离线验签通过",
+  "ok": true,
+  "detail": "rc=0 {\n  \"valid\": true,\n  \"digestMatch\": true,\n  \"signatureValid\": true,\n  \"packageId\": \"cmp-1-1797405416\",\n  \"assessmentId\": 1,\n  \"generatedAt\": \"2026-12-16T07:16:56.962Z\",\n  \"items\": 64,\n  \"evidence\": 7,"
+ },
+ {
+  "id": "dictionary_manage",
+  "name": "字典与字典项可维护",
+  "ok": true,
+  "detail": "dict=4 item_st=201"
+ },
+ {
+  "id": "file_upload",
+  "name": "普通文件上传成功",
+  "ok": true,
+  "detail": "st=201 id=1"
+ },
+ {
+  "id": "file_exe_rejected",
+  "name": "可执行文件上传被拒",
+  "ok": true,
+  "detail": "st=400"
+ },
+ {
+  "id": "file_too_large",
+  "name": "超大文件被拒 413",
+  "ok": true,
+  "detail": "st=413"
+ },
+ {
+  "id": "session_list",
+  "name": "会话列表可用",
+  "ok": true,
+  "detail": "total=8"
+ },
+ {
+  "id": "crypto_keys_no_material",
+  "name": "密钥台账无密钥材料",
+  "ok": true,
+  "detail": "keys=6"
+ },
+ {
+  "id": "key_rotation_self_approve",
+  "name": "密钥轮换自审被拒",
+  "ok": true,
+  "detail": "request=201 id=1 approve=403/PERMISSION_DENIED"
+ },
+ {
+  "id": "crypto_status",
+  "name": "密码服务状态可查",
+  "ok": true,
+  "detail": "st=200"
+ },
+ {
+  "id": "crypto_alert_detect",
+  "name": "手动检测立即生成到期告警（无需重启）",
+  "ok": true,
+  "detail": "st=200 created=1 checked=1"
+ },
+ {
+  "id": "app_restart",
+  "name": "服务重启后恢复（安装后再次启动）",
+  "ok": true,
+  "detail": "ready=True"
+ },
+ {
+  "id": "crypto_alert_auto",
+  "name": "重启后到期证书自动生成告警",
+  "ok": true,
+  "detail": "alerts=[('cert_expiring', 'medium', 'open')]"
+ },
+ {
+  "id": "crypto_alert_ack",
+  "name": "告警确认状态流转",
+  "ok": true,
+  "detail": "status=acknowledged"
+ },
+ {
+  "id": "crypto_alert_close",
+  "name": "告警关闭状态流转",
+  "ok": true,
+  "detail": "status=closed"
+ },
+ {
+  "id": "import_async_202",
+  "name": "10 万行异步受理（202+jobId，未触发写超时）",
+  "ok": true,
+  "detail": "st=202 id=1 elapsed=0.11s status=queued"
+ },
+ {
+  "id": "import_complete",
+  "name": "10 万行导入完成",
+  "ok": true,
+  "detail": "status=completed elapsed=17s"
+ },
+ {
+  "id": "import_counts",
+  "name": "导入统计 99900 成功 / 100 失败",
+  "ok": true,
+  "detail": "totalRows=100000 successRows=99900 failedRows=100"
+ },
+ {
+  "id": "import_errors",
+  "name": "失败清单可查询",
+  "ok": true,
+  "detail": "total=100"
+ },
+ {
+  "id": "totp_status",
+  "name": "TOTP 状态可查",
+  "ok": true,
+  "detail": "st=200"
+ },
+ {
+  "id": "totp_setup",
+  "name": "TOTP 初始化返回密钥",
+  "ok": true,
+  "detail": "st=200 len=32"
+ },
+ {
+  "id": "totp_bind",
+  "name": "TOTP 绑定成功",
+  "ok": true,
+  "detail": "st=200 code=OK"
+ },
+ {
+  "id": "totp_login_challenge",
+  "name": "启用后登录要求二次挑战",
+  "ok": true,
+  "detail": "st=200 keys=['bootstrapRequired', 'challengeId', 'expiresAt', 'mfaMethods', 'mfaRequired', 'mustChangePassword', 'passwordExpired', 'token', 'user']"
+ },
+ {
+  "id": "governance_scan",
+  "name": "账号治理扫描可执行",
+  "ok": true,
+  "detail": "st=200 data={\"scannedAt\": \"2026-12-16T07:17:17.071Z\", \"findings\": 3, \"byType\": {\"default_name\": 1, \"default_password\": 2}, \"openTotal\": 3}"
+ },
+ {
+  "id": "brand",
+  "name": "品牌清单可访问",
+  "ok": true,
+  "detail": "st=200"
+ },
+ {
+  "id": "version",
+  "name": "版本为 RC4",
+  "ok": true,
+  "detail": "version=1.0.0-RC4"
+ }
+]
