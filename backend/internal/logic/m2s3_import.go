@@ -123,14 +123,46 @@ func (l *Logic) ImportCSV(ctx context.Context, p *authctx.Principal, in ImportIn
 		}
 	}
 	job := &entity.ImportJob{
-		Resource: resource, FileName: filepathBase(in.FileName), Status: "validating",
-		CreatedBy: p.Username, CreatedAt: Now(),
+		Resource: resource, FileName: filepathBase(in.FileName), Status: "queued",
+		TotalRows: total, CreatedBy: p.Username, CreatedAt: Now(),
 	}
 	jobID, err := store.InsertImportJob(ctx, store.DB, job)
 	if err != nil {
 		return nil, errcode.Internal.Wrap(err)
 	}
 	job.ID = jobID
+	// Detach from the request context: the handler returns immediately so the
+	// gateway 30s write timeout never truncates a 100k-row batch. Request values
+	// (trace id, client metadata) are preserved for the completion audit.
+	workerCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Hour)
+	go func() {
+		defer cancel()
+		l.runImportJob(workerCtx, jobID, resource, header, records[1:], dict)
+	}()
+	view := importJobView(*job)
+	return &view, nil
+}
+
+// runImportJob validates and applies one queued CSV batch. Failures are stored
+// per row so the client can poll the job status and the failure list.
+func (l *Logic) runImportJob(ctx context.Context, jobID int64, resource string, header []string, records [][]string, dict *entity.Dictionary) {
+	l.importMu.Lock()
+	defer l.importMu.Unlock()
+	store, err := l.MustStore()
+	if err != nil {
+		return
+	}
+	total := len(records)
+	finishFailed := func(reason string) {
+		summary := "任务异常：" + truncate(reason, 300)
+		_ = store.CompleteImportJob(context.Background(), store.DB, jobID, "failed", total, 0, 0, false, summary, Now())
+	}
+	defer func() {
+		if rec := recover(); rec != nil {
+			finishFailed(fmt.Sprintf("%v", rec))
+		}
+	}()
+	_ = store.UpdateImportJobStatus(ctx, store.DB, jobID, "running")
 
 	success, failed := 0, 0
 	failures := []entity.ImportError{}
@@ -142,7 +174,7 @@ func (l *Logic) ImportCSV(ctx context.Context, p *authctx.Principal, in ImportIn
 			failures = append(failures, entity.ImportError{JobID: jobID, RowNo: row, ColumnName: column, Message: message, Raw: truncate(raw, 500)})
 		}
 	}
-	for i, rec := range records[1:] {
+	for i, rec := range records {
 		rowNo := i + 2
 		raw := strings.Join(rec, ",")
 		row := mapRow(header, rec)
@@ -252,6 +284,9 @@ func (l *Logic) ImportCSV(ctx context.Context, p *authctx.Principal, in ImportIn
 			seenUsers[username] = rowNo
 			success++
 		}
+		if (i+1)%500 == 0 {
+			_ = store.UpdateImportJobProgress(ctx, store.DB, jobID, total, success, failed)
+		}
 	}
 	status := "completed"
 	applied := resource == "dictionary_items"
@@ -264,20 +299,15 @@ func (l *Logic) ImportCSV(ctx context.Context, p *authctx.Principal, in ImportIn
 	}
 	now := Now()
 	if err := store.CompleteImportJob(ctx, store.DB, jobID, status, total, success, failed, applied, summary, now); err != nil {
-		return nil, errcode.Internal.Wrap(err)
+		return
 	}
 	if err := store.InsertImportErrors(ctx, store.DB, jobID, failures); err != nil {
-		return nil, errcode.Internal.Wrap(err)
+		return
 	}
-	job.Status, job.TotalRows, job.SuccessRows, job.FailedRows = status, total, success, failed
-	job.Applied, job.Summary, job.CompletedAt = applied, summary, &now
 	ev := event(consts.ActionImportCompleted, "import_job", idStr(jobID))
 	ev.RiskLevel = consts.RiskMedium
 	ev.Detail = map[string]any{"resource": resource, "total": total, "success": success, "failed": failed, "applied": applied}
 	l.record(ctx, ev)
-	view := importJobView(*job)
-	view.Errors = importErrViews(failures)
-	return &view, nil
 }
 
 func parseCSV(data []byte) ([][]string, error) {

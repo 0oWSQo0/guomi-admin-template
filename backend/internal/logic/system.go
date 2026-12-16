@@ -174,6 +174,17 @@ func (l *Logic) UpdateConfig(ctx context.Context, key, value, actor string) erro
 	} else {
 		return errcode.InvalidArgument.WithDetails(map[string]string{"key": "未知或不允许修改的配置项"})
 	}
+	// BL-059: the audit record keeps the previous value so a parameter change is
+	// fully traceable (before -> after).
+	before := ""
+	if configs, err := store.ListConfigs(ctx); err == nil {
+		for _, c := range configs {
+			if c.Key == key {
+				before = c.Value
+				break
+			}
+		}
+	}
 	if err := store.SetConfig(ctx, store.DB, key, value, actor, nil); err != nil {
 		return errcode.Internal.Wrap(err)
 	}
@@ -182,7 +193,7 @@ func (l *Logic) UpdateConfig(ctx context.Context, key, value, actor string) erro
 	}
 	ev := event(consts.ActionConfigUpdated, "config", key)
 	ev.RiskLevel = consts.RiskMedium
-	ev.Detail = map[string]any{"key": key, "value": value}
+	ev.Detail = map[string]any{"key": key, "before": before, "after": value, "value": value}
 	l.record(ctx, ev)
 	return nil
 }

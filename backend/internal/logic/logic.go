@@ -9,6 +9,7 @@ import (
 	"errors"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"gmcms.local/server/internal/app"
@@ -22,6 +23,9 @@ import (
 // Logic is the application service layer.
 type Logic struct {
 	*app.Env
+	// importMu serialises async CSV workers so a large batch does not open
+	// concurrent write transactions on the same database.
+	importMu sync.Mutex
 }
 
 func New(env *app.Env) *Logic { return &Logic{Env: env} }

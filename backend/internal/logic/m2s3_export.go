@@ -486,8 +486,9 @@ func (l *Logic) DownloadExport(ctx context.Context, p *authctx.Principal, id int
 		ext = "json"
 	} else {
 		w := csv.NewWriter(&buf)
-		_ = w.Write([]string{"# " + wm.line()})
-		_ = w.Write([]string{fmt.Sprintf("# 申请编号=%d 资源=%s 行数=%d 生成时间=%s", req.ID, req.Resource, len(rows), now.Format(time.RFC3339))})
+		// BL-058: the first line is the ordinary header. Every data row carries
+		// the watermark in its own trailing column, so deleting the first line
+		// (a common attempt to strip attribution) removes nothing useful.
 		header := append(append([]string{}, columns...), "导出水印")
 		_ = w.Write(header)
 		rowMark := fmt.Sprintf("%s|%s|%s|%s|%s", wm.Name, wm.Account, wm.Time, wm.IP, wm.TraceID)
@@ -499,7 +500,9 @@ func (l *Logic) DownloadExport(ctx context.Context, p *authctx.Principal, id int
 			cells = append(cells, rowMark)
 			_ = w.Write(cells)
 		}
-		_ = w.Write([]string{"# 本文件受导出审批与水印约束，删除水印即失去可追溯性"})
+		_ = w.Write([]string{"# " + wm.line()})
+		_ = w.Write([]string{fmt.Sprintf("# 申请编号=%d 资源=%s 行数=%d 生成时间=%s；每行末列为水印", req.ID, req.Resource, len(rows), now.Format(time.RFC3339))})
+		_ = w.Write([]string{"# 本文件受导出审批与水印约束，删除首行或单行水印列不影响其余行归属"})
 		w.Flush()
 		if err := w.Error(); err != nil {
 			return nil, errcode.Internal.Wrap(err)

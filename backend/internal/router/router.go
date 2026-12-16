@@ -14,6 +14,7 @@ import (
 	"gmcms.local/server/internal/app"
 	"gmcms.local/server/internal/controller"
 	"gmcms.local/server/internal/logic"
+	"gmcms.local/server/internal/modules"
 	"gmcms.local/server/internal/pkg/authctx"
 	"gmcms.local/server/internal/pkg/consts"
 	"gmcms.local/server/internal/pkg/errcode"
@@ -78,6 +79,22 @@ func (rt *Router) securedBusiness(method, pattern, perm string, h http.HandlerFu
 	rt.mux.Handle(method+" "+pattern, rt.authenticated(perm, false, rt.businessInitGate(h)))
 }
 
+// Mount registers business-module routes. Adding a module therefore requires a
+// package with modules.Register in init() and no change to the core router
+// (BL-023).
+func (rt *Router) Mount(mods ...modules.Module) {
+	for _, m := range mods {
+		for _, route := range m.Routes {
+			if route.Method == "" || route.Pattern == "" || route.Handler == nil {
+				continue
+			}
+			rt.routes = append(rt.routes, Route{Method: route.Method, Pattern: route.Pattern, Permission: route.Permission})
+			rt.mux.Handle(route.Method+" "+route.Pattern,
+				rt.authenticated(route.Permission, false, rt.businessInitGate(route.Handler)))
+		}
+	}
+}
+
 func (rt *Router) businessInitGate(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if rt.env.Cfg.Security.BusinessInitEnforce && rt.logic.BusinessInitPending(r.Context()) {
@@ -92,6 +109,8 @@ func (rt *Router) register() {
 	h := rt.h
 	rt.public("GET", "/healthz", h.Health)
 	rt.public("GET", "/api/v1/version", h.Version)
+	rt.public("GET", "/api/v1/contract", h.ContractInfo)
+	rt.public("GET", "/openapi.yaml", h.OpenAPISpec)
 	rt.public("GET", "/install/status", h.InstallStatus)
 	rt.public("POST", "/install/token/verify", h.InstallTokenVerify)
 	rt.public("POST", "/install/test-db", h.InstallTestDB)

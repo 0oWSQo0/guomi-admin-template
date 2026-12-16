@@ -22,7 +22,9 @@ type Descriptor struct {
 	Menus       []Menu
 }
 
-// Registration returns the module registration consumed by internal/router.
+// Registration returns the module registration. A real module wraps its
+// controllers as modules.Route handlers and calls modules.Register in init();
+// the core router mounts the registry without being edited.
 func Registration() Descriptor {
 	return Descriptor{
 		ID:   "__module__",

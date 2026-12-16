@@ -388,6 +388,14 @@ type ComplianceItem struct {
 	Weight          int    `json:"weight" orm:"weight"`
 	BaselineVersion string `json:"baselineVersion" orm:"baseline_version"`
 	Sort            int    `json:"sort" orm:"sort"`
+	// Four-way traceability (COMP-02). Filled from the locked baseline mapping,
+	// not stored in sys_compliance_item.
+	DengbaoControls []string `json:"dengbaoControls,omitempty" orm:"-"`
+	MipingControls  []string `json:"mipingControls,omitempty" orm:"-"`
+	ConfigItems     []string `json:"configItems,omitempty" orm:"-"`
+	Implementations []string `json:"implementations,omitempty" orm:"-"`
+	EvidenceRefs    []string `json:"evidenceRefs,omitempty" orm:"-"`
+	MappingComplete bool     `json:"mappingComplete" orm:"-"`
 }
 
 // ComplianceAssessment is a self-check run over the baseline.

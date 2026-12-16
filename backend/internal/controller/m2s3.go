@@ -560,7 +560,8 @@ func (h *Handler) CreateImport(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, r, err)
 		return
 	}
-	httpx.Created(w, r, view)
+	// D-02: the batch runs asynchronously; the client polls GET /imports/{id}.
+	httpx.Accepted(w, r, view)
 }
 
 // ListImports serves GET /api/v1/imports.

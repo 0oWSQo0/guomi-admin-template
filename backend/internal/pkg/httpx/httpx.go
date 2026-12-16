@@ -51,6 +51,11 @@ func Created(w http.ResponseWriter, r *http.Request, data any) {
 	WriteJSON(w, r, http.StatusCreated, envelope{Code: "OK", Message: "成功", TraceID: TraceID(r.Context()), Data: data})
 }
 
+// Accepted writes a 202 envelope for work queued for asynchronous processing.
+func Accepted(w http.ResponseWriter, r *http.Request, data any) {
+	WriteJSON(w, r, http.StatusAccepted, envelope{Code: "OK", Message: "已受理", TraceID: TraceID(r.Context()), Data: data})
+}
+
 // Error writes a normalized error envelope. The internal cause is never exposed.
 func Error(w http.ResponseWriter, r *http.Request, err error) {
 	apiErr := errcode.From(err)

@@ -12,7 +12,8 @@
     "typecheck": "tsc -b",
     "lint": "eslint .",
     "format": "prettier --check .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "sync:api": "cd ../backend && go run ./cmd/gencontract"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.20",

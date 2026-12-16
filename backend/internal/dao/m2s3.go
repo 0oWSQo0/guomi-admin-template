@@ -326,6 +326,20 @@ func (s *Store) CompleteImportJob(ctx context.Context, q Querier, id int64, stat
 	return err
 }
 
+// UpdateImportJobStatus moves a queued job to running/failed.
+func (s *Store) UpdateImportJobStatus(ctx context.Context, q Querier, id int64, status string) error {
+	_, err := q.Exec(ctx, "UPDATE sys_import_job SET status = ? WHERE id = ?", status, id)
+	return err
+}
+
+// UpdateImportJobProgress lets the polling client see partial progress without
+// waiting for the whole batch to finish.
+func (s *Store) UpdateImportJobProgress(ctx context.Context, q Querier, id int64, total, success, failed int) error {
+	_, err := q.Exec(ctx, `UPDATE sys_import_job SET total_rows = ?, success_rows = ?, failed_rows = ?
+		WHERE id = ?`, total, success, failed, id)
+	return err
+}
+
 const importJobColumns = `SELECT id, resource, file_name, status, total_rows, success_rows, failed_rows, applied,
 	summary, created_by, created_at, completed_at FROM sys_import_job`
 

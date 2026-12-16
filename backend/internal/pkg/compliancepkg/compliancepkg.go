@@ -4,6 +4,7 @@
 package compliancepkg
 
 import (
+	"bytes"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
@@ -31,6 +32,13 @@ type Item struct {
 	NAReason       string     `json:"naReason"`
 	NAApprovedBy   string     `json:"naApprovedBy"`
 	NAApprovedAt   *time.Time `json:"naApprovedAt,omitempty"`
+	// Four-way traceability carried into the offline package (COMP-02).
+	DengbaoControls []string `json:"dengbaoControls,omitempty"`
+	MipingControls  []string `json:"mipingControls,omitempty"`
+	ConfigItems     []string `json:"configItems,omitempty"`
+	Implementations []string `json:"implementations,omitempty"`
+	EvidenceRefs    []string `json:"evidenceRefs,omitempty"`
+	MappingComplete bool     `json:"mappingComplete"`
 }
 
 // Evidence is a metadata + content snapshot in the package.
@@ -82,6 +90,25 @@ type Verification struct {
 	Reason         string    `json:"reason,omitempty"`
 }
 
+// Canonical returns the exact payload bytes covered by the SM3 digest. Packages
+// are stored pretty-printed so the file stays readable; json.Compact strips the
+// formatting whitespace without changing key order or string values, which keeps
+// the digest stable for both the in-memory envelope and the file on disk.
+func Canonical(raw []byte) []byte {
+	var buf bytes.Buffer
+	if err := json.Compact(&buf, raw); err != nil {
+		return raw
+	}
+	return buf.Bytes()
+}
+
+// Digest computes the SM3 digest over the canonical payload. Both the exporter
+// and the verifier must call this function so the two sides never disagree on
+// whitespace.
+func Digest(svc cryptosvc.Service, payload []byte) string {
+	return hex.EncodeToString(svc.Hash(Canonical(payload)))
+}
+
 // Verify recomputes the SM3 digest and verifies the SM2 signature against the
 // audit signing key held by the password service. It never trusts the digest or
 // public key embedded in the envelope.
@@ -91,7 +118,7 @@ func Verify(svc cryptosvc.Service, env *Envelope) Verification {
 		out.Reason = "payload 为空"
 		return out
 	}
-	digest := hex.EncodeToString(svc.Hash(env.Payload))
+	digest := Digest(svc, env.Payload)
 	out.ActualDigest = digest
 	out.DigestMatch = digest == env.Digest
 	sig, err := base64.StdEncoding.DecodeString(env.Signature)
@@ -99,7 +126,9 @@ func Verify(svc cryptosvc.Service, env *Envelope) Verification {
 		out.Reason = "signature 不是合法 base64"
 		return out
 	}
-	out.SignatureValid = svc.Verify(cryptosvc.PurposeAuditSign, []byte(env.Digest), sig)
+	// The signature is checked over the recomputed digest, never the digest
+	// supplied by the (untrusted) envelope.
+	out.SignatureValid = svc.Verify(cryptosvc.PurposeAuditSign, []byte(digest), sig)
 	out.Valid = out.DigestMatch && out.SignatureValid
 	var payload Payload
 	if err := json.Unmarshal(env.Payload, &payload); err == nil {

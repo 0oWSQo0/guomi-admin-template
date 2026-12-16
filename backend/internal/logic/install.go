@@ -393,7 +393,7 @@ func (l *Logic) Run(ctx context.Context, sourceIP string, in InstallRunInput) (*
 		Username: strings.TrimSpace(in.Admin.Username), DisplayName: strings.TrimSpace(in.Admin.DisplayName),
 		Email: emailCipher, EmailIndex: emailIndex, Phone: phoneCipher, PhoneIndex: phoneIndex,
 		DeptID: deptID.Int64(), PositionID: positionID.Int64(), Status: consts.UserActive,
-		PasswordHash: hash, PasswordUpdatedAt: now, CreatedAt: now, UpdatedAt: now,
+		PasswordHash: hash, PasswordUpdatedAt: now, MustChangePassword: true, CreatedAt: now, UpdatedAt: now,
 	}
 	roleIDs, err := storeDao.RoleIDsByCodes(ctx, []string{consts.RoleSuperAdmin})
 	if err != nil || len(roleIDs) == 0 {

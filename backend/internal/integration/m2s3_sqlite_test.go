@@ -187,6 +187,21 @@ func (h *sqliteHarness) auditActionCount(action string) int {
 	return v.Int()
 }
 
+// waitImport polls an asynchronous import job until it finishes (D-02).
+func (h *sqliteHarness) waitImport(token string, id int64) m2s3Import {
+	h.t.Helper()
+	deadline := time.Now().Add(30 * time.Second)
+	for time.Now().Before(deadline) {
+		job := decode[m2s3Import](h.t, h.must("GET", fmt.Sprintf("/api/v1/imports/%d", id), token, nil, http.StatusOK).Data)
+		if job.Status == "completed" || job.Status == "failed" {
+			return job
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	h.t.Fatalf("导入任务 %d 未在超时内完成", id)
+	return m2s3Import{}
+}
+
 // TestM2S3SQLiteProfile covers DATA-05, SYS-03/05/07, P-09, P-08 and OPS-03 on
 // the single-node profile.
 func TestM2S3SQLiteProfile(t *testing.T) {
@@ -242,6 +257,26 @@ func TestM2S3SQLiteProfile(t *testing.T) {
 		t.Fatal("字典变更必须写审计")
 	}
 
+	// BL-059: parameter changes keep both the old and the new value in the audit
+	// record so SYS-03 changes are fully traceable.
+	h.must("PUT", "/api/v1/config/security.password.min_length", admin, map[string]string{"value": "10"}, http.StatusOK)
+	detailValue, err := h.env.DB().GetValue(context.Background(),
+		"SELECT detail FROM sys_audit_event WHERE action = 'SYS_CONFIG_UPDATED' ORDER BY seq DESC LIMIT 1")
+	if err != nil {
+		t.Fatalf("读取配置审计: %v", err)
+	}
+	var cfgDetail map[string]any
+	if err := json.Unmarshal([]byte(detailValue.String()), &cfgDetail); err != nil {
+		t.Fatalf("解析配置审计详情: %v", err)
+	}
+	if cfgDetail["after"] != "10" {
+		t.Fatalf("配置审计必须记录变更后值: %+v", cfgDetail)
+	}
+	if before, ok := cfgDetail["before"].(string); !ok || before == "10" {
+		t.Fatalf("配置审计必须记录变更前值: %+v", cfgDetail)
+	}
+	h.must("PUT", "/api/v1/config/security.password.min_length", admin, map[string]string{"value": "8"}, http.StatusOK)
+
 	// DATA-05: request cannot be self-approved and cannot be downloaded first.
 	req := decode[m2s3Export](t, h.must("POST", "/api/v1/export-requests", admin, map[string]any{
 		"resource": "users", "format": "csv", "reason": "M2-S3 合规抽查",
@@ -291,6 +326,25 @@ func TestM2S3SQLiteProfile(t *testing.T) {
 	text := string(raw)
 	if !strings.Contains(text, "导出水印") || !strings.Contains(text, "admin") || !strings.Contains(text, "TraceId=") {
 		t.Fatalf("导出文件缺少强制水印: %s", text[:minInt(len(text), 300)])
+	}
+	// BL-058: the first line is the ordinary header. Deleting it (the simplest
+	// attempt to strip attribution) leaves the per-row watermark untouched.
+	lines := strings.Split(strings.TrimRight(text, "\n"), "\n")
+	if len(lines) < 2 || !strings.HasPrefix(lines[0], "id,username") {
+		t.Fatalf("CSV 首行应为普通表头: %q", lines[0])
+	}
+	dataLines := 0
+	for _, line := range lines[1:] {
+		if strings.HasPrefix(line, "#") {
+			continue
+		}
+		dataLines++
+		if !strings.Contains(line, "|admin|") {
+			t.Fatalf("删除首行后每行仍必须带水印: %q", line)
+		}
+	}
+	if dataLines == 0 {
+		t.Fatal("删除首行后仍应有数据行")
 	}
 	if h.auditActionCount("DATA_EXPORT_REQUESTED") == 0 || h.auditActionCount("DATA_EXPORT_APPROVED") == 0 ||
 		h.auditActionCount("DATA_EXPORT_DOWNLOADED") == 0 {
@@ -422,11 +476,15 @@ func TestM2S3SQLiteProfile(t *testing.T) {
 	status, env = h.upload("/api/v1/imports", admin, map[string]string{
 		"resource": "dictionary_items", "dictionaryId": fmt.Sprintf("%d", dict.ID),
 	}, "dict.csv", []byte(csvBody))
-	if status != http.StatusCreated {
-		t.Fatalf("字典导入失败: %d %s", status, env.Code)
+	if status != http.StatusAccepted {
+		t.Fatalf("字典导入应异步受理: %d %s", status, env.Code)
 	}
-	job := decode[m2s3Import](t, env.Data)
-	if job.TotalRows != 3 || job.SuccessRows != 2 || job.FailedRows != 1 || !job.Applied || len(job.Errors) != 1 || job.Errors[0].RowNo != 4 {
+	queued := decode[m2s3Import](t, env.Data)
+	if queued.ID == 0 || (queued.Status != "queued" && queued.Status != "running") {
+		t.Fatalf("异步任务应返回 jobId 与排队状态: %+v", queued)
+	}
+	job := h.waitImport(admin, queued.ID)
+	if job.Status != "completed" || job.TotalRows != 3 || job.SuccessRows != 2 || job.FailedRows != 1 || !job.Applied {
 		t.Fatalf("导入失败清单异常: %+v", job)
 	}
 	errList := decode[struct {
@@ -442,15 +500,37 @@ func TestM2S3SQLiteProfile(t *testing.T) {
 	}
 	userCSV := "username,displayName,email\nnewuser1,新用户,new1@example.com\n1bad,非法用户名,,\n"
 	status, env = h.upload("/api/v1/imports", admin, map[string]string{"resource": "users"}, "users.csv", []byte(userCSV))
-	if status != http.StatusCreated {
+	if status != http.StatusAccepted {
 		t.Fatalf("用户导入校验失败: %d %s", status, env.Code)
 	}
-	userJob := decode[m2s3Import](t, env.Data)
+	userQueued := decode[m2s3Import](t, env.Data)
+	userJob := h.waitImport(admin, userQueued.ID)
 	if userJob.SuccessRows != 1 || userJob.FailedRows != 1 || userJob.Applied {
 		t.Fatalf("用户导入应仅校验并给出失败清单: %+v", userJob)
 	}
 	if h.auditActionCount("SYS_IMPORT_COMPLETED") < 2 {
 		t.Fatal("导入任务必须审计")
+	}
+	// D-02: a large batch is queued (202) and processed in the background; the
+	// client polls the job instead of holding the HTTP write for the whole run.
+	var bigCSV strings.Builder
+	bigCSV.WriteString("label,value,sort\n")
+	for i := 0; i < 1200; i++ {
+		fmt.Fprintf(&bigCSV, "批量标签%d,bulk-%04d,%d\n", i, i, i)
+	}
+	status, env = h.upload("/api/v1/imports", admin, map[string]string{
+		"resource": "dictionary_items", "dictionaryId": fmt.Sprintf("%d", dict.ID),
+	}, "bulk.csv", []byte(bigCSV.String()))
+	if status != http.StatusAccepted {
+		t.Fatalf("10 万行级导入必须异步受理: %d %s", status, env.Code)
+	}
+	bulkQueued := decode[m2s3Import](t, env.Data)
+	if bulkQueued.ID == 0 || bulkQueued.TotalRows != 1200 {
+		t.Fatalf("异步任务应返回 jobId 与总行数: %+v", bulkQueued)
+	}
+	bulkJob := h.waitImport(admin, bulkQueued.ID)
+	if bulkJob.Status != "completed" || bulkJob.SuccessRows != 1200 || bulkJob.FailedRows != 0 {
+		t.Fatalf("大批量异步导入结果异常: %+v", bulkJob)
 	}
 
 	// P-08: brand manifest is public and placeholder-based.

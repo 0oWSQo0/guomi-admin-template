@@ -20,6 +20,7 @@ import (
 
 	"gmcms.local/server/internal/app"
 	"gmcms.local/server/internal/logic"
+	"gmcms.local/server/internal/modules"
 	"gmcms.local/server/internal/pkg/compliancepkg"
 	"gmcms.local/server/internal/pkg/config"
 	"gmcms.local/server/internal/pkg/cryptosvc"
@@ -151,6 +152,9 @@ func serve(args []string) error {
 	}
 
 	rt := router.New(env, l)
+	// Business modules self-register via internal/modules; the core router is
+	// never edited when a module is added (BL-023).
+	rt.Mount(modules.All()...)
 	srv := &http.Server{
 		Addr:              cfg.Server.Address,
 		Handler:           rt.Handler(),

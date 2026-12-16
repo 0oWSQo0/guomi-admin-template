@@ -74,8 +74,24 @@ func (l *Logic) ComplianceBaseline(ctx context.Context) (*BaselineView, error) {
 		}
 	}
 	return &BaselineView{
-		Version: baseline.Version, Total: len(items), Mandatory: mandatory, Threshold: 90, Items: items,
+		Version: baseline.Version, Total: len(items), Mandatory: mandatory, Threshold: 90,
+		Items: withComplianceMapping(items),
 	}, nil
+}
+
+// withComplianceMapping attaches the indicator-control-config-implementation-
+// evidence mapping to each baseline item (COMP-02).
+func withComplianceMapping(items []entity.ComplianceItem) []entity.ComplianceItem {
+	for i := range items {
+		m := baseline.MappingFor(items[i].ID)
+		items[i].DengbaoControls = m.DengbaoControls
+		items[i].MipingControls = m.MipingControls
+		items[i].ConfigItems = m.ConfigItems
+		items[i].Implementations = m.Implementations
+		items[i].EvidenceRefs = m.EvidenceRefs
+		items[i].MappingComplete = baseline.MappingComplete(m)
+	}
+	return items
 }
 
 func (l *Logic) assessmentItems(ctx context.Context) ([]entity.ComplianceItem, error) {
@@ -88,7 +104,7 @@ func (l *Logic) assessmentItems(ctx context.Context) ([]entity.ComplianceItem, e
 		return nil, errcode.Internal.Wrap(err)
 	}
 	if len(items) > 0 {
-		return items, nil
+		return withComplianceMapping(items), nil
 	}
 	for _, it := range baseline.Items() {
 		items = append(items, entity.ComplianceItem{
@@ -97,7 +113,7 @@ func (l *Logic) assessmentItems(ctx context.Context) ([]entity.ComplianceItem, e
 			BaselineVersion: baseline.Version, Sort: it.ID,
 		})
 	}
-	return items, nil
+	return withComplianceMapping(items), nil
 }
 
 // CreateAssessment starts a new in-progress self-check.
@@ -573,6 +589,9 @@ func (l *Logic) ExportPackage(ctx context.Context, p *authctx.Principal, assessm
 			EvidenceMethod: it.EvidenceMethod, Mandatory: it.Mandatory, Weight: it.Weight,
 			Result: it.Result, Note: it.Note, EvidenceRef: it.EvidenceRef,
 			NAReason: it.NAReason, NAApprovedBy: it.NAApprovedBy, NAApprovedAt: it.NAApprovedAt,
+			DengbaoControls: it.DengbaoControls, MipingControls: it.MipingControls,
+			ConfigItems: it.ConfigItems, Implementations: it.Implementations,
+			EvidenceRefs: it.EvidenceRefs, MappingComplete: it.MappingComplete,
 		})
 	}
 	for _, e := range evRows {
@@ -590,14 +609,17 @@ func (l *Logic) ExportPackage(ctx context.Context, p *authctx.Principal, assessm
 	if err != nil {
 		return nil, errcode.Internal.Wrap(err)
 	}
-	digest := hex.EncodeToString(l.Crypto.Hash(raw))
+	// Sign the canonical payload bytes so an offline verifier that reads the
+	// pretty-printed file recomputes the same SM3 digest (D-03).
+	canonical := compliancepkg.Canonical(raw)
+	digest := hex.EncodeToString(l.Crypto.Hash(canonical))
 	sig, err := l.Crypto.Sign(cryptosvc.PurposeAuditSign, []byte(digest))
 	if err != nil {
 		return nil, errcode.CryptoUnavailable.Wrap(err)
 	}
 	pub, _ := l.Crypto.SignPublicKey(cryptosvc.PurposeAuditSign)
 	env := &compliancepkg.Envelope{
-		Payload: raw, Digest: digest, Signature: base64.StdEncoding.EncodeToString(sig),
+		Payload: canonical, Digest: digest, Signature: base64.StdEncoding.EncodeToString(sig),
 		PublicKey: base64.StdEncoding.EncodeToString(pub), Algorithm: compliancepkg.Algorithm,
 	}
 	dir := filepath.Join(l.Cfg.Install.DataDir, "compliance")

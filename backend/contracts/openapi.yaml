@@ -219,6 +219,22 @@ components:
         encrypted: {type: boolean}
         isDefault: {type: boolean}
 paths:
+  /api/v1/contract:
+    get:
+      summary: 契约版本与摘要（前端调试时检测类型漂移）
+      description: 返回 info.version 与 openapi.yaml 的 SHA-256，前端可用生成文件中的常量比对。
+      security: []
+      responses:
+        "200": {description: OK}
+  /openapi.yaml:
+    get:
+      summary: OpenAPI 原文（调试与客户端生成）
+      security: []
+      responses:
+        "200":
+          description: OpenAPI 3.0 YAML
+          content:
+            application/yaml: {}
   /api/v1/crypto/devices:
     get:
       summary: 密码设备列表（含健康、集群、配额与版本）
@@ -1658,7 +1674,11 @@ paths:
   # ---- M2-S3: SYS-07 import jobs ----
   /api/v1/imports:
     post:
-      summary: CSV 导入校验并返回失败清单（dictionary_items 直接写入）
+      summary: CSV 导入异步任务（返回 jobId，轮询状态与失败清单）
+      description: |
+        导入改为后台任务，避免大文件触发网关 30 秒写超时。响应 202 返回
+        jobId（`status=queued`），客户端轮询 `GET /api/v1/imports/{id}` 与
+        `GET /api/v1/imports/{id}/errors` 获取进度、结果与失败清单。
       requestBody:
         required: true
         content:
@@ -1671,7 +1691,8 @@ paths:
                 resource: {type: string, enum: [users, dictionary_items]}
                 dictionaryId: {type: integer, format: int64}
       responses:
-        "201": {description: OK}
+        "202": {description: 已受理，返回 jobId 与队列状态}
+        "400": {description: 文件/表头/资源校验失败}
     get:
       summary: 导入任务列表
       parameters:

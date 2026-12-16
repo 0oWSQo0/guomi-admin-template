@@ -240,12 +240,19 @@ func TestM1EndToEnd(t *testing.T) {
 	if closed.Code != "INSTALL_CLOSED" {
 		t.Fatalf("重复安装应返回 INSTALL_CLOSED，实际 %s", closed.Code)
 	}
-	// A fresh login is required.
+	// A fresh login is required. D-01: the wizard-created administrator must
+	// rotate the initial password before any business API is usable.
 	admin := h.login("admin", adminPassword)
 	if !admin.BootstrapRequired {
 		t.Fatal("初始超级管理员应要求完成三员配置")
 	}
-	adminToken := admin.Token
+	if !admin.MustChangePassword {
+		t.Fatal("安装向导创建的初始管理员必须强制改密")
+	}
+	blockedInstall := h.must("GET", "/api/v1/users", admin.Token, nil, http.StatusForbidden)
+	if blockedInstall.Code != "PASSWORD_CHANGE_REQUIRED" {
+		t.Fatalf("未改密前业务接口必须被拦截，实际 %s", blockedInstall.Code)
+	}
 
 	// 1.1 SM2 transport encryption is accepted for the same account.
 	cipherText, err := h.env.Crypto.SM2EncryptTransport([]byte(adminPassword))
@@ -253,6 +260,11 @@ func TestM1EndToEnd(t *testing.T) {
 		t.Fatalf("SM2 加密: %v", err)
 	}
 	h.must("POST", "/api/v1/auth/login", "", map[string]string{"username": "admin", "passwordCipher": cipherText}, http.StatusOK)
+	h.must("POST", "/api/v1/auth/password/change", admin.Token, map[string]string{
+		"oldPassword": adminPassword, "newPassword": "Gm#Init2027Adm",
+	}, http.StatusOK)
+	adminPassword = "Gm#Init2027Adm"
+	adminToken := admin.Token
 
 	// 2. Weak passwords are rejected.
 	weak := h.must("POST", "/api/v1/users", adminToken, map[string]any{

@@ -1,6 +1,7 @@
 package router_test
 
 import (
+	"net/http"
 	"os"
 	"strings"
 	"testing"
@@ -9,6 +10,7 @@ import (
 
 	"gmcms.local/server/internal/app"
 	"gmcms.local/server/internal/logic"
+	"gmcms.local/server/internal/modules"
 	"gmcms.local/server/internal/pkg/config"
 	"gmcms.local/server/internal/pkg/cryptosvc"
 	"gmcms.local/server/internal/router"
@@ -68,6 +70,33 @@ func TestOpenAPIMatchesRoutes(t *testing.T) {
 		if !spec[key] {
 			t.Errorf("已实现但契约缺失: %s", key)
 		}
+	}
+}
+
+// TestMountModuleWithoutRouterEdit proves BL-023: a business module can add
+// routes through the registry without touching the core router.
+func TestMountModuleWithoutRouterEdit(t *testing.T) {
+	rt := testRouter(t)
+	before := len(rt.Routes())
+	rt.Mount(modules.Module{
+		ID: "demo", Name: "演示模块",
+		Permissions: []string{"demo:ping:view"},
+		Routes: []modules.Route{{
+			Method: "GET", Pattern: "/api/v1/demo/ping", Permission: "demo:ping:view",
+			Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusNoContent) }),
+		}},
+	})
+	if len(rt.Routes()) != before+1 {
+		t.Fatalf("模块路由未注册: before=%d after=%d", before, len(rt.Routes()))
+	}
+	found := false
+	for _, route := range rt.Routes() {
+		if route.Method == "GET" && route.Pattern == "/api/v1/demo/ping" && route.Permission == "demo:ping:view" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("模块路由与权限码未出现在路由表")
 	}
 }
 

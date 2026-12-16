@@ -17,8 +17,8 @@
 | `logic.go.tpl` | `backend/internal/logic/__module__.go` |
 | `logic_test.go.tpl` | `backend/internal/logic/__module___test.go` |
 | `controller.go.tpl` | `backend/internal/controller/__module__.go` |
-| `module.go.tpl` | `backend/internal/modules/__module__/module.go`（模块描述符，可选） |
-| `router.go.tpl` | 合并到 `backend/internal/router/router.go` 的 `register()` |
+| `module.go.tpl` | `backend/internal/modules/__module__/module.go`（在 `init()` 中调用 `modules.Register`） |
+| `router.go.tpl` | 转为 `modules.Route{Handler: ...}` 放进上面的模块描述符；核心 `internal/router` 不需要修改 |
 | `seed.go.tpl` | 合并到 `backend/internal/pkg/seed/seed.go` 的权限/菜单/角色授权 |
 | `migration.mysql.sql.tpl` | `backend/migrations/mysql/00NN___module__.up.sql` |
 | `migration.sqlite.sql.tpl` | `backend/migrations/sqlite/00NN___module__.up.sql` |
@@ -26,6 +26,9 @@
 
 同时补 down 迁移，并把 `backend/migrations/runner.go` 的 `currentVersion` 前移一位。
 `internal/router` 的契约测试会强制 OpenAPI path/method 与路由完全一致。
+
+新增模块只在 `backend/cmd/server/main.go` 增加一次空导入，路由由
+`modules.Register` + `rt.Mount(modules.All()...)` 自动挂载，无需改核心路由。
 
 ## 复制后校验
 

@@ -34,9 +34,9 @@ type Descriptor struct {
 	Menus       []Menu
 }
 
-// Registration returns the example module registration. It is not wired into
-// the core router on purpose: a project copies this module, changes the prefix
-// and registers it in internal/router.
+// Registration returns the example module registration. A real module calls
+// modules.Register in init() with route handlers; the server mounts the registry
+// at startup, so adding a module never requires editing the core router.
 func Registration() Descriptor {
 	return Descriptor{
 		ID:   "example",
