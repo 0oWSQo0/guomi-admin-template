@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { SYSTEM_DEFAULT, mergeLayout } from './layout'
+import { SYSTEM_DEFAULT, fromServerLayout, mergeLayout, toServerLayout } from './layout'
 
 describe('布局配置三级合并', () => {
   it('无覆盖时返回系统默认', () => {
@@ -40,5 +40,38 @@ describe('布局配置三级合并', () => {
     const after = mergeLayout({ layout: 'top' })
     expect(after.tabs).toEqual(before.tabs)
     expect(after.watermark).toEqual(before.watermark)
+  })
+})
+
+describe('服务端布局引导映射', () => {
+  it('把 /layout/bootstrap 片段映射为前端配置', () => {
+    const config = fromServerLayout({
+      layout: 'top',
+      sidebar: { width: 280, collapsed: true, theme: 'light' },
+      tabs: { enabled: false, max: 8, persist: false },
+      density: 'compact',
+      radius: 12,
+      motion: 'full',
+      watermark: { enabled: true, fields: ['name', 'ip'] },
+    })
+    expect(config.layout).toBe('top')
+    expect(config.sidebarWidth).toBe(280)
+    expect(config.sidebarCollapsed).toBe(true)
+    expect(config.tabs).toEqual({ enabled: false, max: 8, persist: false })
+    expect(config.density).toBe('compact')
+    expect(config.watermark.fields).toEqual(['name', 'ip'])
+  })
+
+  it('服务端即使下发关闭水印也强制开启（P-01）', () => {
+    const config = fromServerLayout({ watermark: { enabled: false } })
+    expect(config.watermark.enabled).toBe(true)
+  })
+
+  it('纯前端字段不写入服务端偏好', () => {
+    const patch = toServerLayout({ layout: 'mix', theme: 'dark', fixedHeader: false, watermark: { fields: ['name'] } })
+    expect(patch.layout).toBe('mix')
+    expect(patch.watermark).toEqual({ enabled: true, fields: ['name'] })
+    expect('theme' in patch).toBe(false)
+    expect('fixedHeader' in patch).toBe(false)
   })
 })

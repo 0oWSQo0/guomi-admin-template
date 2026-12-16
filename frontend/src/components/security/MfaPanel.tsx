@@ -24,10 +24,12 @@ import { qrSvgDataUrl } from '@/lib/qr'
 import { passwordPayload } from '@/lib/sm2'
 import { formatDateTime } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth'
+import { useBrandingStore } from '@/stores/branding'
 
 function downloadRecoveryCodes(codes: string[]) {
+  const productName = useBrandingStore.getState().branding.productName || 'TOTP'
   const blob = new Blob(
-    [`国密合规管理平台 · TOTP 恢复码\n生成时间：${new Date().toISOString()}\n\n${codes.join('\n')}\n`],
+    [`${productName} · TOTP 恢复码\n生成时间：${new Date().toISOString()}\n\n${codes.join('\n')}\n`],
     { type: 'text/plain;charset=utf-8' },
   )
   const url = URL.createObjectURL(blob)

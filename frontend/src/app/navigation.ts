@@ -1,11 +1,9 @@
 import {
   Activity,
   Archive,
-  ArrowLeftRight,
   BadgeCheck,
   Bell,
   BookOpen,
-  Boxes,
   BriefcaseBusiness,
   Building2,
   ClipboardCheck,
@@ -14,7 +12,6 @@ import {
   Droplets,
   EyeOff,
   FileBadge2,
-  FileDown,
   Files,
   Fingerprint,
   KeyRound,
@@ -25,6 +22,7 @@ import {
   Lock,
   MonitorSmartphone,
   Palette,
+  Rocket,
   ScrollText,
   Settings2,
   ShieldCheck,
@@ -38,7 +36,7 @@ export type NavItem = {
   path: string
   label: string
   icon: LucideIcon
-  permission?: string
+  permission?: string | string[]
   /** 与 PRD 需求编号对应，便于评审与权限核对 */
   domain?: string
 }
@@ -123,6 +121,13 @@ export const NAV_GROUPS: NavGroup[] = [
         domain: 'AUTHZ-02',
       },
       {
+        path: '/security/watermark',
+        label: '水印策略',
+        icon: Droplets,
+        permission: 'data:watermark:view',
+        domain: 'UI-07 / DATA-05',
+      },
+      {
         path: '/system/account-governance',
         label: '账户治理',
         icon: UserX,
@@ -184,20 +189,6 @@ export const NAV_GROUPS: NavGroup[] = [
         icon: EyeOff,
         permission: 'data:masking:view',
         domain: 'DATA-04',
-      },
-      {
-        path: '/data/export-approvals',
-        label: '导出审批',
-        icon: FileDown,
-        permission: 'data:export:view',
-        domain: 'DATA-05',
-      },
-      {
-        path: '/data/transfer',
-        label: '导入导出',
-        icon: ArrowLeftRight,
-        permission: 'system:transfer:view',
-        domain: 'SYS-07',
       },
     ],
   },
@@ -284,46 +275,31 @@ export const NAV_GROUPS: NavGroup[] = [
         domain: 'SYS-05',
       },
       {
-        path: '/system/watermark',
-        label: '水印策略',
-        icon: Droplets,
-        permission: 'system:watermark:view',
-        domain: 'UI-07',
+        path: '/system/import-export',
+        label: '导入导出',
+        icon: ListChecks,
+        permission: ['system:import:view', 'system:import:create', 'export:request:view'],
+        domain: 'SYS-07 / DATA-05',
       },
       {
         path: '/system/layout',
-        label: '布局管理',
+        label: '布局下发',
         icon: LayoutPanelLeft,
         permission: 'system:layout:view',
-        domain: 'UI-02',
+        domain: 'P-09',
       },
       {
         path: '/system/branding',
-        label: '品牌设置',
+        label: '品牌信息',
         icon: Palette,
-        permission: 'system:branding:view',
-        domain: 'UI-01',
+        domain: 'P-08',
       },
       {
-        path: '/system/onboarding',
+        path: '/system/business-init',
         label: '业务初始化',
-        icon: ListChecks,
-        permission: 'ops:onboarding:view',
+        icon: Rocket,
+        permission: 'system:business-init:view',
         domain: 'OPS-03',
-      },
-    ],
-  },
-  {
-    id: 'developer',
-    label: '开发者',
-    icon: Boxes,
-    items: [
-      {
-        path: '/dev/example',
-        label: '示例模块',
-        icon: Boxes,
-        permission: 'dev:example:view',
-        domain: 'DX-02',
       },
     ],
   },
@@ -348,6 +324,13 @@ export function findNavItem(path: string) {
   return undefined
 }
 
+/** 已注册路由（含个人中心与角色详情），用于清理失效的持久化页签 */
+export function isKnownPath(path: string) {
+  if (path === '/profile' || path === '/dashboard') return true
+  if (path.startsWith('/system/roles/')) return true
+  return ALL_NAV_ITEMS.some((item) => item.path === path)
+}
+
 export function findNavGroup(path: string) {
   for (const group of NAV_GROUPS) {
     for (const item of group.items) {
@@ -368,6 +351,10 @@ export function findNavGroup(path: string) {
 export function visibleNavGroups(permissions: string[]) {
   return NAV_GROUPS.map((group) => ({
     ...group,
-    items: group.items.filter((item) => !item.permission || permissions.includes(item.permission)),
+    items: group.items.filter((item) => {
+      if (!item.permission) return true
+      const required = Array.isArray(item.permission) ? item.permission : [item.permission]
+      return required.some((code) => permissions.includes(code))
+    }),
   })).filter((group) => group.items.length > 0)
 }

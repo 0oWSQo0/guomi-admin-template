@@ -8,7 +8,7 @@ import { BrandMark } from '@/components/common/brand'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { TooltipProvider } from '@/components/ui/tooltip'
-import { SESSION_EXPIRED_EVENT } from '@/lib/api/client'
+import { BUSINESS_INIT_REQUIRED_EVENT, SESSION_EXPIRED_EVENT } from '@/lib/api/client'
 import { api } from '@/lib/api/endpoints'
 import type { InstallStatus } from '@/lib/api/types'
 import { useAuthStore } from '@/stores/auth'
@@ -33,8 +33,8 @@ const DataScopePage = lazy(() =>
 const AccountGovernancePage = lazy(() =>
   import('@/pages/AccountGovernance').then((module) => ({ default: module.AccountGovernancePage })),
 )
-const ExportApprovalsPage = lazy(() =>
-  import('@/pages/ExportApprovals').then((module) => ({ default: module.ExportApprovalsPage })),
+const ImportExportPage = lazy(() =>
+  import('@/pages/ImportExport').then((module) => ({ default: module.ImportExportPage })),
 )
 const WatermarkSettingsPage = lazy(() =>
   import('@/pages/WatermarkSettings').then((module) => ({ default: module.WatermarkSettingsPage })),
@@ -43,16 +43,12 @@ const DictionaryPage = lazy(() =>
   import('@/pages/Dictionary').then((module) => ({ default: module.DictionaryPage })),
 )
 const FilesPage = lazy(() => import('@/pages/Files').then((module) => ({ default: module.FilesPage })))
-const TransferPage = lazy(() => import('@/pages/Transfer').then((module) => ({ default: module.TransferPage })))
 const LayoutSettingsPage = lazy(() =>
   import('@/pages/LayoutSettings').then((module) => ({ default: module.LayoutSettingsPage })),
 )
 const BrandingPage = lazy(() => import('@/pages/Branding').then((module) => ({ default: module.BrandingPage })))
-const OnboardingPage = lazy(() =>
-  import('@/pages/Onboarding').then((module) => ({ default: module.OnboardingPage })),
-)
-const ExampleContractsPage = lazy(() =>
-  import('@/pages/ExampleContracts').then((module) => ({ default: module.ExampleContractsPage })),
+const BusinessInitPage = lazy(() =>
+  import('@/pages/BusinessInit').then((module) => ({ default: module.BusinessInitPage })),
 )
 const ComplianceBaselinePage = lazy(() =>
   import('@/pages/ComplianceBaseline').then((module) => ({ default: module.ComplianceBaselinePage })),
@@ -131,8 +127,10 @@ function Splash({ error, onRetry }: { error?: string; onRetry?: () => void }) {
       <div className="flex items-center gap-3">
         <BrandMark size="lg" />
         <div>
-          <div className="text-sm font-semibold">{branding.shortName}</div>
-          <div className="text-[11px] text-muted-foreground">{branding.productName} · V1.0 · M2</div>
+          <div className="text-sm font-semibold">{branding.shortName || ' '}</div>
+          <div className="text-[11px] text-muted-foreground">
+            {branding.productName || '正在读取品牌清单…'}
+          </div>
         </div>
       </div>
       {error ? (
@@ -169,8 +167,18 @@ function SessionExpiryWatcher() {
       }
       void signOut({ silent: true }).then(() => navigate('/login?reason=expired', { replace: true }))
     }
+    // OPS-03：业务接口返回 BUSINESS_INIT_REQUIRED 时统一跳转初始化向导
+    const initHandler = () => {
+      if (window.location.pathname !== '/system/business-init') {
+        navigate('/system/business-init', { replace: true })
+      }
+    }
     window.addEventListener(SESSION_EXPIRED_EVENT, handler)
-    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, handler)
+    window.addEventListener(BUSINESS_INIT_REQUIRED_EVENT, initHandler)
+    return () => {
+      window.removeEventListener(SESSION_EXPIRED_EVENT, handler)
+      window.removeEventListener(BUSINESS_INIT_REQUIRED_EVENT, initHandler)
+    }
   }, [navigate, refreshProfile, signOut])
 
   return null
@@ -212,6 +220,8 @@ function AppRoutes() {
     void loadBranding()
   }, [loadBranding])
 
+  const brandingLoaded = useBrandingStore((state) => state.loaded)
+
   if (install.isPending || !booted) {
     return <Splash />
   }
@@ -223,6 +233,10 @@ function AppRoutes() {
         onRetry={() => void install.refetch()}
       />
     )
+  }
+
+  if (!brandingLoaded) {
+    return <Splash />
   }
 
   return (
@@ -274,15 +288,13 @@ function AppRoutes() {
               <Route path="/crypto/alerts" element={<CryptoAlertsPage />} />
               <Route path="/data/fields" element={<DataFieldsPage />} />
               <Route path="/data/masking" element={<DataMaskingPage />} />
-              <Route path="/data/export-approvals" element={<ExportApprovalsPage />} />
-              <Route path="/data/transfer" element={<TransferPage />} />
-              <Route path="/system/watermark" element={<WatermarkSettingsPage />} />
+              <Route path="/security/watermark" element={<WatermarkSettingsPage />} />
               <Route path="/system/dictionary" element={<DictionaryPage />} />
               <Route path="/system/files" element={<FilesPage />} />
+              <Route path="/system/import-export" element={<ImportExportPage />} />
               <Route path="/system/layout" element={<LayoutSettingsPage />} />
               <Route path="/system/branding" element={<BrandingPage />} />
-              <Route path="/system/onboarding" element={<OnboardingPage />} />
-              <Route path="/dev/example" element={<ExampleContractsPage />} />
+              <Route path="/system/business-init" element={<BusinessInitPage />} />
               <Route path="/profile" element={<ProfilePage />} />
             </Route>
           </Route>

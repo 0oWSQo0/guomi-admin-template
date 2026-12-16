@@ -1,5 +1,7 @@
 import { create } from 'zustand'
 
+import { isKnownPath } from '@/app/navigation'
+
 export type WorkspaceTab = {
   path: string
   label: string
@@ -11,7 +13,9 @@ const STORAGE_KEY = 'gm.tabs.v1'
 function readTabs(): WorkspaceTab[] {
   try {
     const raw = sessionStorage.getItem(STORAGE_KEY)
-    return raw ? (JSON.parse(raw) as WorkspaceTab[]) : []
+    if (!raw) return []
+    const tabs = JSON.parse(raw) as WorkspaceTab[]
+    return tabs.filter((tab) => isKnownPath(tab.path))
   } catch {
     return []
   }

@@ -1,27 +1,7 @@
-import type { WatermarkPolicy, WatermarkScope } from '@/lib/api/types'
-
-/** 当前路径命中的敏感页面水印范围（UI-07 / P-01）。 */
-export function matchedWatermarkScope(
-  policy: WatermarkPolicy | null | undefined,
-  pathname: string,
-): WatermarkScope | undefined {
-  if (!policy?.enabled) return undefined
-  return policy.scopes.find(
-    (scope) =>
-      scope.enabled &&
-      (pathname === scope.pathPrefix || pathname.startsWith(`${scope.pathPrefix}/`)),
-  )
-}
-
-/** 敏感页面强制水印：用户设置无法关闭。 */
-export function isWatermarkForced(
-  policy: WatermarkPolicy | null | undefined,
-  pathname: string,
-): boolean {
-  if (!policy?.forced) return false
-  return Boolean(matchedWatermarkScope(policy, pathname))
-}
-
+/**
+ * 水印文案（UI-07 / P-01）：字段集合由 /watermark/effective 下发的
+ * WatermarkEffective.fields 决定，前端不自行增减。
+ */
 export function watermarkFields(
   fields: string[],
   profile: { displayName: string; username: string } | null,
@@ -40,4 +20,13 @@ export function watermarkFields(
     .map((field) => map[field])
     .filter(Boolean)
     .join(' · ')
+}
+
+export const WATERMARK_FIELD_LABELS: Record<string, string> = {
+  name: '姓名',
+  account: '账号',
+  time: '时间',
+  dept: '部门',
+  ip: 'IP',
+  traceId: 'TraceId',
 }

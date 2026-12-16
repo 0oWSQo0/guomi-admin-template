@@ -34,7 +34,12 @@ import { formatDateTime } from '@/lib/utils'
 import { usePermission } from '@/stores/auth'
 import { usePersistentFilters } from '@/stores/filters'
 
-const CATEGORIES = ['合同附件', '合规证据', '导入模板', '其他']
+const CATEGORIES = [
+  { value: 'attachment', label: '附件' },
+  { value: 'import', label: '导入文件' },
+  { value: 'evidence', label: '合规证据' },
+  { value: 'avatar', label: '头像' },
+]
 
 const FILTERS: FilterDef[] = [
   { kind: 'text', id: 'keyword', label: '关键字', placeholder: '文件名 / 上传人', width: '14rem' },
@@ -43,7 +48,7 @@ const FILTERS: FilterDef[] = [
     id: 'category',
     label: '分类',
     allLabel: '全部分类',
-    options: CATEGORIES.map((category) => ({ value: category, label: category })),
+    options: CATEGORIES.map((category) => ({ value: category.value, label: category.label })),
   },
 ]
 
@@ -63,15 +68,14 @@ export function FilesPage() {
     pageSize: 20,
   })
   const [uploadOpen, setUploadOpen] = useState(false)
-  const [category, setCategory] = useState('其他')
-  const [picked, setPicked] = useState<{ name: string; size: number; type: string } | null>(null)
+  const [category, setCategory] = useState('attachment')
+  const [picked, setPicked] = useState<{ name: string; size: number; type: string; file: File } | null>(null)
   const [deleting, setDeleting] = useState<FileObject | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
   const allowed = can('system:file:view')
   const canUpload = can('system:file:upload')
 
-  const policy = useQuery({ queryKey: ['file-policy'], queryFn: api.files.policy, enabled: allowed })
   const files = useQuery({
     queryKey: ['files', filters.keyword, filters.category, filters.page, filters.pageSize],
     queryFn: () =>
@@ -90,15 +94,9 @@ export function FilesPage() {
   }
 
   const upload = useMutation({
-    mutationFn: () =>
-      api.files.upload({
-        originalName: picked!.name,
-        sizeBytes: picked!.size,
-        category,
-        mime: picked!.type || undefined,
-      }),
+    mutationFn: () => api.files.upload(picked!.file, category),
     onSuccess: () => {
-      toast.success('文件已上传并通过病毒扫描（Mock）')
+      toast.success('文件已上传')
       setUploadOpen(false)
       setPicked(null)
       invalidate()
@@ -124,9 +122,6 @@ export function FilesPage() {
 
   if (!allowed) return <ForbiddenState permission="system:file:view" />
 
-  const ext = picked ? (picked.name.split('.').pop() ?? '').toLowerCase() : ''
-  const blocked = Boolean(picked && policy.data?.blockedExtensions.includes(ext))
-  const tooLarge = Boolean(picked && policy.data && picked.size > policy.data.maxSizeMb * 1024 * 1024)
   const selectedFile = picked
 
   const columns: ColumnDef<FileObject>[] = [
@@ -139,7 +134,7 @@ export function FilesPage() {
           <div className="truncate font-medium" title={row.originalName}>
             {row.originalName}
           </div>
-          <div className="truncate font-mono text-[10px] text-muted-foreground">{row.hash}</div>
+          <div className="truncate font-mono text-[10px] text-muted-foreground">{row.sha256}</div>
         </div>
       ),
     },
@@ -149,7 +144,7 @@ export function FilesPage() {
       sortValue: (row) => row.category,
       cell: (row) => (
         <Badge variant="secondary" className="font-normal">
-          {row.category}
+          {CATEGORIES.find((item) => item.value === row.category)?.label ?? row.category}
         </Badge>
       ),
     },
@@ -161,20 +156,21 @@ export function FilesPage() {
       cell: (row) => <span className="font-mono text-[12px] tabular">{formatBytes(row.sizeBytes)}</span>,
     },
     {
-      id: 'storage',
-      header: '存储 / 下载',
+      id: 'scan',
+      header: '扫描',
+      sortValue: (row) => row.scanStatus,
       cell: (row) => (
         <div className="text-[12px]">
-          <div>{row.storage === 'local' ? '本地加密' : '对象存储'}</div>
-          <div className="text-[10px] text-muted-foreground">下载 {row.downloadCount} 次</div>
+          <div>{row.scanStatus === 'skipped' ? '未扫描' : row.scanStatus}</div>
+          <div className="text-[10px] text-muted-foreground">{row.visibility}</div>
         </div>
       ),
     },
     {
       id: 'uploader',
       header: '上传人',
-      sortValue: (row) => row.uploaderName,
-      cell: (row) => row.uploaderName,
+      sortValue: (row) => row.uploadedBy,
+      cell: (row) => row.uploadedBy,
     },
     {
       id: 'createdAt',
@@ -209,14 +205,8 @@ export function FilesPage() {
         <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
           <span className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1">
             <ShieldCheck className="size-3.5" />
-            {policy.data ? `${policy.data.scanner} · ${policy.data.scanEnabled ? '已启用' : '未启用'}` : '扫描状态未知'}
+            类型白名单与大小限制由服务端校验，可执行文件直接拒绝
           </span>
-          {policy.data && (
-            <>
-              <span>单文件 ≤ {policy.data.maxSizeMb} MB</span>
-              <span className="font-mono">白名单 {policy.data.allowedExtensions.join(' / ')}</span>
-            </>
-          )}
         </div>
         <div className="flex items-center gap-2">
           <Button variant="outline" size="sm" onClick={() => void files.refetch()}>
@@ -228,7 +218,7 @@ export function FilesPage() {
               size="sm"
               onClick={() => {
                 setPicked(null)
-                setCategory('其他')
+                setCategory('attachment')
                 upload.reset()
                 setUploadOpen(true)
               }}
@@ -271,9 +261,7 @@ export function FilesPage() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>上传文件</DialogTitle>
-            <DialogDescription>
-              白名单：{policy.data?.allowedExtensions.join(' / ') ?? '加载中'}；单文件 ≤ {policy.data?.maxSizeMb ?? 20} MB。
-            </DialogDescription>
+            <DialogDescription>类型白名单、大小上限与病毒扫描由服务端校验。</DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
             <div className="space-y-1.5">
@@ -284,7 +272,7 @@ export function FilesPage() {
                 className="block w-full cursor-pointer rounded-md border border-border bg-background px-3 py-2 text-[12px] file:mr-3 file:rounded file:border-0 file:bg-muted file:px-2 file:py-1 file:text-[11px]"
                 onChange={(event) => {
                   const file = event.target.files?.[0]
-                  setPicked(file ? { name: file.name, size: file.size, type: file.type } : null)
+                  setPicked(file ? { name: file.name, size: file.size, type: file.type, file } : null)
                 }}
               />
               {selectedFile && (
@@ -292,10 +280,6 @@ export function FilesPage() {
                   {selectedFile.name} · {formatBytes(selectedFile.size)}
                 </div>
               )}
-              {blocked && (
-                <div className="text-[11px] text-destructive">可执行文件类型 .{ext} 被拒绝，请更换文件。</div>
-              )}
-              {tooLarge && <div className="text-[11px] text-destructive">文件超过大小上限。</div>}
             </div>
             <div className="space-y-1.5">
               <Label className="text-[11px] text-muted-foreground">分类</Label>
@@ -305,8 +289,8 @@ export function FilesPage() {
                 </SelectTrigger>
                 <SelectContent>
                   {CATEGORIES.map((item) => (
-                    <SelectItem key={item} value={item}>
-                      {item}
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.label}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -319,7 +303,7 @@ export function FilesPage() {
             </Button>
             <Button
               size="sm"
-              disabled={!picked || blocked || tooLarge || upload.isPending}
+              disabled={!picked || upload.isPending}
               onClick={() => upload.mutate()}
             >
               {upload.isPending ? '上传中…' : '上传'}

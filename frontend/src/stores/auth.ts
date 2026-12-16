@@ -4,6 +4,7 @@ import { ApiError, getToken, setToken } from '@/lib/api/client'
 import { api } from '@/lib/api/endpoints'
 import type { LoginResult, Profile } from '@/lib/api/types'
 import { passwordPayload } from '@/lib/sm2'
+import { useLayoutStore } from '@/stores/layout'
 
 export type AuthStatus = 'booting' | 'anonymous' | 'authenticated' | 'locked'
 
@@ -64,6 +65,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     const result = await api.auth.login({ username, ...payload })
     if (result.mfaRequired) return result
     setToken(result.token)
+    if (result.layout) useLayoutStore.getState().applyBootstrap(result.layout)
     if (result.user) {
       set({
         status: 'authenticated',
@@ -80,6 +82,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   completeMfa: (result) => {
     if (!result.token || !result.user) return
     setToken(result.token)
+    if (result.layout) useLayoutStore.getState().applyBootstrap(result.layout)
     set({
       status: 'authenticated',
       profile: result.user,

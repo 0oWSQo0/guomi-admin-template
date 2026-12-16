@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Pencil, RotateCcw, Save, ShieldAlert } from 'lucide-react'
-import { useState } from 'react'
+import { Pencil, RotateCcw, Save, ShieldAlert, UserX } from 'lucide-react'
+import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 
 import { ForbiddenState } from '@/components/common/states'
@@ -25,22 +25,15 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Slider } from '@/components/ui/slider'
 import { Switch } from '@/components/ui/switch'
-import { ApiError } from '@/lib/api/client'
 import { api } from '@/lib/api/endpoints'
-import type { LayoutConfigPatch, LayoutOverrideUser, LayoutSource, RoleLayoutView } from '@/lib/api/types'
-import { formatDateTime } from '@/lib/utils'
-import { useAuthStore, usePermission } from '@/stores/auth'
-import {
-  mergeLayout,
-  useLayoutConfig,
-  useLayoutStore,
-  SYSTEM_DEFAULT,
-  type LayoutConfig,
-} from '@/stores/layout'
+import type { LayoutBootstrapLayout, RoleLayoutView } from '@/lib/api/types'
+import { usePermission } from '@/stores/auth'
+import { SYSTEM_DEFAULT, useLayoutStore, type LayoutConfig } from '@/stores/layout'
 
 const MODE_LABEL: Record<LayoutConfig['layout'], string> = {
   side: '侧边',
@@ -49,305 +42,163 @@ const MODE_LABEL: Record<LayoutConfig['layout'], string> = {
   mix: '混合',
 }
 
-const SOURCE_META: Record<LayoutSource, { label: string; variant: 'success' | 'warning' | 'secondary' }> = {
-  system: { label: '系统默认', variant: 'secondary' },
-  role: { label: '角色默认', variant: 'warning' },
-  user: { label: '用户偏好', variant: 'success' },
+type RoleRow = RoleLayoutView & { roleCode: string; roleName: string }
+
+type RoleDraft = {
+  layout: LayoutConfig['layout']
+  density: LayoutConfig['density']
+  motion: LayoutConfig['motion']
+  sidebarWidth: number
+  sidebarCollapsed: boolean
+  sidebarTheme: 'light' | 'dark'
+  radius: number
+  tabsEnabled: boolean
+  tabsMax: number
+  tabsPersist: boolean
 }
 
-const PRIORITY_KEYS: Array<{ key: string; label: string; format?: (value: unknown) => string }> = [
-  { key: 'layout', label: '布局模式', format: (value) => MODE_LABEL[value as LayoutConfig['layout']] ?? String(value) },
-  { key: 'sidebarWidth', label: '侧栏宽度', format: (value) => `${value}px` },
-  { key: 'sidebarCollapsed', label: '默认收起侧栏', format: (value) => (value ? '是' : '否') },
-  { key: 'sidebarTheme', label: '侧栏配色', format: (value) => (value === 'dark' ? '深色' : '随主题') },
-  { key: 'fixedHeader', label: '固定顶栏', format: (value) => (value ? '是' : '否') },
-  { key: 'breadcrumb', label: '面包屑', format: (value) => (value ? '是' : '否') },
-  { key: 'footer', label: '页脚', format: (value) => (value ? '是' : '否') },
-  { key: 'contentWidth', label: '内容宽度', format: (value) => (value === 'boxed' ? '定宽' : '流式') },
-  { key: 'tabs.enabled', label: '页签栏', format: (value) => (value ? '开启' : '关闭') },
-  { key: 'tabs.max', label: '页签上限', format: (value) => `${value} 个` },
-  { key: 'tabs.persist', label: '页签持久化', format: (value) => (value ? '是' : '否') },
-  { key: 'density', label: '内容密度', format: (value) => (value === 'compact' ? '紧凑' : '舒适') },
-  { key: 'radius', label: '圆角', format: (value) => `${value}px` },
-  { key: 'motion', label: '动效', format: (value) => ({ full: '完整', standard: '标准', off: '关闭' })[String(value)] ?? String(value) },
-  { key: 'theme', label: '主题', format: (value) => ({ light: '浅色', dark: '深色', system: '跟随系统' })[String(value)] ?? String(value) },
-  { key: 'watermark.enabled', label: '水印', format: (value) => (value ? '开启' : '关闭') },
-  { key: 'watermark.fields', label: '水印字段' },
-]
-
-function pickNested(config: Record<string, unknown>, path: string) {
-  return path.split('.').reduce<unknown>((value, key) => {
-    if (value && typeof value === 'object') return (value as Record<string, unknown>)[key]
-    return undefined
-  }, config)
+function draftFrom(layout: LayoutBootstrapLayout): RoleDraft {
+  return {
+    layout: (layout.layout as LayoutConfig['layout']) ?? 'side',
+    density: (layout.density as LayoutConfig['density']) ?? 'comfortable',
+    motion: (layout.motion as LayoutConfig['motion']) ?? 'standard',
+    sidebarWidth: layout.sidebar?.width ?? SYSTEM_DEFAULT.sidebarWidth,
+    sidebarCollapsed: layout.sidebar?.collapsed ?? SYSTEM_DEFAULT.sidebarCollapsed,
+    sidebarTheme: layout.sidebar?.theme ?? SYSTEM_DEFAULT.sidebarTheme,
+    radius: layout.radius ?? SYSTEM_DEFAULT.radius,
+    tabsEnabled: layout.tabs?.enabled ?? SYSTEM_DEFAULT.tabs.enabled,
+    tabsMax: layout.tabs?.max ?? SYSTEM_DEFAULT.tabs.max,
+    tabsPersist: layout.tabs?.persist ?? SYSTEM_DEFAULT.tabs.persist,
+  }
 }
 
-function RoleForm({
-  initial,
-  role,
-  onSubmit,
-  pending,
-}: {
-  initial: LayoutConfig
-  role: RoleLayoutView
-  onSubmit: (config: LayoutConfigPatch) => void
-  pending: boolean
-}) {
-  const [draft, setDraft] = useState<LayoutConfig>(initial)
-  const patch = <K extends keyof LayoutConfig>(key: K, value: LayoutConfig[K]) =>
-    setDraft((prev) => ({ ...prev, [key]: value }))
-
-  return (
-    <>
-      <div className="max-h-[62vh] space-y-4 overflow-y-auto pr-1">
-        <div className="space-y-2">
-          <Label className="text-[11px] text-muted-foreground">布局模式</Label>
-          <div className="grid grid-cols-4 gap-2">
-            {(Object.keys(MODE_LABEL) as Array<LayoutConfig['layout']>).map((mode) => (
-              <Button
-                key={mode}
-                type="button"
-                size="sm"
-                variant={draft.layout === mode ? 'default' : 'outline'}
-                onClick={() => patch('layout', mode)}
-              >
-                {MODE_LABEL[mode]}
-              </Button>
-            ))}
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-1.5">
-            <Label className="text-[11px] text-muted-foreground">内容密度</Label>
-            <Select value={draft.density} onValueChange={(value) => patch('density', value as LayoutConfig['density'])}>
-              <SelectTrigger aria-label="内容密度">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="comfortable">舒适</SelectItem>
-                <SelectItem value="compact">紧凑</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1.5">
-            <Label className="text-[11px] text-muted-foreground">内容宽度</Label>
-            <Select
-              value={draft.contentWidth}
-              onValueChange={(value) => patch('contentWidth', value as LayoutConfig['contentWidth'])}
-            >
-              <SelectTrigger aria-label="内容宽度">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="fluid">流式</SelectItem>
-                <SelectItem value="boxed">定宽</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1.5">
-            <Label className="text-[11px] text-muted-foreground">主题</Label>
-            <Select value={draft.theme} onValueChange={(value) => patch('theme', value as LayoutConfig['theme'])}>
-              <SelectTrigger aria-label="主题">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="light">浅色</SelectItem>
-                <SelectItem value="dark">深色</SelectItem>
-                <SelectItem value="system">跟随系统</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1.5">
-            <Label className="text-[11px] text-muted-foreground">动效</Label>
-            <Select value={draft.motion} onValueChange={(value) => patch('motion', value as LayoutConfig['motion'])}>
-              <SelectTrigger aria-label="动效">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="full">完整</SelectItem>
-                <SelectItem value="standard">标准</SelectItem>
-                <SelectItem value="off">关闭</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1.5">
-            <Label className="text-[11px] text-muted-foreground">侧栏宽度</Label>
-            <Select
-              value={String(draft.sidebarWidth)}
-              onValueChange={(value) => patch('sidebarWidth', Number(value))}
-            >
-              <SelectTrigger aria-label="侧栏宽度">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {[220, 240, 280].map((width) => (
-                  <SelectItem key={width} value={String(width)}>
-                    {width}px
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1.5">
-            <Label className="text-[11px] text-muted-foreground">侧栏配色</Label>
-            <Select
-              value={draft.sidebarTheme}
-              onValueChange={(value) => patch('sidebarTheme', value as LayoutConfig['sidebarTheme'])}
-            >
-              <SelectTrigger aria-label="侧栏配色">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="light">随主题</SelectItem>
-                <SelectItem value="dark">深色</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-lg border border-border p-3">
-          {[
-            ['fixedHeader', '固定顶栏'],
-            ['breadcrumb', '面包屑'],
-            ['footer', '页脚'],
-            ['sidebarCollapsed', '默认收起侧栏'],
-            ['tabs', '页签栏'],
-          ].map(([key, label]) => (
-            <label key={key} className="flex items-center justify-between gap-3 text-[12px]">
-              {label}
-              {key === 'tabs' ? (
-                <Switch
-                  checked={draft.tabs.enabled}
-                  onCheckedChange={(enabled) => patch('tabs', { ...draft.tabs, enabled })}
-                />
-              ) : (
-                <Switch
-                  checked={Boolean(draft[key as keyof LayoutConfig])}
-                  onCheckedChange={(checked) => patch(key as 'fixedHeader', checked)}
-                />
-              )}
-            </label>
-          ))}
-        </div>
-
-        <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-1.5">
-            <Label className="text-[11px] text-muted-foreground">页签上限</Label>
-            <Select
-              value={String(draft.tabs.max)}
-              onValueChange={(value) => patch('tabs', { ...draft.tabs, max: Number(value) })}
-            >
-              <SelectTrigger aria-label="页签上限">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {[8, 12, 16, 20].map((max) => (
-                  <SelectItem key={max} value={String(max)}>
-                    {max} 个
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1.5">
-            <Label className="text-[11px] text-muted-foreground">圆角 {draft.radius}px</Label>
-            <Slider
-              min={0}
-              max={16}
-              step={2}
-              value={[draft.radius]}
-              aria-label="圆角"
-              onValueChange={([radius]) => patch('radius', radius)}
-            />
-          </div>
-        </div>
-      </div>
-
-      <DialogFooter>
-        <Button
-          size="sm"
-          disabled={pending}
-          onClick={() =>
-            onSubmit({
-              layout: draft.layout,
-              sidebarWidth: draft.sidebarWidth,
-              sidebarCollapsed: draft.sidebarCollapsed,
-              sidebarTheme: draft.sidebarTheme,
-              fixedHeader: draft.fixedHeader,
-              breadcrumb: draft.breadcrumb,
-              footer: draft.footer,
-              contentWidth: draft.contentWidth,
-              tabs: draft.tabs,
-              density: draft.density,
-              radius: draft.radius,
-              motion: draft.motion,
-              theme: draft.theme,
-            })
-          }
-        >
-          <Save className="size-3.5" />
-          {pending ? '保存中…' : `保存 ${role.roleName} 默认布局`}
-        </Button>
-      </DialogFooter>
-    </>
-  )
+function draftToPatch(draft: RoleDraft): LayoutBootstrapLayout {
+  return {
+    layout: draft.layout,
+    density: draft.density,
+    motion: draft.motion,
+    radius: draft.radius,
+    sidebar: {
+      width: draft.sidebarWidth,
+      collapsed: draft.sidebarCollapsed,
+      theme: draft.sidebarTheme,
+    },
+    tabs: { enabled: draft.tabsEnabled, max: draft.tabsMax, persist: draft.tabsPersist },
+  }
 }
 
 export function LayoutSettingsPage() {
   const can = usePermission()
-  const profile = useAuthStore((state) => state.profile)
   const queryClient = useQueryClient()
-  const config = useLayoutConfig()
-  const userLayer = useLayoutStore((state) => state.userLayer)
+  const config = useLayoutStore((state) => state.config)
+  const sources = useLayoutStore((state) => state.sources)
+  const version = useLayoutStore((state) => state.version)
   const resetUserLayer = useLayoutStore((state) => state.resetUserLayer)
-  const [editing, setEditing] = useState<RoleLayoutView | null>(null)
-  const [resetting, setResetting] = useState<LayoutOverrideUser | null>(null)
+  const [editing, setEditing] = useState<RoleRow | null>(null)
+  const [draft, setDraft] = useState<RoleDraft | null>(null)
+  const [resettingRole, setResettingRole] = useState<RoleRow | null>(null)
+  const [resetUserId, setResetUserId] = useState('')
+  const [confirmResetUser, setConfirmResetUser] = useState(false)
 
   const allowed = can('system:layout:view')
+  const canEditRole = can('system:layout:update')
+  const canReset = can('system:layout:reset')
+  const canListRoles = can('system:role:list')
 
-  const overview = useQuery({ queryKey: ['layouts', 'overview'], queryFn: api.layouts.overview, enabled: allowed })
-  const me = useQuery({ queryKey: ['layout', 'me'], queryFn: api.layouts.me, enabled: allowed })
+  const roles = useQuery({
+    queryKey: ['roles', 'layout'],
+    queryFn: () => api.roles.list(),
+    enabled: allowed && canListRoles,
+  })
+
+  const roleLayouts = useQuery({
+    queryKey: ['roles', 'layout', 'detail', roles.data?.map((role) => role.id).join(',') ?? ''],
+    queryFn: async () => {
+      const items = await Promise.all(
+        (roles.data ?? []).map(async (role) => {
+          const view = await api.layouts.role(role.id)
+          return { ...view, roleCode: role.code, roleName: role.name }
+        }),
+      )
+      return items
+    },
+    enabled: allowed && canListRoles && Boolean(roles.data?.length),
+  })
 
   const invalidate = () => {
-    void queryClient.invalidateQueries({ queryKey: ['layouts'] })
-    void queryClient.invalidateQueries({ queryKey: ['layout', 'me'] })
+    void queryClient.invalidateQueries({ queryKey: ['roles', 'layout'] })
     void queryClient.invalidateQueries({ queryKey: ['audit'] })
   }
 
   const saveRole = useMutation({
-    mutationFn: (input: { roleId: number; config: LayoutConfigPatch }) =>
-      api.layouts.setRole(input.roleId, input.config),
+    mutationFn: () => api.layouts.setRole(editing!.roleId, draftToPatch(draft!)),
     onSuccess: (data) => {
-      toast.success(`${data.roleName} 默认布局已保存（${data.version}），下次登录生效`)
+      toast.success(`${editing?.roleName} 默认布局已保存（v${data.version}），下一次登录生效`)
       setEditing(null)
+      setDraft(null)
       invalidate()
     },
-    onError: (error: Error) => toast.error(error instanceof ApiError ? error.message : '保存失败'),
+    onError: (error: Error) => toast.error(error.message),
+  })
+
+  const resetRole = useMutation({
+    mutationFn: () => api.layouts.resetRole(resettingRole!.roleId),
+    onSuccess: () => {
+      toast.success('角色默认布局已重置为系统默认')
+      setResettingRole(null)
+      invalidate()
+    },
+    onError: (error: Error) => toast.error(error.message),
+  })
+
+  const resetUser = useMutation({
+    mutationFn: () => api.layouts.resetUser(Number(resetUserId)),
+    onSuccess: () => {
+      toast.success('已重置该用户的布局覆盖，回到角色默认')
+      setResetUserId('')
+      setConfirmResetUser(false)
+      invalidate()
+    },
+    onError: (error: Error) => toast.error(error.message),
   })
 
   const saveMine = useMutation({
-    mutationFn: (patch: LayoutConfigPatch) => api.layouts.saveMine(patch),
+    mutationFn: () =>
+      api.layouts.saveMine({
+        layout: config.layout,
+        density: config.density,
+        radius: config.radius,
+        motion: config.motion,
+        tabs: config.tabs,
+        sidebar: { width: config.sidebarWidth, collapsed: config.sidebarCollapsed, theme: config.sidebarTheme },
+      }),
     onSuccess: () => {
       toast.success('个人偏好已保存到服务端')
-      invalidate()
+      void queryClient.invalidateQueries({ queryKey: ['layout', 'bootstrap'] })
     },
     onError: (error: Error) => toast.error(error.message),
   })
 
-  const resetOverride = useMutation({
-    mutationFn: (user: LayoutOverrideUser) => api.layouts.resetUser(user.userId),
-    onSuccess: () => {
-      toast.success('已重置该用户的布局覆盖，回到角色默认')
-      setResetting(null)
-      invalidate()
-    },
-    onError: (error: Error) => toast.error(error.message),
-  })
+  const priorityRows = useMemo(
+    () => [
+      ['布局模式', MODE_LABEL[config.layout]],
+      ['内容密度', config.density === 'compact' ? '紧凑' : '舒适'],
+      ['动效', { full: '完整', standard: '标准', off: '关闭' }[config.motion]],
+      ['侧栏宽度', `${config.sidebarWidth}px`],
+      ['侧栏配色', config.sidebarTheme === 'dark' ? '深色' : '随主题'],
+      ['默认收起侧栏', config.sidebarCollapsed ? '是' : '否'],
+      ['页签栏', config.tabs.enabled ? `${config.tabs.max} 个` : '关闭'],
+      ['页签持久化', config.tabs.persist ? '是' : '否'],
+      ['圆角', `${config.radius}px`],
+    ] as Array<[string, string]>,
+    [config],
+  )
 
   if (!allowed) return <ForbiddenState permission="system:layout:view" />
 
-  const roleColumns: ColumnDef<RoleLayoutView>[] = [
+  const rows: RoleRow[] = roleLayouts.data ?? []
+
+  const columns: ColumnDef<RoleRow>[] = [
     {
       id: 'role',
       header: '角色',
@@ -362,132 +213,50 @@ export function LayoutSettingsPage() {
     {
       id: 'layout',
       header: '布局 / 密度',
-      sortValue: (row) => String(row.config.layout ?? 'side'),
-      cell: (row) => {
-        const mode = (row.config.layout ?? 'side') as LayoutConfig['layout']
-        const density = (row.config.density ?? 'comfortable') as LayoutConfig['density']
-        return (
-          <div className="flex items-center gap-1.5">
-            <Badge variant="secondary" className="font-normal">
-              {MODE_LABEL[mode]}
-            </Badge>
-            <span className="text-[11px] text-muted-foreground">{density === 'compact' ? '紧凑' : '舒适'}</span>
-          </div>
-        )
-      },
-    },
-    {
-      id: 'tabs',
-      header: '页签 / 宽度',
+      sortValue: (row) => String(row.layout.layout ?? 'side'),
       cell: (row) => (
-        <div className="text-[11px] text-muted-foreground">
-          {row.config.tabs?.enabled === false ? '关闭' : `${row.config.tabs?.max ?? SYSTEM_DEFAULT.tabs.max} 个`}
-          {' · '}
-          {row.config.contentWidth === 'boxed' ? '定宽' : '流式'}
+        <div className="flex items-center gap-1.5">
+          <Badge variant="secondary" className="font-normal">
+            {MODE_LABEL[(row.layout.layout as LayoutConfig['layout']) ?? 'side']}
+          </Badge>
+          <span className="text-[11px] text-muted-foreground">
+            {row.layout.density === 'compact' ? '紧凑' : '舒适'}
+          </span>
         </div>
       ),
     },
     {
-      id: 'version',
-      header: '版本',
-      sortValue: (row) => row.version,
-      cell: (row) => <span className="font-mono text-[11px]">{row.version}</span>,
-    },
-    {
-      id: 'updatedAt',
-      header: '更新',
-      sortValue: (row) => row.updatedAt,
-      className: 'whitespace-nowrap',
+      id: 'source',
+      header: '来源 / 版本',
       cell: (row) => (
-        <>
-          <div className="tabular">{formatDateTime(row.updatedAt)}</div>
-          <div className="text-[10px] text-muted-foreground">{row.updatedBy}</div>
-        </>
+        <div className="text-[11px] text-muted-foreground">
+          {row.source === 'role' ? '角色默认' : '系统默认'} · v{row.version || 0}
+        </div>
       ),
     },
   ]
 
-  const roleActions: RowAction<RoleLayoutView>[] = [
+  const actions: RowAction<RoleRow>[] = [
     {
       id: 'edit',
       label: '配置默认',
       icon: Pencil,
       permission: 'system:layout:update',
-      onSelect: setEditing,
+      onSelect: (row) => {
+        setEditing(row)
+        setDraft(draftFrom(row.layout))
+      },
     },
-  ]
-
-  const overrideColumns: ColumnDef<LayoutOverrideUser>[] = [
-    {
-      id: 'user',
-      header: '用户',
-      sortValue: (row) => row.username,
-      cell: (row) => (
-        <div className="min-w-0">
-          <div className="font-medium">{row.displayName}</div>
-          <div className="font-mono text-[10px] text-muted-foreground">{row.username}</div>
-        </div>
-      ),
-    },
-    {
-      id: 'role',
-      header: '角色',
-      cell: (row) => <span className="text-[12px]">{row.roleNames.join('、') || '—'}</span>,
-    },
-    {
-      id: 'keys',
-      header: '覆盖字段',
-      cell: (row) => (
-        <div className="flex max-w-[14rem] flex-wrap gap-1">
-          {row.keys.slice(0, 5).map((key) => (
-            <Badge key={key} variant="outline" className="font-mono text-[10px] font-normal">
-              {key}
-            </Badge>
-          ))}
-          {row.keys.length > 5 && <span className="text-[10px] text-muted-foreground">+{row.keys.length - 5}</span>}
-        </div>
-      ),
-    },
-    {
-      id: 'updatedAt',
-      header: '更新',
-      sortValue: (row) => row.updatedAt,
-      className: 'whitespace-nowrap',
-      cell: (row) => <span className="tabular">{formatDateTime(row.updatedAt)}</span>,
-    },
-  ]
-
-  const overrideActions: RowAction<LayoutOverrideUser>[] = [
     {
       id: 'reset',
-      label: '重置覆盖',
+      label: '重置',
       icon: RotateCcw,
       variant: 'destructive',
       permission: 'system:layout:reset',
-      onSelect: setResetting,
+      disabled: (row) => (row.source === 'system' ? '已是系统默认' : false),
+      onSelect: setResettingRole,
     },
   ]
-
-  const priorityRows = PRIORITY_KEYS.map((item) => {
-    const systemValue = pickNested(me.data?.system ?? (SYSTEM_DEFAULT as unknown as Record<string, unknown>), item.key)
-    const roleValue = pickNested((me.data?.role ?? {}) as Record<string, unknown>, item.key)
-    const userValue = pickNested((me.data?.user ?? {}) as Record<string, unknown>, item.key)
-    const mergedValue = pickNested(me.data?.merged ?? (config as unknown as Record<string, unknown>), item.key)
-    const source = (me.data?.sources?.[item.key] ?? 'system') as LayoutSource
-    const format = (value: unknown) => {
-      if (value === undefined) return '—'
-      if (Array.isArray(value)) return value.join('、') || '—'
-      return item.format ? item.format(value) : String(value)
-    }
-    return {
-      item,
-      system: format(systemValue),
-      role: format(roleValue),
-      user: format(userValue),
-      effective: format(mergedValue),
-      source,
-    }
-  })
 
   return (
     <div className="space-y-4">
@@ -505,67 +274,36 @@ export function LayoutSettingsPage() {
           系统默认
         </Badge>
         <span className="ml-auto text-muted-foreground">
-          当前角色 {profile?.roles.map((role) => role.name).join('、') || '—'} · 版本 {me.data?.version ?? '—'}
+          来源链 {sources.join(' › ') || 'system'} · 版本 {version || '—'}
         </span>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-2">
-        <section className="min-w-0 space-y-2">
-          <div className="text-[13px] font-medium">角色默认布局</div>
-          <DataTable
-            columns={roleColumns}
-            rows={overview.data?.roles}
-            rowKey={(row) => row.roleId}
-            loading={overview.isPending}
-            error={overview.isError ? overview.error : undefined}
-            onRetry={() => void overview.refetch()}
-            empty={{ title: '暂无角色' }}
-            actions={roleActions}
-            actionsWidth="w-24"
-            skeletonRows={6}
-            footerNote="角色默认存服务端 sys_role_layout，变更后下一次登录生效。"
-          />
-        </section>
-
-        <section className="min-w-0 space-y-2">
-          <div className="text-[13px] font-medium">用户覆盖</div>
-          <DataTable
-            columns={overrideColumns}
-            rows={overview.data?.overrides}
-            rowKey={(row) => row.userId}
-            loading={overview.isPending}
-            error={overview.isError ? overview.error : undefined}
-            onRetry={() => void overview.refetch()}
-            empty={{ title: '没有用户覆盖布局' }}
-            actions={overrideActions}
-            actionsWidth="w-24"
-            skeletonRows={6}
-            footerNote="管理员强制重置后，该用户回到角色默认，操作写入审计。"
-          />
-        </section>
-      </div>
+      <section className="min-w-0 space-y-2">
+        <div className="text-[13px] font-medium">角色默认布局</div>
+        <DataTable
+          columns={columns}
+          rows={canListRoles ? rows : undefined}
+          rowKey={(row) => row.roleId}
+          loading={roles.isPending || roleLayouts.isPending}
+          error={roleLayouts.isError ? roleLayouts.error : undefined}
+          onRetry={() => void roleLayouts.refetch()}
+          empty={{ title: canListRoles ? '暂无角色' : '缺少 system:role:list 权限，无法列出角色' }}
+          actions={actions}
+          actionsWidth="w-32"
+          skeletonRows={6}
+          footerNote="角色默认存服务端 sys_role_layout，变更在下一次登录生效；用户偏好仍优先。"
+        />
+      </section>
 
       <section className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="text-[13px] font-medium">当前账号生效值与来源</div>
           <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                resetUserLayer()
-                saveMine.mutate({})
-              }}
-              disabled={saveMine.isPending}
-            >
+            <Button variant="outline" size="sm" onClick={() => resetUserLayer()}>
               <RotateCcw className="size-3.5" />
-              恢复默认
+              恢复角色默认
             </Button>
-            <Button
-              size="sm"
-              onClick={() => saveMine.mutate(userLayer as LayoutConfigPatch)}
-              disabled={saveMine.isPending}
-            >
+            <Button size="sm" onClick={() => saveMine.mutate()} disabled={saveMine.isPending}>
               <Save className="size-3.5" />
               {saveMine.isPending ? '保存中…' : '保存个人偏好'}
             </Button>
@@ -577,24 +315,21 @@ export function LayoutSettingsPage() {
             <thead className="bg-muted/50 text-[11px] text-muted-foreground">
               <tr>
                 <th className="px-3 py-2 text-left font-medium">字段</th>
-                <th className="px-3 py-2 text-left font-medium">系统默认</th>
-                <th className="px-3 py-2 text-left font-medium">角色默认</th>
-                <th className="px-3 py-2 text-left font-medium">用户偏好</th>
                 <th className="px-3 py-2 text-left font-medium">生效值</th>
                 <th className="px-3 py-2 text-left font-medium">来源</th>
               </tr>
             </thead>
             <tbody>
-              {priorityRows.map((row) => (
-                <tr key={row.item.key} className="border-t border-border">
-                  <td className="px-3 py-1.5">{row.item.label}</td>
-                  <td className="px-3 py-1.5 text-muted-foreground">{row.system}</td>
-                  <td className="px-3 py-1.5 text-muted-foreground">{row.role}</td>
-                  <td className="px-3 py-1.5 text-muted-foreground">{row.user}</td>
-                  <td className="px-3 py-1.5 font-medium">{row.effective}</td>
+              {priorityRows.map(([label, value]) => (
+                <tr key={label} className="border-t border-border">
+                  <td className="px-3 py-1.5">{label}</td>
+                  <td className="px-3 py-1.5 font-medium">{value}</td>
                   <td className="px-3 py-1.5">
-                    <Badge variant={SOURCE_META[row.source].variant} className="font-normal">
-                      {SOURCE_META[row.source].label}
+                    <Badge
+                      variant={sources.includes('user') ? 'success' : sources.some((item) => item.startsWith('role')) ? 'warning' : 'secondary'}
+                      className="font-normal"
+                    >
+                      {sources.includes('user') ? '用户偏好' : sources.some((item) => item.startsWith('role')) ? '角色默认' : '系统默认'}
                     </Badge>
                   </td>
                 </tr>
@@ -605,47 +340,252 @@ export function LayoutSettingsPage() {
 
         <div className="flex items-start gap-2 rounded-lg border border-border bg-muted/30 px-3 py-2 text-[11px] text-muted-foreground">
           <ShieldAlert className="mt-0.5 size-3.5 shrink-0" />
-          用户“恢复默认”回到角色默认（P-09），不会回到系统默认；管理员重置覆盖与角色默认变更均写入审计。
+          用户恢复默认回到角色默认（P-09），不会回到系统默认；水印强制开启，不在布局偏好中提供关闭开关。
         </div>
       </section>
 
-      <Dialog open={Boolean(editing)} onOpenChange={(open) => !open && setEditing(null)}>
+      <section className="space-y-2">
+        <div className="text-[13px] font-medium">管理员重置用户布局</div>
+        <div className="flex flex-wrap items-end gap-2 rounded-lg border border-border px-3 py-2.5">
+          <div className="space-y-1.5">
+            <Label htmlFor="reset-user-id" className="text-[11px] text-muted-foreground">
+              用户 ID
+            </Label>
+            <Input
+              id="reset-user-id"
+              type="number"
+              min={1}
+              className="w-36"
+              value={resetUserId}
+              disabled={!canReset}
+              onChange={(event) => setResetUserId(event.target.value)}
+            />
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={!canReset || !resetUserId || resetUser.isPending}
+            onClick={() => setConfirmResetUser(true)}
+          >
+            <UserX className="size-3.5" />
+            清除该用户布局覆盖
+          </Button>
+          <div className="text-[11px] text-muted-foreground">
+            管理员强制重置后该用户回到角色默认，操作写入审计。
+          </div>
+        </div>
+      </section>
+
+      <Dialog
+        open={Boolean(editing)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setEditing(null)
+            setDraft(null)
+          }
+        }}
+      >
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>配置 {editing?.roleName} 默认布局</DialogTitle>
-            <DialogDescription>保存后该角色所有字段以角色默认覆盖系统默认；用户偏好仍优先。</DialogDescription>
+            <DialogDescription>保存后该角色以角色默认覆盖系统默认；用户偏好仍优先。</DialogDescription>
           </DialogHeader>
-          {editing && (
-            <RoleForm
-              key={editing.roleId}
-              role={editing}
-              initial={mergeLayout(editing.config)}
-              pending={saveRole.isPending}
-              onSubmit={(config) => saveRole.mutate({ roleId: editing.roleId, config })}
-            />
+          {draft && (
+            <>
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <Label className="text-[11px] text-muted-foreground">布局模式</Label>
+                  <div className="grid grid-cols-4 gap-2">
+                    {(Object.keys(MODE_LABEL) as Array<LayoutConfig['layout']>).map((mode) => (
+                      <Button
+                        key={mode}
+                        type="button"
+                        size="sm"
+                        variant={draft.layout === mode ? 'default' : 'outline'}
+                        disabled={!canEditRole}
+                        onClick={() => setDraft({ ...draft, layout: mode })}
+                      >
+                        {MODE_LABEL[mode]}
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label className="text-[11px] text-muted-foreground">内容密度</Label>
+                    <Select
+                      value={draft.density}
+                      onValueChange={(value) =>
+                        setDraft({ ...draft, density: value as LayoutConfig['density'] })
+                      }
+                    >
+                      <SelectTrigger aria-label="内容密度">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="comfortable">舒适</SelectItem>
+                        <SelectItem value="compact">紧凑</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-[11px] text-muted-foreground">动效</Label>
+                    <Select
+                      value={draft.motion}
+                      onValueChange={(value) =>
+                        setDraft({ ...draft, motion: value as LayoutConfig['motion'] })
+                      }
+                    >
+                      <SelectTrigger aria-label="动效">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="full">完整</SelectItem>
+                        <SelectItem value="standard">标准</SelectItem>
+                        <SelectItem value="off">关闭</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-[11px] text-muted-foreground">侧栏宽度 {draft.sidebarWidth}px</Label>
+                    <Slider
+                      min={180}
+                      max={360}
+                      step={10}
+                      value={[draft.sidebarWidth]}
+                      aria-label="侧栏宽度"
+                      disabled={!canEditRole}
+                      onValueChange={([sidebarWidth]) => setDraft({ ...draft, sidebarWidth })}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-[11px] text-muted-foreground">圆角 {draft.radius}px</Label>
+                    <Slider
+                      min={0}
+                      max={24}
+                      step={2}
+                      value={[draft.radius]}
+                      aria-label="圆角"
+                      disabled={!canEditRole}
+                      onValueChange={([radius]) => setDraft({ ...draft, radius })}
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-lg border border-border p-3">
+                  {(
+                    [
+                      ['sidebarCollapsed', '默认收起侧栏'],
+                      ['tabsEnabled', '页签栏'],
+                      ['tabsPersist', '页签持久化'],
+                    ] as Array<[keyof RoleDraft, string]>
+                  ).map(([key, label]) => (
+                    <label key={key} className="flex items-center justify-between gap-3 text-[12px]">
+                      {label}
+                      <Switch
+                        checked={Boolean(draft[key])}
+                        disabled={!canEditRole}
+                        onCheckedChange={(checked) => setDraft({ ...draft, [key]: checked })}
+                      />
+                    </label>
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label className="text-[11px] text-muted-foreground">页签上限</Label>
+                    <Select
+                      value={String(draft.tabsMax)}
+                      onValueChange={(value) => setDraft({ ...draft, tabsMax: Number(value) })}
+                    >
+                      <SelectTrigger aria-label="页签上限">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {[8, 12, 16, 20, 30].map((max) => (
+                          <SelectItem key={max} value={String(max)}>
+                            {max} 个
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-[11px] text-muted-foreground">侧栏配色</Label>
+                    <Select
+                      value={draft.sidebarTheme}
+                      onValueChange={(value) =>
+                        setDraft({ ...draft, sidebarTheme: value as 'light' | 'dark' })
+                      }
+                    >
+                      <SelectTrigger aria-label="侧栏配色">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="light">随主题</SelectItem>
+                        <SelectItem value="dark">深色</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+              </div>
+
+              <DialogFooter>
+                <Button variant="outline" size="sm" onClick={() => setEditing(null)}>
+                  取消
+                </Button>
+                <Button size="sm" disabled={!canEditRole || saveRole.isPending} onClick={() => saveRole.mutate()}>
+                  <Save className="size-3.5" />
+                  {saveRole.isPending ? '保存中…' : `保存 ${editing?.roleName} 默认布局`}
+                </Button>
+              </DialogFooter>
+            </>
           )}
         </DialogContent>
       </Dialog>
 
-      <AlertDialog open={Boolean(resetting)} onOpenChange={(open) => !open && setResetting(null)}>
+      <AlertDialog open={Boolean(resettingRole)} onOpenChange={(open) => !open && setResettingRole(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>重置用户布局覆盖？</AlertDialogTitle>
+            <AlertDialogTitle>重置角色默认布局？</AlertDialogTitle>
             <AlertDialogDescription>
-              {resetting?.displayName}（{resetting?.username}）的 {resetting?.keys.length ?? 0} 个覆盖字段将被清除，
-              回到角色默认布局，操作写入审计。
+              {resettingRole?.roleName} 的默认布局将删除并回到系统默认，下一次登录生效，操作写入审计。
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={resetOverride.isPending}>取消</AlertDialogCancel>
+            <AlertDialogCancel disabled={resetRole.isPending}>取消</AlertDialogCancel>
             <AlertDialogAction
-              disabled={resetOverride.isPending}
+              disabled={resetRole.isPending}
               onClick={(event) => {
                 event.preventDefault()
-                if (resetting) resetOverride.mutate(resetting)
+                resetRole.mutate()
               }}
             >
-              {resetOverride.isPending ? '重置中…' : '确认重置'}
+              {resetRole.isPending ? '重置中…' : '确认重置'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={confirmResetUser} onOpenChange={setConfirmResetUser}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>清除用户布局覆盖？</AlertDialogTitle>
+            <AlertDialogDescription>
+              用户 ID {resetUserId} 的个人布局偏好将被删除并回到角色默认，操作写入审计。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={resetUser.isPending}>取消</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={resetUser.isPending}
+              onClick={(event) => {
+                event.preventDefault()
+                resetUser.mutate()
+              }}
+            >
+              {resetUser.isPending ? '清除中…' : '确认清除'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

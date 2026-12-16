@@ -147,6 +147,8 @@ export type LoginResult = {
   mfaMethod?: MfaMethod
   /** 角色要求 TOTP 但本人尚未绑定，登录后须先完成绑定。 */
   totpEnrollmentRequired?: boolean
+  /** P-09：登录响应直接下发合并后的布局与 ETag */
+  layout?: LayoutBootstrap
 }
 
 export type ChangePasswordInput = {
@@ -858,277 +860,265 @@ export type EvidenceVerification = {
 }
 
 /* ------------------------------------------------------------------
- * M2-S3：导出审批、水印策略、字典、文件、导入导出、布局、品牌、
- * 业务初始化与 DX 示例。后端 M2-S3 未合入，字段按 PRD V4.5
- * §3.7 / §5.6.1 与 Backlog BL-058~067 定义，接口就绪后按契约校对。
+ * M2-S3：按 backend commit 7a4fd3f 的 DTO 与 OpenAPI 契约定义。
+ * 字段名与 backend/internal/logic/m2s3_*.go 的 json tag 一一对应。
  * ------------------------------------------------------------------ */
 
-export type ExportStatus = 'pending' | 'approved' | 'rejected' | 'processing' | 'completed' | 'failed' | 'expired'
+export type LayoutBootstrap = {
+  /** 系统 < 角色 < 用户 逐字段合并后的布局 */
+  layout: LayoutBootstrapLayout
+  version: string
+  etag: string
+  /** 例如 ["system","role:3","user"] */
+  sources: string[]
+}
+
+/** 服务端布局片段，字段按需出现 */
+export type LayoutBootstrapLayout = {
+  layout?: 'side' | 'top' | 'dual' | 'mix'
+  sidebar?: { width?: number; collapsed?: boolean; theme?: 'light' | 'dark' }
+  tabs?: { enabled?: boolean; max?: number; persist?: boolean }
+  density?: 'comfortable' | 'compact'
+  radius?: number
+  motion?: 'full' | 'standard' | 'off'
+  watermark?: { enabled?: boolean; fields?: string[]; userCanDisable?: boolean }
+  [key: string]: unknown
+}
+
+export type ExportStatus = 'pending' | 'approved' | 'rejected' | 'downloaded' | 'expired'
+
+export type ExportWatermark = {
+  name: string
+  account: string
+  time: string
+  ip: string
+  traceId: string
+  fields: string[]
+}
+
+export type ExportTemplate = {
+  resource: string
+  name: string
+  formats: string[]
+  columns: string[]
+  requiresApproval: boolean
+  sensitive: boolean
+}
 
 export type ExportRequest = {
   id: number
-  code: string
   resource: string
-  resourcePath: string
-  applicantId: number
-  applicantName: string
+  format: 'csv' | 'json'
+  querySummary: string
   reason: string
-  filters: string
-  fields: string[]
   rowCount: number
-  format: 'csv' | 'xlsx'
   status: ExportStatus
-  watermark: boolean
-  approverName?: string
-  approvedAt?: string
-  rejectReason?: string
+  requestedBy: string
+  requestedAt: string
+  reviewedBy: string
+  reviewedAt?: string
+  reviewComment: string
+  watermark: ExportWatermark
+  fileHash?: string
+  fileBytes?: number
+  downloadedAt?: string
+  downloadCount: number
+  expiresAt?: string
   createdAt: string
-  updatedAt: string
 }
 
-export type ExportTask = {
-  id: number
-  requestId: number
-  code: string
-  resource: string
-  fileName: string
-  rowCount: number
-  status: ExportStatus
-  watermark: boolean
-  requestedBy: string
-  approvedBy: string
-  createdAt: string
-  finishedAt?: string
-  expiresAt?: string
-  failureReason?: string
-  sizeBytes: number
+export type ExportRequestList = {
+  total: number
+  page: number
+  size: number
+  items: ExportRequest[]
 }
 
 export type CreateExportRequestInput = {
   resource: string
-  resourcePath: string
+  format?: 'csv' | 'json'
+  query?: string
   reason: string
-  filters: string
-  fields: string[]
-  rowCount: number
-  format: 'csv' | 'xlsx'
 }
 
-export type WatermarkScope = {
-  id: string
-  label: string
-  permission: string
-  pathPrefix: string
+/** GET /watermark/effective：当前主体生效的水印决定，用户不可关闭 */
+export type WatermarkEffective = {
   enabled: boolean
+  enforced: boolean
+  userCanDisable: false
+  exportForced: boolean
+  matchedPermissionCodes: string[]
+  fields: string[]
+  opacity: number
+  rotate: number
 }
 
+/** 单个权限码的水印策略 */
 export type WatermarkPolicy = {
+  permissionCode: string
   enabled: boolean
-  /** 强制开启后用户不可在个人布局设置中关闭敏感页面水印。 */
-  forced: boolean
-  fields: string[]
-  exportFields: string[]
-  returnTraceId: boolean
-  scopes: WatermarkScope[]
+  opacity: number
+  rotate: number
+  /** 逗号分隔：name,account,time,dept,ip,traceId */
+  fields: string
+  includeExport: boolean
   updatedBy: string
   updatedAt: string
 }
 
 export type WatermarkPolicyInput = {
   enabled: boolean
-  forced: boolean
-  fields: string[]
-  exportFields: string[]
-  returnTraceId: boolean
-  scopes: Array<Pick<WatermarkScope, 'id' | 'enabled'>>
+  opacity: number
+  rotate: number
+  fields: string
+  includeExport: boolean
 }
 
-export type DictType = {
+export type Dictionary = {
   id: number
   code: string
   name: string
-  category: 'system' | 'business'
+  category: 'business' | 'system' | 'security'
+  description: string
   status: 'active' | 'disabled'
-  remark: string
-  itemCount: number
-  updatedBy: string
+  builtin: boolean
+  createdBy: string
+  createdAt: string
   updatedAt: string
 }
 
-export type DictItem = {
+export type DictionaryItem = {
   id: number
   dictId: number
   label: string
   value: string
   sort: number
   status: 'active' | 'disabled'
-  remark: string
+  extra: string
+  createdAt: string
   updatedAt: string
+}
+
+export type DictionaryInput = {
+  code?: string
+  name?: string
+  category?: Dictionary['category']
+  description?: string
+  status?: Dictionary['status']
+}
+
+export type DictionaryItemInput = {
+  label?: string
+  value?: string
+  sort?: number
+  status?: DictionaryItem['status']
+  extra?: string
 }
 
 export type FileObject = {
   id: number
-  name: string
   originalName: string
-  ext: string
-  mime: string
-  category: string
   sizeBytes: number
-  storage: 'local' | 'object'
-  hash: string
-  uploaderName: string
-  downloadCount: number
+  mime: string
+  ext: string
+  sha256: string
+  category: 'attachment' | 'import' | 'evidence' | 'avatar' | string
+  visibility: string
+  scanStatus: string
+  scanMessage: string
+  uploadedBy: string
   createdAt: string
-  expiresAt?: string
+  deletedAt?: string
 }
 
-export type FilePolicy = {
-  allowedExtensions: string[]
-  blockedExtensions: string[]
-  maxSizeMb: number
-  scanEnabled: boolean
-  scanner: string
-  retentionDays: number
+export type FileList = {
+  total: number
+  page: number
+  size: number
+  items: FileObject[]
 }
 
-export type TransferJob = {
+export type ImportJobStatus = 'validating' | 'completed' | 'partial' | 'failed'
+
+export type ImportError = {
+  rowNo: number
+  column: string
+  message: string
+  raw: string
+}
+
+export type ImportJob = {
   id: number
-  type: 'import' | 'export'
   resource: string
   fileName: string
-  status: 'queued' | 'running' | 'succeeded' | 'partial' | 'failed'
-  total: number
-  success: number
-  failed: number
+  status: ImportJobStatus
+  totalRows: number
+  successRows: number
+  failedRows: number
+  applied: boolean
+  summary: string
   createdBy: string
   createdAt: string
-  finishedAt?: string
-  errors: Array<{ row: number; field: string; message: string }>
+  completedAt?: string
+  errors?: ImportError[]
 }
 
-export type TransferValidation = {
+export type ImportJobList = {
   total: number
-  valid: number
-  invalid: number
-  errors: Array<{ row: number; field: string; message: string }>
-}
-
-export type LayoutConfigPatch = {
-  layout?: 'side' | 'top' | 'dual' | 'mix'
-  sidebarWidth?: number
-  sidebarCollapsed?: boolean
-  sidebarTheme?: 'light' | 'dark'
-  fixedHeader?: boolean
-  breadcrumb?: boolean
-  footer?: boolean
-  contentWidth?: 'fluid' | 'boxed'
-  tabs?: { enabled?: boolean; max?: number; persist?: boolean }
-  density?: 'comfortable' | 'compact'
-  radius?: number
-  motion?: 'full' | 'standard' | 'off'
-  theme?: 'light' | 'dark' | 'system'
-  watermark?: { enabled?: boolean; fields?: string[] }
-}
-
-export type LayoutSource = 'system' | 'role' | 'user'
-
-export type LayoutMe = {
-  version: string
-  etag: string
-  system: LayoutConfigPatch
-  role: LayoutConfigPatch
-  user: LayoutConfigPatch
-  merged: LayoutConfigPatch
-  sources: Record<string, LayoutSource>
+  page: number
+  size: number
+  items: ImportJob[]
 }
 
 export type RoleLayoutView = {
   roleId: number
-  roleCode: string
-  roleName: string
-  version: string
-  updatedAt: string
-  updatedBy: string
-  config: LayoutConfigPatch
+  layout: LayoutBootstrapLayout
+  version: number
+  source: 'system' | 'role'
 }
 
-export type LayoutOverrideUser = {
-  userId: number
-  username: string
-  displayName: string
-  roleNames: string[]
-  updatedAt: string
-  keys: string[]
+/** brand.json：占位品牌，生产环境必须替换 */
+export type BrandTokens = {
+  colorPrimary: string
+  colorAccent: string
+  colorBackground: string
+  radius: string
+  fontFamily: string
+  motion: string
 }
 
-export type LayoutOverview = {
-  version: string
-  roles: RoleLayoutView[]
-  overrides: LayoutOverrideUser[]
-}
-
-export type BrandingSettings = {
+export type BrandManifest = {
   productName: string
   productNameEn: string
   shortName: string
+  logoText: string
   logoUrl: string
-  logoMark: 'shield' | 'key' | 'seal'
-  icpNumber: string
+  faviconUrl: string
+  icp: string
   policeRecord: string
   copyright: string
-  loginSubtitle: string
-  updatedBy: string
-  updatedAt: string
-  placeholder: boolean
+  supportEmail: string
+  placeholders: boolean
+  notice: string
+  tokens: BrandTokens
+  source: string
 }
 
-export type OnboardingStepKey = 'organization' | 'accounts' | 'crypto' | 'baseline' | 'done'
+export type BusinessInitStepKey = 'organization' | 'three_admins' | 'crypto' | 'policy' | 'review'
 
-export type OnboardingStep = {
-  key: OnboardingStepKey
+export type BusinessInitStep = {
+  key: BusinessInitStepKey
   title: string
-  status: 'pending' | 'done'
-  summary: string
+  status: 'pending' | 'done' | 'skipped'
+  note: string
+  updatedBy?: string
   updatedAt?: string
 }
 
-export type OnboardingView = {
-  required: boolean
-  completed: boolean
-  currentStep: OnboardingStepKey
+export type BusinessInitView = {
+  status: 'pending' | 'completed'
+  currentStep: BusinessInitStepKey | ''
+  steps: BusinessInitStep[]
   completedAt?: string
-  steps: OnboardingStep[]
-  organization: { name: string; code: string; deptCount: number }
-  accounts: Array<{ username: string; displayName: string; roleCode: string }>
-  crypto: { provider: string; deviceEndpoint: string; certificateCount: number }
-  baseline: { passwordMinLength: number; sessionIdleMinutes: number; auditRetentionDays: number; totpRequired: boolean }
-}
-
-export type OnboardingStepInput = {
-  organization?: OnboardingView['organization']
-  accounts?: OnboardingView['accounts']
-  crypto?: OnboardingView['crypto']
-  baseline?: OnboardingView['baseline']
-}
-
-export type ExampleContract = {
-  id: number
-  code: string
-  title: string
-  counterparty: string
-  amount: number
-  /** DATA-01：存储加密字段，列表按权限脱敏返回。 */
-  contactPhone: string
-  level: 'public' | 'internal' | 'sensitive'
-  status: 'draft' | 'pending' | 'approved' | 'archived'
-  owner: string
-  createdAt: string
-  updatedAt: string
-}
-
-export type ExampleAudit = {
-  action: string
-  actorName: string
-  occurredAt: string
-  detail: string
+  enforce: boolean
 }

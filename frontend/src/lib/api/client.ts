@@ -3,6 +3,8 @@ import type { ApiErrorBody, Envelope } from './types'
 export const TOKEN_KEY = 'gm.auth.token.v1'
 
 export const SESSION_EXPIRED_EVENT = 'gm:session-expired'
+/** OPS-03：业务初始化未完成，业务接口被服务端拒绝 */
+export const BUSINESS_INIT_REQUIRED_EVENT = 'gm:business-init-required'
 
 export type RequestOptions = {
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE'
@@ -177,6 +179,93 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     )
     if (!silentAuth && (error.isUnauthenticated || error.isPasswordGate)) {
       window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT, { detail: { reason: error.code } }))
+    }
+    if (error.code === 'BUSINESS_INIT_REQUIRED') {
+      window.dispatchEvent(new CustomEvent(BUSINESS_INIT_REQUIRED_EVENT))
+    }
+    throw error
+  }
+  return (payload as Envelope<T>).data
+}
+
+/** 条件请求：带 If-None-Match，304 时不解析、不重绘。 */
+export async function requestConditional<T>(
+  path: string,
+  etag: string | null,
+): Promise<{ notModified: boolean; etag: string | null; data?: T }> {
+  const headers: Record<string, string> = { Accept: 'application/json' }
+  if (etag) headers['If-None-Match'] = etag
+  const token = getToken()
+  if (token) headers.Authorization = `Bearer ${token}`
+  let response: Response
+  try {
+    response = await fetch(buildUrl(path), { headers, credentials: 'include' })
+  } catch {
+    throw new ApiError({ code: 'NETWORK_ERROR', message: '网络异常，无法连接服务端' }, 0)
+  }
+  if (response.status === 304) {
+    return { notModified: true, etag: response.headers.get('ETag') ?? etag }
+  }
+  const contentType = response.headers.get('content-type') ?? ''
+  if (!contentType.includes('application/json')) {
+    throw new ApiError({ code: 'HTTP_ERROR', message: `服务端返回 ${response.status}` }, response.status)
+  }
+  const payload = (await response.json()) as Envelope<T> | ApiErrorBody
+  if (!response.ok || (payload as ApiErrorBody).code !== 'OK') {
+    const errorBody = payload as ApiErrorBody
+    const error = new ApiError(
+      {
+        code: errorBody.code || 'INTERNAL_ERROR',
+        message: errorBody.message || defaultMessage(errorBody.code),
+        traceId: errorBody.traceId,
+        details: errorBody.details,
+      },
+      response.status,
+    )
+    if (error.isUnauthenticated || error.isPasswordGate) {
+      window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT, { detail: { reason: error.code } }))
+    }
+    if (error.code === 'BUSINESS_INIT_REQUIRED') {
+      window.dispatchEvent(new CustomEvent(BUSINESS_INIT_REQUIRED_EVENT))
+    }
+    throw error
+  }
+  return {
+    notModified: false,
+    etag: response.headers.get('ETag'),
+    data: (payload as Envelope<T>).data,
+  }
+}
+
+/** multipart 上传（文件附件与 CSV 导入） */
+export async function upload<T>(path: string, form: FormData): Promise<T> {
+  const headers: Record<string, string> = { Accept: 'application/json' }
+  const token = getToken()
+  if (token) headers.Authorization = `Bearer ${token}`
+  let response: Response
+  try {
+    response = await fetch(buildUrl(path), { method: 'POST', headers, credentials: 'include', body: form })
+  } catch {
+    throw new ApiError({ code: 'NETWORK_ERROR', message: '网络异常，无法连接服务端' }, 0)
+  }
+  const contentType = response.headers.get('content-type') ?? ''
+  if (!contentType.includes('application/json')) {
+    throw new ApiError({ code: 'HTTP_ERROR', message: `服务端返回 ${response.status}` }, response.status)
+  }
+  const payload = (await response.json()) as Envelope<T> | ApiErrorBody
+  if (!response.ok || (payload as ApiErrorBody).code !== 'OK') {
+    const errorBody = payload as ApiErrorBody
+    const error = new ApiError(
+      {
+        code: errorBody.code || 'INTERNAL_ERROR',
+        message: errorBody.message || defaultMessage(errorBody.code),
+        traceId: errorBody.traceId,
+        details: errorBody.details,
+      },
+      response.status,
+    )
+    if (error.code === 'BUSINESS_INIT_REQUIRED') {
+      window.dispatchEvent(new CustomEvent(BUSINESS_INIT_REQUIRED_EVENT))
     }
     throw error
   }

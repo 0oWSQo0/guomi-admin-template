@@ -1,6 +1,5 @@
-import { RotateCcw, X } from 'lucide-react'
+import { Lock, RotateCcw, X } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { useLocation } from 'react-router-dom'
 
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -10,7 +9,6 @@ import { Slider } from '@/components/ui/slider'
 import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useLayoutStore, MODE_META, type LayoutMode } from '@/stores/layout'
-import { isWatermarkForced } from '@/lib/watermark'
 import { cn } from '@/lib/utils'
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -89,9 +87,7 @@ function ModePreview({ mode }: { mode: LayoutMode }) {
 }
 
 export function LayoutSettingsPanel() {
-  const { config, panelOpen, setPanelOpen, setUserLayer, resetUserLayer, watermarkPolicy } = useLayoutStore()
-  const { pathname } = useLocation()
-  const watermarkForced = isWatermarkForced(watermarkPolicy, pathname)
+  const { config, panelOpen, setPanelOpen, setUserLayer, resetUserLayer, watermark } = useLayoutStore()
 
   return (
     <Dialog open={panelOpen} onOpenChange={setPanelOpen}>
@@ -275,14 +271,9 @@ export function LayoutSettingsPanel() {
               </div>
             </Row>
             <Row label="明水印">
-              <div className="flex items-center gap-2">
-                {watermarkForced && <span className="text-[11px] text-warning">敏感页面强制</span>}
-                <Switch
-                  checked={watermarkForced || config.watermark.enabled}
-                  disabled={watermarkForced}
-                  title={watermarkForced ? '当前页面属敏感范围，水印由安全管理员强制开启' : undefined}
-                  onCheckedChange={(enabled) => setUserLayer({ watermark: { ...config.watermark, enabled } })}
-                />
+              <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                <Lock className="size-3.5" />
+                {watermark?.enforced ? '由安全管理员强制开启，不可关闭' : '未命中强制水印范围'}
               </div>
             </Row>
           </section>

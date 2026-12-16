@@ -24,8 +24,8 @@ export function AppLayout() {
   const setIdleMinutes = useAuthStore((state) => state.setIdleMinutes)
   const config = useLayoutConfig()
   const setUserLayer = useLayoutStore((state) => state.setUserLayer)
-  const setRoleLayer = useLayoutStore((state) => state.setRoleLayer)
-  const setWatermarkPolicy = useLayoutStore((state) => state.setWatermarkPolicy)
+  const applyBootstrap = useLayoutStore((state) => state.applyBootstrap)
+  const setWatermark = useLayoutStore((state) => state.setWatermark)
   const branding = useBranding()
   const { pathname } = useLocation()
 
@@ -39,36 +39,39 @@ export function AppLayout() {
     staleTime: 5 * 60_000,
   })
 
-  const layoutMe = useQuery({
-    queryKey: ['layout', 'me'],
-    queryFn: api.layouts.me,
+  // 布局引导：带 If-None-Match，304 时保留当前渲染，不重绘。
+  useQuery({
+    queryKey: ['layout', 'bootstrap'],
+    queryFn: async () => {
+      const etag = useLayoutStore.getState().etag
+      const result = await api.layouts.bootstrap(etag)
+      if (!result.notModified && result.data) applyBootstrap(result.data)
+      return result
+    },
     enabled: Boolean(profile),
-    staleTime: 60_000,
+    staleTime: Number.POSITIVE_INFINITY,
+    retry: 1,
   })
 
-  const watermarkPolicy = useQuery({
-    queryKey: ['watermark', 'policy'],
-    queryFn: api.watermark.policy,
-    enabled: Boolean(profile) && Boolean(profile?.permissions.includes('system:watermark:view')),
-    staleTime: 60_000,
+  // 水印由服务端决定，用户不可关闭。
+  const watermark = useQuery({
+    queryKey: ['watermark', 'effective'],
+    queryFn: api.watermark.effective,
+    enabled: Boolean(profile),
+    staleTime: 5 * 60_000,
   })
 
-  const onboarding = useQuery({
-    queryKey: ['onboarding'],
-    queryFn: api.onboarding.get,
-    enabled: Boolean(profile) && Boolean(profile?.permissions.includes('ops:onboarding:view')),
+  const canReadBusinessInit = profile?.permissions.includes('system:business-init:view') ?? false
+  const businessInit = useQuery({
+    queryKey: ['business-init'],
+    queryFn: api.businessInit.get,
+    enabled: Boolean(profile) && canReadBusinessInit,
     staleTime: 30_000,
   })
 
   useEffect(() => {
-    if (!layoutMe.data) return
-    setRoleLayer(layoutMe.data.role)
-    if (Object.keys(layoutMe.data.user).length > 0) setUserLayer(layoutMe.data.user)
-  }, [layoutMe.data, setRoleLayer, setUserLayer])
-
-  useEffect(() => {
-    setWatermarkPolicy(watermarkPolicy.data ?? null)
-  }, [watermarkPolicy.data, setWatermarkPolicy])
+    setWatermark(watermark.data ?? null)
+  }, [watermark.data, setWatermark])
 
   useEffect(() => {
     const idle = configs?.find((item) => item.key === 'security.session.idle_minutes')
@@ -164,11 +167,11 @@ export function AppLayout() {
 
         <main key="main" className="flex min-w-0 flex-1 flex-col bg-background">
           <TabsBar />
-          {onboarding.data && !onboarding.data.completed && (
+          {businessInit.data && businessInit.data.status !== 'completed' && (
             <div className="flex flex-wrap items-center gap-2 border-b border-warning/30 bg-warning/10 px-4 py-1.5 text-[12px] text-muted-foreground">
               <span>业务初始化未完成，业务功能受限。</span>
               <Link
-                to="/system/onboarding"
+                to="/system/business-init"
                 className="inline-flex items-center gap-1 font-medium text-warning hover:underline"
               >
                 继续初始化
@@ -203,7 +206,8 @@ export function AppLayout() {
                 <footer className="mt-auto flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-2.5 text-[11px] text-muted-foreground">
                   <span>
                     {branding.copyright}
-                    {branding.icpNumber ? ` · ${branding.icpNumber}` : ''}
+                    {branding.icp ? ` · ${branding.icp}` : ''}
+                    {branding.policeRecord ? ` · ${branding.policeRecord}` : ''}
                   </span>
                   <span className="flex items-center gap-2 font-mono">
                     <span>SM2 传输加密</span>

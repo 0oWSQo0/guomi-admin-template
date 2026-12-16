@@ -1,24 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
-import { useLocation } from 'react-router-dom'
 
 import { useAuthStore } from '@/stores/auth'
-import { useLayoutConfig, useLayoutStore } from '@/stores/layout'
-import { isWatermarkForced, watermarkFields } from '@/lib/watermark'
+import { useLayoutStore } from '@/stores/layout'
+import { watermarkFields } from '@/lib/watermark'
 
 /**
- * 明水印（UI-07 / P-01）：敏感页面强制显示，用户不可关闭。
- * 删除或隐藏水印 DOM 后由 MutationObserver 与 500ms 兜底在 1 秒内恢复。
+ * 明水印（UI-07 / P-01）：由 GET /api/v1/watermark/effective 下发的
+ * enforced 决定是否显示，前端不提供关闭开关（userCanDisable=false）。
+ * 删除或隐藏水印 DOM 后由 MutationObserver 与 1 秒兜底定时器恢复。
  */
 export function Watermark() {
-  const config = useLayoutConfig()
-  const policy = useLayoutStore((state) => state.watermarkPolicy)
+  const watermark = useLayoutStore((state) => state.watermark)
   const profile = useAuthStore((state) => state.profile)
-  const { pathname } = useLocation()
   const [now, setNow] = useState(() => new Date())
   const hostRef = useRef<HTMLDivElement>(null)
 
-  const forced = isWatermarkForced(policy, pathname)
-  const visible = Boolean(profile) && (forced || config.watermark.enabled)
+  const visible = Boolean(profile) && Boolean(watermark?.enforced)
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 30_000)
@@ -35,22 +32,21 @@ export function Watermark() {
       const style = window.getComputedStyle(host)
       if (style.display === 'none') host.style.display = 'block'
       if (style.visibility === 'hidden') host.style.visibility = 'visible'
-      if (Number(style.opacity) === 0) host.style.opacity = 'var(--watermark-opacity, 0.055)'
+      if (Number(style.opacity) === 0) host.style.opacity = String(watermark?.opacity ? watermark.opacity / 100 : 0.12)
     }
     const observer = new MutationObserver(restore)
     observer.observe(document.body, { childList: true })
-    const timer = window.setInterval(restore, 500)
+    const timer = window.setInterval(restore, 1000)
     return () => {
       observer.disconnect()
       window.clearInterval(timer)
       host.remove()
     }
-  }, [visible])
+  }, [visible, watermark?.opacity])
 
-  if (!visible || !profile) return null
+  if (!visible || !profile || !watermark) return null
 
-  const fields = forced && policy ? policy.fields : config.watermark.fields
-  const text = watermarkFields(fields, profile, now)
+  const text = watermarkFields(watermark.fields, profile, now)
   if (!text) return null
 
   return (
@@ -59,11 +55,15 @@ export function Watermark() {
       data-gm-watermark="true"
       aria-hidden
       className="pointer-events-none fixed inset-0 z-30 overflow-hidden select-none"
-      style={{ opacity: 'var(--watermark-opacity, 0.055)' }}
+      style={{ opacity: watermark.opacity > 0 ? watermark.opacity / 100 : 0.12 }}
     >
       <div className="grid h-full w-full grid-cols-3 grid-rows-6 place-items-center">
         {Array.from({ length: 18 }).map((_, index) => (
-          <span key={index} className="rotate-[-22deg] text-[12px] whitespace-nowrap text-foreground">
+          <span
+            key={index}
+            className="text-[12px] whitespace-nowrap text-foreground"
+            style={{ transform: `rotate(${watermark.rotate}deg)` }}
+          >
             {text}
           </span>
         ))}

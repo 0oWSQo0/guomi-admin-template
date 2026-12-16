@@ -45,7 +45,9 @@ export async function encryptTransport(plain: string): Promise<string> {
   const hexKey = /^[0-9a-f]+$/i.test(publicKey) ? publicKey : base64ToHex(publicKey)
   // cipherMode = 1 → C1C3C2，与后端 sm2.Decrypt 保持一致
   const cipherHex = sm2.doEncrypt(plain, hexKey, 1)
-  return hexToBase64(cipherHex)
+  // sm-crypto 省略 C1 的未压缩点前缀 0x04，后端 gmsm 期望 04||X||Y||C3||C2
+  const withPrefix = cipherHex.length === (64 + 32 + plain.length) * 2 ? `04${cipherHex}` : cipherHex
+  return hexToBase64(withPrefix)
 }
 
 export function decryptForTest(cipherBase64: string, privateKeyHex: string) {

@@ -1,23 +1,22 @@
-import { KeyRound, ShieldCheck, Stamp } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 import { useBranding } from '@/stores/branding'
 import { cn } from '@/lib/utils'
 
-const MARKS = { shield: ShieldCheck, key: KeyRound, seal: Stamp }
-
+/**
+ * 品牌标记：优先渲染 brand.json 的 logoUrl，否则使用 logoText 占位。
+ * 不内置任何产品名称或图标含义，换品牌只改 brand.json。
+ */
 export function BrandMark({
   className,
   size = 'md',
-  mark,
 }: {
   className?: string
   size?: 'sm' | 'md' | 'lg'
-  mark?: 'shield' | 'key' | 'seal'
 }) {
   const branding = useBranding()
   const dimension = size === 'lg' ? 'size-11' : size === 'sm' ? 'size-7' : 'size-9'
-  const Icon = MARKS[mark ?? branding.logoMark] ?? ShieldCheck
+  const textSize = size === 'lg' ? 'text-[15px]' : size === 'sm' ? 'text-[10px]' : 'text-[12px]'
   return (
     <div
       className={cn(
@@ -30,7 +29,7 @@ export function BrandMark({
       {branding.logoUrl ? (
         <img src={branding.logoUrl} alt="" className="size-full object-cover" />
       ) : (
-        <Icon className={size === 'lg' ? 'size-6' : size === 'sm' ? 'size-4' : 'size-5'} />
+        <span className={cn('font-semibold tracking-tight', textSize)}>{branding.logoText}</span>
       )}
       <span className="absolute inset-0 rounded-xl ring-1 ring-white/25 ring-inset" />
     </div>
@@ -54,7 +53,7 @@ export function BrandLockup({
         <div className="min-w-0 leading-tight">
           <div className="truncate text-[13px] font-semibold tracking-tight">{branding.shortName}</div>
           <div className="truncate text-[10px] text-muted-foreground">
-            {subtitle ?? branding.productName} · V1.0
+            {subtitle ?? branding.productName}
           </div>
         </div>
       )}

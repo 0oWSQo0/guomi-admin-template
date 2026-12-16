@@ -1,38 +1,49 @@
 import { create } from 'zustand'
 
 import { api } from '@/lib/api/endpoints'
-import type { BrandingSettings } from '@/lib/api/types'
+import type { BrandManifest } from '@/lib/api/types'
 
-/** P-08：占位品牌，生产环境必须替换 Logo、备案号与版权主体。 */
-export const DEFAULT_BRANDING: BrandingSettings = {
-  productName: '国密合规管理平台',
-  productNameEn: 'Guomi Compliance Admin',
-  shortName: 'GuomiAdmin',
+/**
+ * P-08：品牌只来自 GET /api/v1/brand（brand.json），前端不再内置名称、
+ * 版权主体或备案号；加载完成前一律回退为空字符串，由组件决定占位。
+ */
+const PENDING_BRAND: BrandManifest = {
+  productName: '',
+  productNameEn: '',
+  shortName: '',
+  logoText: '',
   logoUrl: '',
-  logoMark: 'shield',
-  icpNumber: '京ICP备00000000号-1（占位）',
-  policeRecord: '京公网安备 11000000000000号（占位）',
-  copyright: '© 2026 国密合规管理平台（占位主体）',
-  loginSubtitle: '统一身份与国密合规管理基座',
-  updatedBy: 'sysadmin',
-  updatedAt: new Date().toISOString(),
-  placeholder: true,
+  faviconUrl: '',
+  icp: '',
+  policeRecord: '',
+  copyright: '',
+  supportEmail: '',
+  placeholders: true,
+  notice: '',
+  tokens: {
+    colorPrimary: '',
+    colorAccent: '',
+    colorBackground: '',
+    radius: '',
+    fontFamily: '',
+    motion: '',
+  },
+  source: 'pending',
 }
 
 type BrandingState = {
-  branding: BrandingSettings
+  branding: BrandManifest
   loaded: boolean
-  setBranding: (branding: BrandingSettings) => void
   load: () => Promise<void>
 }
 
 export const useBrandingStore = create<BrandingState>((set) => ({
-  branding: DEFAULT_BRANDING,
+  branding: PENDING_BRAND,
   loaded: false,
-  setBranding: (branding) => set({ branding, loaded: true }),
   load: async () => {
     try {
-      const branding = await api.branding.get()
+      const branding = await api.brand.get()
+      applyBrandTokens(branding)
       set({ branding, loaded: true })
     } catch {
       set({ loaded: true })
@@ -42,4 +53,23 @@ export const useBrandingStore = create<BrandingState>((set) => ({
 
 export function useBranding() {
   return useBrandingStore((state) => state.branding)
+}
+
+/** 把 brand.json 的 tokens 注入 CSS 变量，业务代码不写死颜色与圆角。 */
+export function applyBrandTokens(manifest: BrandManifest) {
+  const root = document.documentElement
+  const { tokens } = manifest
+  if (tokens.colorPrimary) root.style.setProperty('--brand-color-primary', tokens.colorPrimary)
+  if (tokens.colorAccent) root.style.setProperty('--brand-color-accent', tokens.colorAccent)
+  if (tokens.colorBackground) root.style.setProperty('--brand-color-background', tokens.colorBackground)
+  if (tokens.radius) root.style.setProperty('--brand-radius', tokens.radius)
+  if (tokens.fontFamily) root.style.setProperty('--brand-font-family', tokens.fontFamily)
+  if (tokens.motion) root.dataset.brandMotion = tokens.motion
+  if (tokens.colorPrimary) root.style.setProperty('--primary', tokens.colorPrimary)
+  if (tokens.colorAccent) root.style.setProperty('--accent', tokens.colorAccent)
+  if (manifest.faviconUrl) {
+    const link = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
+    if (link) link.href = manifest.faviconUrl
+  }
+  document.title = manifest.productName || document.title
 }
