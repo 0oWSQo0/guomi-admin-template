@@ -21,7 +21,7 @@ import (
 //go:embed sqlite/*.sql
 var files embed.FS
 
-const currentVersion = "0006"
+const currentVersion = "0007"
 
 // CurrentVersion is the schema version this binary expects.
 func CurrentVersion() string { return currentVersion }

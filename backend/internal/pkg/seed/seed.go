@@ -138,6 +138,35 @@ var permissions = []permission{
 	{"compliance:evidence:export", "证据包导出", "COMP", "api", "导出带摘要与签名的证据包"},
 	{"compliance:package:verify", "证据包验签", "COMP", "api", "离线校验证据包完整性与签名"},
 	{"compliance:na:approve", "N/A 审批", "COMP", "api", "书面审批不适用项（安全管理员）"},
+
+	{"export:request:view", "导出申请查看", "DATA", "api", "查看本人或全部导出申请"},
+	{"export:request:create", "导出申请创建", "DATA", "api", "提交带用途说明的导出申请"},
+	{"export:request:approve", "导出审批通过", "DATA", "api", "审批他人导出申请（安全管理员）"},
+	{"export:request:reject", "导出审批拒绝", "DATA", "api", "拒绝导出申请并记录原因"},
+	{"export:request:download", "导出下载", "DATA", "api", "下载已审批且未过期的水印导出文件"},
+
+	{"data:watermark:view", "水印策略查看", "DATA", "api", "查看敏感页面水印范围与参数"},
+	{"data:watermark:update", "水印策略配置", "DATA", "api", "按权限码配置强制水印参数"},
+
+	{"system:dict:view", "字典查看", "SYS", "api", "查看系统与业务字典"},
+	{"system:dict:create", "字典新增", "SYS", "api", "新增业务字典与字典项"},
+	{"system:dict:update", "字典编辑", "SYS", "api", "编辑字典与字典项并记录前后值"},
+	{"system:dict:delete", "字典删除", "SYS", "api", "删除自定义字典与字典项"},
+
+	{"system:file:view", "文件查看", "SYS", "api", "查看附件元数据"},
+	{"system:file:upload", "文件上传", "SYS", "api", "上传白名单类型附件"},
+	{"system:file:download", "文件下载", "SYS", "api", "鉴权下载附件"},
+	{"system:file:delete", "文件删除", "SYS", "api", "软删除附件元数据"},
+
+	{"system:import:create", "数据导入", "SYS", "api", "上传 CSV 并生成失败清单"},
+	{"system:import:view", "导入历史查看", "SYS", "api", "查看导入任务与失败明细"},
+
+	{"system:layout:view", "布局查看", "SYS", "api", "查看角色默认布局"},
+	{"system:layout:update", "布局配置", "SYS", "api", "配置角色默认布局"},
+	{"system:layout:reset", "布局强制重置", "SYS", "api", "重置角色默认或用户布局覆盖"},
+
+	{"system:business-init:view", "业务初始化查看", "SYS", "api", "查看业务初始化向导状态"},
+	{"system:business-init:update", "业务初始化操作", "SYS", "api", "推进或完成业务初始化向导"},
 }
 
 var menus = []menu{
@@ -171,6 +200,12 @@ var menus = []menu{
 	{"compliance", "合规自检", "/compliance", "", "file-check", "dir", "compliance", "", 65, true},
 	{"compliance:self-check", "基线自检", "/compliance/self-check", "compliance/self-check", "list-checks", "menu", "compliance", "compliance", 66, true},
 	{"compliance:evidence", "证据包", "/compliance/evidence", "compliance/evidence", "file-badge", "menu", "compliance", "compliance", 67, true},
+	{"security:watermark", "水印策略", "/security/watermark", "security/watermark", "droplets", "menu", "system", "security", 64, true},
+	{"system:dictionary", "数据字典", "/system/dictionary", "system/dictionary", "book-open", "menu", "system", "system", 71, true},
+	{"system:files", "文件与附件", "/system/files", "system/files", "folder", "menu", "system", "system", 72, true},
+	{"system:import-export", "导入导出", "/system/import-export", "system/import-export", "arrow-down-up", "menu", "system", "system", 73, true},
+	{"system:layout", "布局下发", "/system/layout", "system/layout", "layout-panel-left", "menu", "system", "system", 74, true},
+	{"system:business-init", "业务初始化", "/system/business-init", "system/business-init", "rocket", "menu", "system", "system", 75, true},
 	{"profile", "个人中心", "/profile", "profile/index", "user", "menu", "system", "", 90, true},
 }
 
@@ -219,8 +254,15 @@ var roles = []roleDef{
 			"authz:scope:view", "authz:relation:view", "authz:resource:view",
 			"account:governance:view", "account:governance:scan", "account:governance:handle",
 			"compliance:baseline:view", "compliance:assessment:view",
+			"export:request:view", "export:request:create", "export:request:download",
+			"data:watermark:view",
+			"system:dict:view", "system:dict:create", "system:dict:update", "system:dict:delete",
+			"system:file:view", "system:file:upload", "system:file:download", "system:file:delete",
+			"system:import:create", "system:import:view",
+			"system:layout:view", "system:layout:update",
+			"system:business-init:view", "system:business-init:update",
 		},
-		Menus: []string{"dashboard", "system", "system:user", "system:role", "system:menu", "system:dept", "system:position", "system:session", "system:config", "system:license", "system:database", "crypto", "crypto:key", "crypto:cert", "crypto:device", "data", "data:field", "data:masking", "security", "security:totp", "security:accounts", "security:data-scope", "compliance", "compliance:self-check", "profile"},
+		Menus: []string{"dashboard", "system", "system:user", "system:role", "system:menu", "system:dept", "system:position", "system:session", "system:config", "system:license", "system:database", "system:dictionary", "system:files", "system:import-export", "system:layout", "system:business-init", "crypto", "crypto:key", "crypto:cert", "crypto:device", "data", "data:field", "data:masking", "security", "security:totp", "security:accounts", "security:data-scope", "security:watermark", "compliance", "compliance:self-check", "profile"},
 	},
 	{
 		Code: "sec_admin", Name: "安全管理员", Description: "负责角色授权与安全策略，不得查看审计",
@@ -244,8 +286,12 @@ var roles = []roleDef{
 			"compliance:baseline:view", "compliance:assessment:view", "compliance:assessment:create",
 			"compliance:assessment:update", "compliance:assessment:complete", "compliance:evidence:collect",
 			"compliance:evidence:export", "compliance:package:verify", "compliance:na:approve",
+			"export:request:view", "export:request:create", "export:request:approve", "export:request:reject", "export:request:download",
+			"data:watermark:view", "data:watermark:update",
+			"system:dict:view", "system:layout:view", "system:layout:update", "system:layout:reset",
+			"system:business-init:view", "system:business-init:update",
 		},
-		Menus: []string{"dashboard", "system", "system:user", "system:role", "system:menu", "system:dept", "system:position", "system:config", "system:license", "crypto", "crypto:key", "crypto:cert", "crypto:device", "crypto:approval", "data", "data:field", "data:masking", "security", "security:totp", "security:accounts", "security:data-scope", "compliance", "compliance:self-check", "compliance:evidence", "profile"},
+		Menus: []string{"dashboard", "system", "system:user", "system:role", "system:menu", "system:dept", "system:position", "system:config", "system:license", "system:layout", "system:business-init", "crypto", "crypto:key", "crypto:cert", "crypto:device", "crypto:approval", "data", "data:field", "data:masking", "security", "security:totp", "security:accounts", "security:data-scope", "security:watermark", "compliance", "compliance:self-check", "compliance:evidence", "profile"},
 	},
 	{
 		Code: "aud_admin", Name: "审计员", Description: "只读审计与链校验，不得维护用户与授权",
@@ -258,8 +304,11 @@ var roles = []roleDef{
 			"account:governance:view",
 			"compliance:baseline:view", "compliance:assessment:view", "compliance:evidence:export",
 			"compliance:package:verify",
+			"export:request:view", "export:request:download",
+			"data:watermark:view", "system:dict:view", "system:file:view", "system:file:download",
+			"system:business-init:view",
 		},
-		Menus: []string{"dashboard", "audit", "audit:event", "audit:verify", "audit:archive", "compliance", "compliance:self-check", "compliance:evidence", "profile"},
+		Menus: []string{"dashboard", "audit", "audit:event", "audit:verify", "audit:archive", "compliance", "compliance:self-check", "compliance:evidence", "system:business-init", "profile"},
 	},
 	{
 		Code: "biz_user", Name: "业务用户", Description: "默认业务访问角色",
@@ -297,6 +346,11 @@ var configDefaults = []struct {
 	{"security.totp.window", "1", "TOTP 允许的时间窗口步数"},
 	{"security.governance.long_unused_days", "180", "长期未登录判定天数"},
 	{"compliance.baseline_version", "baseline-v1.0", "合规自检基线版本"},
+	{"security.export.approval_required", "true", "导出必须经他人审批（四眼原则）"},
+	{"security.export.ttl_hours", "24", "已审批导出文件可下载时长（小时）"},
+	{"security.watermark.export_fields", "name,account,time,ip,traceId", "导出水印强制字段"},
+	{"system.file_scanner", "disabled", "病毒扫描对接状态（disabled 时记录 skipped）"},
+	{"system.business_init_completed", "0", "OPS-03 业务初始化向导是否完成"},
 }
 
 // Run seeds permissions, menus, roles, mappings and baseline configuration.
@@ -450,6 +504,96 @@ func Run(ctx context.Context, db gdb.DB, d dialect.Dialect) error {
 	if _, err := db.Exec(ctx, `INSERT INTO sys_position (dept_id, name, code, sort, status, created_at, updated_at)
 		VALUES (?, '管理员', 'ADMIN', 1, 'active', ?, ?)`+posUpsert, deptID.Int64(), now, now); err != nil {
 		return err
+	}
+
+	// P-01: mandatory watermark scopes (sensitive pages only). Existing rows are
+	// never overwritten so administrator tuning survives re-seeding.
+	watermarkScopes := []string{
+		"system:user:list", "system:dept:list", "system:role:list",
+		"audit:event:list", "crypto:key:list", "crypto:cert:list",
+		"export:request:view", "compliance:evidence:export",
+	}
+	for _, code := range watermarkScopes {
+		if _, ok := permID[code]; !ok {
+			return fmt.Errorf("watermark policy references unknown permission %s", code)
+		}
+		exists, err := db.GetValue(ctx, "SELECT COUNT(*) FROM sys_watermark_policy WHERE permission_code = ?", code)
+		if err != nil {
+			return err
+		}
+		if exists.Int() > 0 {
+			continue
+		}
+		if _, err := db.Exec(ctx, `INSERT INTO sys_watermark_policy
+			(permission_code, enabled, opacity, rotate, fields, include_export, updated_by, updated_at)
+			VALUES (?, 1, 12, -22, 'name,account,time', 1, 'seed', ?)`, code, now); err != nil {
+			return fmt.Errorf("seed watermark %s: %w", code, err)
+		}
+	}
+
+	// SYS-03: built-in dictionaries (no demo accounts).
+	type dictSeed struct {
+		Code, Name, Category, Description string
+		Items                             [][2]string
+	}
+	dictSeeds := []dictSeed{
+		{"user_status", "用户状态", "system", "账号生命周期状态",
+			[][2]string{{"启用", "active"}, {"锁定", "locked"}, {"停用", "disabled"}, {"待激活", "pending"}}},
+		{"export_status", "导出状态", "system", "导出申请流转状态",
+			[][2]string{{"待审批", "pending"}, {"已通过", "approved"}, {"已拒绝", "rejected"}, {"已下载", "downloaded"}, {"已过期", "expired"}}},
+		{"account_issue_type", "账户治理问题类型", "security", "默认与共享账户识别类型",
+			[][2]string{{"默认口令", "default_password"}, {"共享账户", "shared_account"}, {"长期未用", "long_unused"}}},
+	}
+	for _, ds := range dictSeeds {
+		var dictID int64
+		v, err := db.GetValue(ctx, "SELECT id FROM sys_dictionary WHERE code = ?", ds.Code)
+		if err != nil {
+			return err
+		}
+		if v.Int64() == 0 {
+			res, err := db.Exec(ctx, `INSERT INTO sys_dictionary (code, name, category, description, status, builtin, created_by, created_at, updated_at)
+				VALUES (?, ?, ?, ?, 'active', 1, 'seed', ?, ?)`, ds.Code, ds.Name, ds.Category, ds.Description, now, now)
+			if err != nil {
+				return fmt.Errorf("seed dictionary %s: %w", ds.Code, err)
+			}
+			dictID, err = res.LastInsertId()
+			if err != nil {
+				return err
+			}
+		} else {
+			dictID = v.Int64()
+		}
+		for i, item := range ds.Items {
+			existing, err := db.GetValue(ctx, "SELECT COUNT(*) FROM sys_dictionary_item WHERE dict_id = ? AND value = ?", dictID, item[1])
+			if err != nil {
+				return err
+			}
+			if existing.Int() > 0 {
+				continue
+			}
+			if _, err := db.Exec(ctx, `INSERT INTO sys_dictionary_item (dict_id, label, value, sort, status, extra, created_at, updated_at)
+				VALUES (?, ?, ?, ?, 'active', '', ?, ?)`,
+				dictID, item[0], item[1], i+1, now, now); err != nil {
+				return fmt.Errorf("seed dictionary item %s/%s: %w", ds.Code, item[1], err)
+			}
+		}
+	}
+
+	// OPS-03: the business initialisation wizard starts pending after seeding.
+	initCount, err := db.GetValue(ctx, "SELECT COUNT(*) FROM sys_business_init")
+	if err != nil {
+		return err
+	}
+	if initCount.Int() == 0 {
+		steps := `[{"key":"organization","title":"组织架构与岗位确认","status":"pending"},` +
+			`{"key":"three_admins","title":"三员账号启用与职责确认","status":"pending"},` +
+			`{"key":"crypto","title":"证书与密码设备配置","status":"pending"},` +
+			`{"key":"policy","title":"安全策略与许可确认","status":"pending"},` +
+			`{"key":"review","title":"管理员复核并完成","status":"pending"}]`
+		if _, err := db.Exec(ctx, `INSERT INTO sys_business_init (id, status, current_step, steps, completed_at, updated_by, updated_at)
+			VALUES (1, 'pending', 'organization', ?, NULL, 'seed', ?)`, steps, now); err != nil {
+			return fmt.Errorf("seed business init: %w", err)
+		}
 	}
 	return nil
 }

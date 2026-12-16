@@ -69,6 +69,8 @@ type LoginResult struct {
 	MFAMethods             []string  `json:"mfaMethods,omitempty"`
 	MFAMethod              string    `json:"mfaMethod,omitempty"`
 	TOTPEnrollmentRequired bool      `json:"totpEnrollmentRequired,omitempty"`
+	// Layout carries the merged P-09 layout bootstrap with its ETag.
+	Layout *LayoutBootstrap `json:"layout,omitempty"`
 }
 
 // Login authenticates a user and opens a session.
@@ -188,6 +190,7 @@ func (l *Logic) Login(ctx context.Context, in LoginInput) (*LoginResult, error) 
 	profile := l.profileFrom(user, roles, perms, menus, bootstrap)
 	profile.TOTPEnabled = totpRow != nil && totpRow.Confirmed
 	profile.TOTPRequired = required
+	layout, _ := l.LayoutBootstrapForUser(ctx, user.ID)
 	return &LoginResult{
 		Token: token, ExpiresAt: expiresAt,
 		MustChangePassword:     user.MustChangePassword,
@@ -195,6 +198,7 @@ func (l *Logic) Login(ctx context.Context, in LoginInput) (*LoginResult, error) 
 		BootstrapRequired:      bootstrap,
 		User:                   profile,
 		TOTPEnrollmentRequired: required,
+		Layout:                 layout,
 	}, nil
 }
 

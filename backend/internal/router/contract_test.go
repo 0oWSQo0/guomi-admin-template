@@ -80,6 +80,10 @@ func TestSecuredRoutesDeclarePermission(t *testing.T) {
 		"GET /api/v1/auth/me":               true,
 		"POST /api/v1/auth/password/change": true,
 		"GET /api/v1/menus/mine":            true,
+		"GET /api/v1/layout/bootstrap":      true,
+		"PUT /api/v1/layout/me":             true,
+		"DELETE /api/v1/layout/me":          true,
+		"GET /api/v1/watermark/effective":   true,
 	}
 	for _, route := range rt.Routes() {
 		if route.Public || route.Permission != "" {

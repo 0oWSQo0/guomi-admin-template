@@ -448,6 +448,7 @@ func (l *Logic) CompleteTOTPLogin(ctx context.Context, in TOTPLoginInput) (*Logi
 	profile := l.profileFrom(user, roles, perms, menus, bootstrap)
 	profile.TOTPEnabled = true
 	profile.TOTPRequired = true
+	layout, _ := l.LayoutBootstrapForUser(ctx, user.ID)
 	return &LoginResult{
 		Token: token, ExpiresAt: expiresAt,
 		MustChangePassword: user.MustChangePassword,
@@ -455,6 +456,7 @@ func (l *Logic) CompleteTOTPLogin(ctx context.Context, in TOTPLoginInput) (*Logi
 		BootstrapRequired:  bootstrap,
 		User:               profile,
 		MFAMethod:          method,
+		Layout:             layout,
 	}, nil
 }
 

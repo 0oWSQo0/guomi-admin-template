@@ -81,6 +81,14 @@ var (
 	AuditImmutable   = &Error{Code: "AUDIT_IMMUTABLE", Message: "审计记录只追加，不允许删除或修改", Status: http.StatusMethodNotAllowed}
 	SodViolation     = &Error{Code: "SOD_VIOLATION", Message: "违反三员分立职责互斥规则", Status: http.StatusForbidden}
 	DefaultAccount   = &Error{Code: "BOOTSTRAP_ONLY", Message: "该操作仅允许初始化超级管理员完成", Status: http.StatusForbidden}
+
+	BusinessInitRequired = &Error{Code: "BUSINESS_INIT_REQUIRED", Message: "业务初始化向导未完成，业务功能受限", Status: http.StatusForbidden}
+	ExportNotApproved    = &Error{Code: "EXPORT_NOT_APPROVED", Message: "导出申请尚未审批通过，禁止下载", Status: http.StatusForbidden}
+	ExportExpired        = &Error{Code: "EXPORT_EXPIRED", Message: "导出文件已过期，请重新申请", Status: http.StatusGone}
+	ExportSelfApprove    = &Error{Code: "EXPORT_SELF_APPROVE", Message: "导出申请必须由他人审批，禁止自审", Status: http.StatusForbidden}
+	FileTypeRejected     = &Error{Code: "FILE_TYPE_REJECTED", Message: "文件类型不在白名单内或属于可执行文件", Status: http.StatusBadRequest}
+	FileTooLarge         = &Error{Code: "FILE_TOO_LARGE", Message: "文件超过大小限制", Status: http.StatusRequestEntityTooLarge}
+	DictionaryInUse      = &Error{Code: "DICTIONARY_IN_USE", Message: "内置字典不可删除", Status: http.StatusConflict}
 )
 
 // From converts any error into an API error, defaulting to internal.

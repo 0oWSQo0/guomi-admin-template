@@ -1,0 +1,10 @@
+DROP TABLE IF EXISTS sys_business_init;
+DROP TABLE IF EXISTS sys_user_layout;
+DROP TABLE IF EXISTS sys_role_layout;
+DROP TABLE IF EXISTS sys_import_error;
+DROP TABLE IF EXISTS sys_import_job;
+DROP TABLE IF EXISTS sys_file;
+DROP TABLE IF EXISTS sys_dictionary_item;
+DROP TABLE IF EXISTS sys_dictionary;
+DROP TABLE IF EXISTS sys_watermark_policy;
+DROP TABLE IF EXISTS sys_export_request;

@@ -71,6 +71,23 @@ func (rt *Router) securedOpt(method, pattern, perm string, allowPwdChange bool, 
 	rt.mux.Handle(method+" "+pattern, rt.authenticated(perm, allowPwdChange, h))
 }
 
+// securedBusiness additionally blocks business APIs until the OPS-03 wizard is
+// complete. Authentication, layout, brand and the wizard itself stay usable.
+func (rt *Router) securedBusiness(method, pattern, perm string, h http.HandlerFunc) {
+	rt.routes = append(rt.routes, Route{Method: method, Pattern: pattern, Permission: perm})
+	rt.mux.Handle(method+" "+pattern, rt.authenticated(perm, false, rt.businessInitGate(h)))
+}
+
+func (rt *Router) businessInitGate(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if rt.env.Cfg.Security.BusinessInitEnforce && rt.logic.BusinessInitPending(r.Context()) {
+			httpx.Error(w, r, errcode.BusinessInitRequired)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 func (rt *Router) register() {
 	h := rt.h
 	rt.public("GET", "/healthz", h.Health)
@@ -212,6 +229,55 @@ func (rt *Router) register() {
 	rt.secured("PUT", "/api/v1/audit/archive-policy", consts.PermArchivePolicyUpdate, h.UpdateArchivePolicy)
 	rt.secured("POST", "/api/v1/audit/archives", consts.PermArchiveCreate, h.CreateAuditArchive)
 	rt.secured("POST", "/api/v1/audit/archives/{id}/verify", consts.PermArchiveVerify, h.VerifyAuditArchive)
+
+	// M2-S3 export approval, watermark, dictionary, file, import/export (gated by OPS-03).
+	rt.secured("GET", "/api/v1/exports/templates", consts.PermExportRequestCreate, h.ExportTemplates)
+	rt.securedBusiness("POST", "/api/v1/exports", consts.PermExportRequestCreate, h.CreateExport)
+	rt.securedBusiness("GET", "/api/v1/exports", consts.PermExportRequestView, h.ListExports)
+	rt.securedBusiness("POST", "/api/v1/export-requests", consts.PermExportRequestCreate, h.CreateExportRequest)
+	rt.securedBusiness("GET", "/api/v1/export-requests", consts.PermExportRequestView, h.ListExportRequests)
+	rt.securedBusiness("GET", "/api/v1/export-requests/{id}", consts.PermExportRequestView, h.GetExportRequest)
+	rt.securedBusiness("POST", "/api/v1/export-requests/{id}/approve", consts.PermExportRequestApprove, h.ApproveExportRequest)
+	rt.securedBusiness("POST", "/api/v1/export-requests/{id}/reject", consts.PermExportRequestReject, h.RejectExportRequest)
+	rt.securedBusiness("GET", "/api/v1/export-requests/{id}/download", consts.PermExportRequestDownload, h.DownloadExportRequest)
+
+	rt.secured("GET", "/api/v1/watermark-policy", consts.PermWatermarkView, h.ListWatermarkPolicies)
+	rt.secured("PUT", "/api/v1/watermark-policy/{code}", consts.PermWatermarkUpdate, h.UpdateWatermarkPolicy)
+	rt.securedPwd("GET", "/api/v1/watermark/effective", "", h.EffectiveWatermark)
+
+	rt.securedBusiness("GET", "/api/v1/dictionaries", consts.PermDictView, h.ListDictionaries)
+	rt.securedBusiness("POST", "/api/v1/dictionaries", consts.PermDictCreate, h.CreateDictionary)
+	rt.securedBusiness("GET", "/api/v1/dictionaries/{id}", consts.PermDictView, h.GetDictionary)
+	rt.securedBusiness("PUT", "/api/v1/dictionaries/{id}", consts.PermDictUpdate, h.UpdateDictionary)
+	rt.securedBusiness("DELETE", "/api/v1/dictionaries/{id}", consts.PermDictDelete, h.DeleteDictionary)
+	rt.securedBusiness("GET", "/api/v1/dictionaries/{id}/items", consts.PermDictView, h.ListDictionaryItems)
+	rt.securedBusiness("POST", "/api/v1/dictionaries/{id}/items", consts.PermDictCreate, h.CreateDictionaryItem)
+	rt.securedBusiness("PUT", "/api/v1/dictionaries/{id}/items/{itemId}", consts.PermDictUpdate, h.UpdateDictionaryItem)
+	rt.securedBusiness("DELETE", "/api/v1/dictionaries/{id}/items/{itemId}", consts.PermDictDelete, h.DeleteDictionaryItem)
+
+	rt.securedBusiness("POST", "/api/v1/files", consts.PermFileUpload, h.UploadFile)
+	rt.securedBusiness("GET", "/api/v1/files", consts.PermFileView, h.ListFiles)
+	rt.securedBusiness("GET", "/api/v1/files/{id}", consts.PermFileView, h.GetFile)
+	rt.securedBusiness("GET", "/api/v1/files/{id}/download", consts.PermFileDownload, h.DownloadFile)
+	rt.securedBusiness("DELETE", "/api/v1/files/{id}", consts.PermFileDelete, h.DeleteFile)
+
+	rt.securedBusiness("POST", "/api/v1/imports", consts.PermImportCreate, h.CreateImport)
+	rt.securedBusiness("GET", "/api/v1/imports", consts.PermImportView, h.ListImports)
+	rt.securedBusiness("GET", "/api/v1/imports/{id}", consts.PermImportView, h.GetImport)
+	rt.securedBusiness("GET", "/api/v1/imports/{id}/errors", consts.PermImportView, h.ListImportErrors)
+
+	// M2-S3 layout delivery, brand and business initialisation (P-09/P-08/OPS-03).
+	rt.securedPwd("GET", "/api/v1/layout/bootstrap", "", h.LayoutBootstrap)
+	rt.securedPwd("PUT", "/api/v1/layout/me", "", h.UpdateMyLayout)
+	rt.securedPwd("DELETE", "/api/v1/layout/me", "", h.ResetMyLayout)
+	rt.secured("GET", "/api/v1/roles/{id}/layout", consts.PermLayoutView, h.GetRoleLayout)
+	rt.secured("PUT", "/api/v1/roles/{id}/layout", consts.PermLayoutUpdate, h.SetRoleLayout)
+	rt.secured("POST", "/api/v1/roles/{id}/layout/reset", consts.PermLayoutReset, h.ResetRoleLayout)
+	rt.secured("DELETE", "/api/v1/users/{id}/layout", consts.PermLayoutReset, h.ForceResetUserLayout)
+	rt.public("GET", "/api/v1/brand", h.Brand)
+	rt.secured("GET", "/api/v1/business-init", consts.PermBusinessInitView, h.GetBusinessInit)
+	rt.secured("PUT", "/api/v1/business-init/steps/{key}", consts.PermBusinessInitUpdate, h.UpdateBusinessInitStep)
+	rt.secured("POST", "/api/v1/business-init/complete", consts.PermBusinessInitUpdate, h.CompleteBusinessInit)
 }
 
 // authenticated enforces installation, session validity, password-change
@@ -270,7 +336,8 @@ func isTOTPEnrollmentAllowed(r *http.Request) bool {
 	switch r.URL.Path {
 	case "/api/v1/auth/me", "/api/v1/auth/logout", "/api/v1/auth/password/change",
 		"/api/v1/auth/totp", "/api/v1/auth/totp/setup", "/api/v1/auth/totp/bind",
-		"/api/v1/menus/mine":
+		"/api/v1/menus/mine", "/api/v1/layout/bootstrap", "/api/v1/layout/me",
+		"/api/v1/watermark/effective", "/api/v1/brand":
 		return true
 	}
 	return false

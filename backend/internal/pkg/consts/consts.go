@@ -260,3 +260,83 @@ const (
 	PermArchivePolicyRead   = "audit:policy:read"
 	PermArchivePolicyUpdate = "audit:policy:update"
 )
+
+// M2-S3 export approval, watermark, dictionary, file, layout and init wizard.
+const (
+	PermExportRequestView     = "export:request:view"
+	PermExportRequestCreate   = "export:request:create"
+	PermExportRequestApprove  = "export:request:approve"
+	PermExportRequestReject   = "export:request:reject"
+	PermExportRequestDownload = "export:request:download"
+
+	PermWatermarkView   = "data:watermark:view"
+	PermWatermarkUpdate = "data:watermark:update"
+
+	PermDictView   = "system:dict:view"
+	PermDictCreate = "system:dict:create"
+	PermDictUpdate = "system:dict:update"
+	PermDictDelete = "system:dict:delete"
+
+	PermFileView     = "system:file:view"
+	PermFileUpload   = "system:file:upload"
+	PermFileDownload = "system:file:download"
+	PermFileDelete   = "system:file:delete"
+
+	PermImportCreate = "system:import:create"
+	PermImportView   = "system:import:view"
+
+	PermLayoutView   = "system:layout:view"
+	PermLayoutUpdate = "system:layout:update"
+	PermLayoutReset  = "system:layout:reset"
+
+	PermBusinessInitView   = "system:business-init:view"
+	PermBusinessInitUpdate = "system:business-init:update"
+)
+
+// M2-S3 audit actions.
+const (
+	ActionExportRequested = "DATA_EXPORT_REQUESTED"
+	ActionExportApproved  = "DATA_EXPORT_APPROVED"
+	ActionExportRejected  = "DATA_EXPORT_REJECTED"
+	ActionExportDownload  = "DATA_EXPORT_DOWNLOADED"
+
+	ActionWatermarkUpdated = "DATA_WATERMARK_POLICY_UPDATED"
+
+	ActionDictCreated     = "SYS_DICTIONARY_CREATED"
+	ActionDictUpdated     = "SYS_DICTIONARY_UPDATED"
+	ActionDictDeleted     = "SYS_DICTIONARY_DELETED"
+	ActionDictItemCreated = "SYS_DICTIONARY_ITEM_CREATED"
+	ActionDictItemUpdated = "SYS_DICTIONARY_ITEM_UPDATED"
+	ActionDictItemDeleted = "SYS_DICTIONARY_ITEM_DELETED"
+
+	ActionFileUploaded   = "SYS_FILE_UPLOADED"
+	ActionFileDownloaded = "SYS_FILE_DOWNLOADED"
+	ActionFileDeleted    = "SYS_FILE_DELETED"
+
+	ActionImportCompleted = "SYS_IMPORT_COMPLETED"
+
+	ActionLayoutUpdated = "SYS_LAYOUT_UPDATED"
+	ActionLayoutReset   = "SYS_LAYOUT_RESET"
+
+	ActionBusinessInitStep = "SYS_BUSINESS_INIT_STEP"
+	ActionBusinessInitDone = "SYS_BUSINESS_INIT_COMPLETED"
+)
+
+// Export, watermark and business-init enumerations.
+const (
+	ExportStatusPending    = "pending"
+	ExportStatusApproved   = "approved"
+	ExportStatusRejected   = "rejected"
+	ExportStatusDownloaded = "downloaded"
+	ExportStatusExpired    = "expired"
+
+	ScanStatusSkipped = "skipped"
+
+	BusinessInitPending   = "pending"
+	BusinessInitProgress  = "in_progress"
+	BusinessInitCompleted = "completed"
+
+	LayoutSourceUser   = "user"
+	LayoutSourceRole   = "role"
+	LayoutSourceSystem = "system"
+)

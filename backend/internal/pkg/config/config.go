@@ -20,6 +20,8 @@ type Config struct {
 	Install  InstallConfig
 	Audit    AuditConfig
 	Log      LogConfig
+	Storage  StorageConfig
+	Brand    BrandConfig
 }
 
 type ServerConfig struct {
@@ -69,6 +71,8 @@ type SecurityConfig struct {
 	AllowPlaintextPassword bool
 	InstallAllowPublic     bool
 	AuditExportMaxRows     int
+	// BusinessInitEnforce blocks business APIs until the OPS-03 wizard is done.
+	BusinessInitEnforce bool
 }
 
 // CryptoConfig selects the password service provider. The hardware branch is
@@ -112,6 +116,19 @@ type AuditConfig struct {
 
 type LogConfig struct {
 	Level string
+}
+
+// StorageConfig holds attachment storage and the export workspace.
+type StorageConfig struct {
+	UploadDir   string
+	ExportDir   string
+	MaxFileMB   int
+	ScanCommand string // external virus scanner hook; empty means scan skipped
+}
+
+// BrandConfig points at the replaceable brand manifest.
+type BrandConfig struct {
+	File string
 }
 
 // Load reads manifest/config/config.yaml (or GM_CONFIG) and overlays env vars.
@@ -171,6 +188,7 @@ func Load(path string) (*Config, error) {
 			AllowPlaintextPassword: get("security.allowPlaintextPassword", false).Bool(),
 			InstallAllowPublic:     get("security.installAllowPublic", false).Bool(),
 			AuditExportMaxRows:     get("security.auditExportMaxRows", 10000).Int(),
+			BusinessInitEnforce:    get("security.businessInitEnforce", true).Bool(),
 		},
 		Crypto: CryptoConfig{
 			Provider:        strings.ToLower(get("crypto.provider", "soft").String()),
@@ -203,6 +221,13 @@ func Load(path string) (*Config, error) {
 			ArchiveMaxBatch: get("audit.archiveMaxBatch", 50000).Int(),
 		},
 		Log: LogConfig{Level: get("log.level", "info").String()},
+		Storage: StorageConfig{
+			UploadDir:   get("storage.uploadDir", "data/uploads").String(),
+			ExportDir:   get("storage.exportDir", "data/exports").String(),
+			MaxFileMB:   get("storage.maxFileMB", 20).Int(),
+			ScanCommand: get("storage.scanCommand", "").String(),
+		},
+		Brand: BrandConfig{File: get("brand.file", "manifest/brand.json").String()},
 	}
 	applyEnv(cfg)
 	if err := cfg.validate(); err != nil {
@@ -258,6 +283,12 @@ func applyEnv(c *Config) {
 	setStr("GM_AUDIT_DSN", &c.Audit.DSN)
 	setStr("GM_AUDIT_ARCHIVE_DIR", &c.Audit.ArchiveDir)
 	setStr("GM_LOG_LEVEL", &c.Log.Level)
+	setStr("GM_UPLOAD_DIR", &c.Storage.UploadDir)
+	setStr("GM_EXPORT_DIR", &c.Storage.ExportDir)
+	setStr("GM_SCAN_COMMAND", &c.Storage.ScanCommand)
+	setStr("GM_BRAND_FILE", &c.Brand.File)
+	setInt("GM_MAX_FILE_MB", &c.Storage.MaxFileMB)
+	setBool("GM_BUSINESS_INIT_ENFORCE", &c.Security.BusinessInitEnforce)
 	setStr("GM_TLS_CERT", &c.Server.TLS.CertFile)
 	setStr("GM_TLS_KEY", &c.Server.TLS.KeyFile)
 	setStr("GM_TLS_CLIENT_CA", &c.Server.TLS.ClientCAFile)
@@ -341,6 +372,18 @@ func (c *Config) validate() error {
 	}
 	if c.Audit.ArchiveHour < 0 || c.Audit.ArchiveHour > 23 {
 		c.Audit.ArchiveHour = 2
+	}
+	if c.Storage.MaxFileMB <= 0 || c.Storage.MaxFileMB > 200 {
+		c.Storage.MaxFileMB = 20
+	}
+	if strings.TrimSpace(c.Storage.UploadDir) == "" {
+		c.Storage.UploadDir = "data/uploads"
+	}
+	if strings.TrimSpace(c.Storage.ExportDir) == "" {
+		c.Storage.ExportDir = "data/exports"
+	}
+	if strings.TrimSpace(c.Brand.File) == "" {
+		c.Brand.File = "manifest/brand.json"
 	}
 	return nil
 }

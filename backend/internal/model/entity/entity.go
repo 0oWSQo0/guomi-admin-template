@@ -463,3 +463,140 @@ type DatabaseInstance struct {
 	CreatedAt       time.Time  `json:"createdAt" orm:"created_at"`
 	UpdatedAt       time.Time  `json:"updatedAt" orm:"updated_at"`
 }
+
+// ExportRequest is one approval-gated data export (DATA-05).
+type ExportRequest struct {
+	ID              int64      `json:"id" orm:"id"`
+	Resource        string     `json:"resource" orm:"resource"`
+	Format          string     `json:"format" orm:"format"`
+	QuerySummary    string     `json:"querySummary" orm:"query_summary"`
+	Reason          string     `json:"reason" orm:"reason"`
+	RowCount        int        `json:"rowCount" orm:"row_count"`
+	Status          string     `json:"status" orm:"status"`
+	RequestedBy     string     `json:"requestedBy" orm:"requested_by"`
+	RequestedAt     time.Time  `json:"requestedAt" orm:"requested_at"`
+	ReviewedBy      string     `json:"reviewedBy" orm:"reviewed_by"`
+	ReviewedAt      *time.Time `json:"reviewedAt" orm:"reviewed_at"`
+	ReviewComment   string     `json:"reviewComment" orm:"review_comment"`
+	WatermarkParams string     `json:"watermarkParams" orm:"watermark_params"`
+	FilePath        string     `json:"-" orm:"file_path"`
+	FileHash        string     `json:"fileHash" orm:"file_hash"`
+	FileBytes       int64      `json:"fileBytes" orm:"file_bytes"`
+	DownloadedAt    *time.Time `json:"downloadedAt" orm:"downloaded_at"`
+	DownloadCount   int        `json:"downloadCount" orm:"download_count"`
+	ExpiresAt       *time.Time `json:"expiresAt" orm:"expires_at"`
+	CreatedAt       time.Time  `json:"createdAt" orm:"created_at"`
+	UpdatedAt       time.Time  `json:"updatedAt" orm:"updated_at"`
+}
+
+// WatermarkPolicy declares the mandatory watermark for one permission scope.
+type WatermarkPolicy struct {
+	PermissionCode string    `json:"permissionCode" orm:"permission_code"`
+	Enabled        bool      `json:"enabled" orm:"enabled"`
+	Opacity        int       `json:"opacity" orm:"opacity"`
+	Rotate         int       `json:"rotate" orm:"rotate"`
+	Fields         string    `json:"fields" orm:"fields"`
+	IncludeExport  bool      `json:"includeExport" orm:"include_export"`
+	UpdatedBy      string    `json:"updatedBy" orm:"updated_by"`
+	UpdatedAt      time.Time `json:"updatedAt" orm:"updated_at"`
+}
+
+// Dictionary is a business or system enumeration.
+type Dictionary struct {
+	ID          int64     `json:"id" orm:"id"`
+	Code        string    `json:"code" orm:"code"`
+	Name        string    `json:"name" orm:"name"`
+	Category    string    `json:"category" orm:"category"`
+	Description string    `json:"description" orm:"description"`
+	Status      string    `json:"status" orm:"status"`
+	Builtin     bool      `json:"builtin" orm:"builtin"`
+	CreatedBy   string    `json:"createdBy" orm:"created_by"`
+	CreatedAt   time.Time `json:"createdAt" orm:"created_at"`
+	UpdatedAt   time.Time `json:"updatedAt" orm:"updated_at"`
+}
+
+type DictionaryItem struct {
+	ID        int64     `json:"id" orm:"id"`
+	DictID    int64     `json:"dictId" orm:"dict_id"`
+	Label     string    `json:"label" orm:"label"`
+	Value     string    `json:"value" orm:"value"`
+	Sort      int       `json:"sort" orm:"sort"`
+	Status    string    `json:"status" orm:"status"`
+	Extra     string    `json:"extra" orm:"extra"`
+	CreatedAt time.Time `json:"createdAt" orm:"created_at"`
+	UpdatedAt time.Time `json:"updatedAt" orm:"updated_at"`
+}
+
+// FileObject is an uploaded attachment; the bytes live outside the database.
+type FileObject struct {
+	ID           int64      `json:"id" orm:"id"`
+	OriginalName string     `json:"originalName" orm:"original_name"`
+	StoredName   string     `json:"-" orm:"stored_name"`
+	Path         string     `json:"-" orm:"path"`
+	SizeBytes    int64      `json:"sizeBytes" orm:"size_bytes"`
+	Mime         string     `json:"mime" orm:"mime"`
+	Ext          string     `json:"ext" orm:"ext"`
+	SHA256       string     `json:"sha256" orm:"sha256"`
+	Category     string     `json:"category" orm:"category"`
+	Visibility   string     `json:"visibility" orm:"visibility"`
+	ScanStatus   string     `json:"scanStatus" orm:"scan_status"`
+	ScanMessage  string     `json:"scanMessage" orm:"scan_message"`
+	UploadedBy   string     `json:"uploadedBy" orm:"uploaded_by"`
+	CreatedAt    time.Time  `json:"createdAt" orm:"created_at"`
+	DeletedAt    *time.Time `json:"deletedAt" orm:"deleted_at"`
+}
+
+// ImportJob records one CSV validation/import run and its failure list.
+type ImportJob struct {
+	ID          int64      `json:"id" orm:"id"`
+	Resource    string     `json:"resource" orm:"resource"`
+	FileName    string     `json:"fileName" orm:"file_name"`
+	Status      string     `json:"status" orm:"status"`
+	TotalRows   int        `json:"totalRows" orm:"total_rows"`
+	SuccessRows int        `json:"successRows" orm:"success_rows"`
+	FailedRows  int        `json:"failedRows" orm:"failed_rows"`
+	Applied     bool       `json:"applied" orm:"applied"`
+	Summary     string     `json:"summary" orm:"summary"`
+	CreatedBy   string     `json:"createdBy" orm:"created_by"`
+	CreatedAt   time.Time  `json:"createdAt" orm:"created_at"`
+	CompletedAt *time.Time `json:"completedAt" orm:"completed_at"`
+}
+
+type ImportError struct {
+	ID         int64  `json:"id" orm:"id"`
+	JobID      int64  `json:"jobId" orm:"job_id"`
+	RowNo      int    `json:"rowNo" orm:"row_no"`
+	ColumnName string `json:"column" orm:"column_name"`
+	Message    string `json:"message" orm:"message"`
+	Raw        string `json:"raw" orm:"raw"`
+}
+
+// RoleLayout stores the server-side default layout for a role (P-09).
+type RoleLayout struct {
+	RoleID    int64     `json:"roleId" orm:"role_id"`
+	Layout    string    `json:"layout" orm:"layout"`
+	Version   int64     `json:"version" orm:"version"`
+	UpdatedBy string    `json:"updatedBy" orm:"updated_by"`
+	UpdatedAt time.Time `json:"updatedAt" orm:"updated_at"`
+}
+
+// UserLayout stores a user's personal override. The merged payload is never
+// persisted; only the user preference fragment is.
+type UserLayout struct {
+	UserID      int64     `json:"userId" orm:"user_id"`
+	Preferences string    `json:"preferences" orm:"preferences"`
+	Version     int64     `json:"version" orm:"version"`
+	UpdatedBy   string    `json:"updatedBy" orm:"updated_by"`
+	UpdatedAt   time.Time `json:"updatedAt" orm:"updated_at"`
+}
+
+// BusinessInit is the single-row OPS-03 post-login wizard state.
+type BusinessInit struct {
+	ID          int        `json:"id" orm:"id"`
+	Status      string     `json:"status" orm:"status"`
+	CurrentStep string     `json:"currentStep" orm:"current_step"`
+	Steps       string     `json:"steps" orm:"steps"`
+	CompletedAt *time.Time `json:"completedAt" orm:"completed_at"`
+	UpdatedBy   string     `json:"updatedBy" orm:"updated_by"`
+	UpdatedAt   time.Time  `json:"updatedAt" orm:"updated_at"`
+}

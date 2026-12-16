@@ -1367,3 +1367,422 @@ paths:
         "200": {description: OK}
 
 
+  # ---- M2-S3: DATA-05 export approval & watermark ----
+  /api/v1/exports/templates:
+    get:
+      summary: 可导出资源模板（列、格式与审批要求）
+      responses:
+        "200": {description: OK}
+  /api/v1/exports:
+    post:
+      summary: 创建导出任务（等同导出申请，需审批与水印）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [resource, reason]
+              properties:
+                resource: {type: string, enum: [users, roles, dictionaries]}
+                format: {type: string, enum: [csv, json]}
+                query: {type: string}
+                reason: {type: string}
+      responses:
+        "201": {description: OK}
+    get:
+      summary: 导出任务列表（审批人可见全部，其他用户仅本人）
+      parameters:
+        - {name: status, in: query, schema: {type: string}}
+        - {name: page, in: query, schema: {type: integer}}
+        - {name: pageSize, in: query, schema: {type: integer}}
+      responses:
+        "200": {description: OK}
+  /api/v1/export-requests:
+    post:
+      summary: 提交导出申请（必须填写用途，禁止自审）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [resource, reason]
+              properties:
+                resource: {type: string}
+                format: {type: string, enum: [csv, json]}
+                query: {type: string}
+                reason: {type: string}
+      responses:
+        "201": {description: OK}
+    get:
+      summary: 导出申请列表
+      parameters:
+        - {name: status, in: query, schema: {type: string, enum: [pending, approved, rejected, downloaded, expired]}}
+        - {name: page, in: query, schema: {type: integer}}
+        - {name: pageSize, in: query, schema: {type: integer}}
+      responses:
+        "200": {description: OK}
+  /api/v1/export-requests/{id}:
+    get:
+      summary: 导出申请详情
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+  /api/v1/export-requests/{id}/approve:
+    post:
+      summary: 审批通过导出申请（24 小时下载有效期）
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                comment: {type: string}
+      responses:
+        "200": {description: OK}
+  /api/v1/export-requests/{id}/reject:
+    post:
+      summary: 拒绝导出申请（必须填写原因）
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [comment]
+              properties:
+                comment: {type: string}
+      responses:
+        "200": {description: OK}
+  /api/v1/export-requests/{id}/download:
+    get:
+      summary: 下载已审批的水印导出文件（CSV/JSON，未审批返回 403）
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: 水印文件流}
+        "403": {description: 未审批}
+  /api/v1/watermark-policy:
+    get:
+      summary: 敏感页面水印范围与参数（按权限码）
+      responses:
+        "200": {description: OK}
+  /api/v1/watermark-policy/{code}:
+    put:
+      summary: 更新单个权限码的强制水印参数（记录前后值）
+      parameters:
+        - {name: code, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                enabled: {type: boolean}
+                opacity: {type: integer}
+                rotate: {type: integer}
+                fields: {type: string}
+                includeExport: {type: boolean}
+      responses:
+        "200": {description: OK}
+  /api/v1/watermark/effective:
+    get:
+      summary: 当前主体生效的水印决定（用户不可关闭）
+      responses:
+        "200": {description: OK}
+  # ---- M2-S3: SYS-03 dictionaries ----
+  /api/v1/dictionaries:
+    get:
+      summary: 字典列表
+      parameters:
+        - {name: keyword, in: query, schema: {type: string}}
+        - {name: status, in: query, schema: {type: string}}
+      responses:
+        "200": {description: OK}
+    post:
+      summary: 新增字典
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, name]
+              properties:
+                code: {type: string}
+                name: {type: string}
+                category: {type: string, enum: [business, system, security]}
+                description: {type: string}
+                status: {type: string, enum: [active, disabled]}
+      responses:
+        "201": {description: OK}
+  /api/v1/dictionaries/{id}:
+    get:
+      summary: 字典详情与字典项
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+    put:
+      summary: 编辑字典（记录前后值）
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: {type: string}
+                category: {type: string}
+                description: {type: string}
+                status: {type: string}
+      responses:
+        "200": {description: OK}
+    delete:
+      summary: 删除自定义字典（内置字典拒绝）
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+  /api/v1/dictionaries/{id}/items:
+    get:
+      summary: 字典项列表
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+    post:
+      summary: 新增字典项
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [label, value]
+              properties:
+                label: {type: string}
+                value: {type: string}
+                sort: {type: integer}
+                status: {type: string, enum: [active, disabled]}
+                extra: {type: string}
+      responses:
+        "201": {description: OK}
+  /api/v1/dictionaries/{id}/items/{itemId}:
+    put:
+      summary: 编辑字典项
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+        - {name: itemId, in: path, required: true, schema: {type: integer, format: int64}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                label: {type: string}
+                value: {type: string}
+                sort: {type: integer}
+                status: {type: string}
+                extra: {type: string}
+      responses:
+        "200": {description: OK}
+    delete:
+      summary: 删除字典项
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+        - {name: itemId, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+  # ---- M2-S3: SYS-05 files ----
+  /api/v1/files:
+    post:
+      summary: 上传附件（类型白名单、大小限制、可执行文件拒绝、扫描留接口）
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: {type: string, format: binary}
+                category: {type: string, enum: [attachment, import, evidence, avatar]}
+      responses:
+        "201": {description: OK}
+        "400": {description: 类型拒绝}
+        "413": {description: 超过大小限制}
+    get:
+      summary: 附件列表
+      parameters:
+        - {name: keyword, in: query, schema: {type: string}}
+        - {name: category, in: query, schema: {type: string}}
+        - {name: page, in: query, schema: {type: integer}}
+        - {name: pageSize, in: query, schema: {type: integer}}
+      responses:
+        "200": {description: OK}
+  /api/v1/files/{id}:
+    get:
+      summary: 附件元数据
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+    delete:
+      summary: 软删除附件
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+  /api/v1/files/{id}/download:
+    get:
+      summary: 鉴权下载附件
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: 文件流}
+  # ---- M2-S3: SYS-07 import jobs ----
+  /api/v1/imports:
+    post:
+      summary: CSV 导入校验并返回失败清单（dictionary_items 直接写入）
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, resource]
+              properties:
+                file: {type: string, format: binary}
+                resource: {type: string, enum: [users, dictionary_items]}
+                dictionaryId: {type: integer, format: int64}
+      responses:
+        "201": {description: OK}
+    get:
+      summary: 导入任务列表
+      parameters:
+        - {name: page, in: query, schema: {type: integer}}
+        - {name: pageSize, in: query, schema: {type: integer}}
+      responses:
+        "200": {description: OK}
+  /api/v1/imports/{id}:
+    get:
+      summary: 导入任务详情
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+  /api/v1/imports/{id}/errors:
+    get:
+      summary: 导入失败明细（分页）
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+        - {name: page, in: query, schema: {type: integer}}
+        - {name: pageSize, in: query, schema: {type: integer}}
+      responses:
+        "200": {description: OK}
+  # ---- M2-S3: P-09 layout delivery ----
+  /api/v1/layout/bootstrap:
+    get:
+      summary: 合并后的布局（系统>角色>用户）与 ETag，支持 If-None-Match 304
+      responses:
+        "200": {description: OK}
+        "304": {description: Not Modified}
+  /api/v1/layout/me:
+    put:
+      summary: 保存本人布局偏好（水印不可关闭）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                layout: {type: object}
+      responses:
+        "200": {description: OK}
+    delete:
+      summary: 恢复本人布局到角色默认
+      responses:
+        "200": {description: OK}
+  /api/v1/roles/{id}/layout:
+    get:
+      summary: 角色默认布局
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+    put:
+      summary: 配置角色默认布局（变更审计）
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                layout: {type: object}
+      responses:
+        "200": {description: OK}
+  /api/v1/roles/{id}/layout/reset:
+    post:
+      summary: 管理员重置角色默认布局为系统默认
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+  /api/v1/users/{id}/layout:
+    delete:
+      summary: 管理员强制重置用户布局覆盖
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+  # ---- M2-S3: P-08 brand & OPS-03 business init ----
+  /api/v1/brand:
+    get:
+      summary: 品牌清单与 UI 令牌（brand.json，占位可替换）
+      security: []
+      responses:
+        "200": {description: OK}
+  /api/v1/business-init:
+    get:
+      summary: 业务初始化向导状态
+      responses:
+        "200": {description: OK}
+  /api/v1/business-init/steps/{key}:
+    put:
+      summary: 更新初始化步骤状态
+      parameters:
+        - {name: key, in: path, required: true, schema: {type: string, enum: [organization, three_admins, crypto, policy, review]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: {type: string, enum: [done, skipped, pending]}
+                note: {type: string}
+      responses:
+        "200": {description: OK}
+  /api/v1/business-init/complete:
+    post:
+      summary: 完成业务初始化（未完成时业务接口返回 BUSINESS_INIT_REQUIRED）
+      responses:
+        "200": {description: OK}
