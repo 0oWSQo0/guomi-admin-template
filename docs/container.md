@@ -1,4 +1,4 @@
-# 生产镜像与容器交付口径（V1.0.0-RC5）
+# 生产镜像与容器交付口径（V1.0.0-RC6）
 
 ## 1. 交付口径
 
@@ -17,13 +17,13 @@
 
 ```bash
 # 单架构（当前机器）
-docker build -f backend/deploy/Dockerfile.prod -t gm_cms:1.0.0-RC5 .
+docker build -f backend/deploy/Dockerfile.prod -t gm_cms:1.0.0-RC6 .
 
 # 双架构（amd64/arm64），推送到镜像仓库
 docker buildx build \
   --platform linux/amd64,linux/arm64 \
   -f backend/deploy/Dockerfile.prod \
-  -t <registry>/gm_cms:1.0.0-RC5 --push .
+  -t <registry>/gm_cms:1.0.0-RC6 --push .
 ```
 
 镜像为多阶段构建：
@@ -41,7 +41,7 @@ docker run --rm \
   -e GM_DB_HOST=10.0.0.10 -e GM_DB_PORT=3306 \
   -e GM_DB_NAME=gm_cms -e GM_DB_USER=gm_app -e GM_DB_PASS='<强口令>' \
   -v gm_cms_data:/data \
-  gm_cms:1.0.0-RC5 migrate up
+  gm_cms:1.0.0-RC6 migrate up
 
 # 2) 启动服务
 docker run -d --name gm_cms \
@@ -52,7 +52,7 @@ docker run -d --name gm_cms \
   -e GM_TRUST_PROXY=true \
   -e GM_TRUSTED_PROXIES=127.0.0.1/32,::1/128 \
   -v gm_cms_data:/data \
-  gm_cms:1.0.0-RC5
+  gm_cms:1.0.0-RC6
 ```
 
 说明：

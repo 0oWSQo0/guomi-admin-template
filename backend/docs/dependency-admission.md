@@ -1,4 +1,4 @@
-# 依赖准入卡（V1.0.0-RC5）
+# 依赖准入卡（V1.0.0-RC6）
 
 对应 Backlog：**BL-012 DX-05 建立依赖准入与复用审查**（验收：新增依赖均有准入卡；无重复造轮子）。
 本文件是后端依赖的唯一准入清单，新增或升级依赖必须先更新本卡并通过评审。M2-S1 新增 SQLite 纯 Go 驱动相关条目。
@@ -39,7 +39,7 @@
 3. **生产限制**：`server.env=prod` 且 `crypto.provider=soft` 时进程拒绝启动（`CRYPTO_SOFT_FORBIDDEN`）。
 4. **供应链**：全部依赖版本写入 `go.mod`/`go.sum`，构建使用 `-trimpath`、`CGO_ENABLED=0`；离线包内提供二进制 SHA256。SQLite 驱动为纯 Go 实现，`CGO_ENABLED=0` 仍成立。
 5. **升级门禁**：升级任一依赖需提交本卡变更 + `go mod verify` + `go test ./...` + 集成测试结果；涉及密码学依赖须额外评审算法参数与侧信道风险。
-6. **漏洞扫描**：发布前执行 `govulncheck ./...` 并留存报告；V1.0.0-RC5 已达到 0 个可达漏洞，详见 `docs/vulnerability-assessment-V1.0.0-RC5.md`。
+6. **漏洞扫描**：发布前执行 `govulncheck ./...` 并留存报告；V1.0.0-RC6 已达到 0 个可达漏洞，详见 `docs/vulnerability-assessment-V1.0.0-RC6.md`。
 
 ## 维护
 
