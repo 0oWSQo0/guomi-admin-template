@@ -1,0 +1,22 @@
+{
+  "productName": "国密合规管理平台",
+  "productNameEn": "Guomi Compliance Admin",
+  "shortName": "GuomiAdmin",
+  "logoText": "GM",
+  "logoUrl": "",
+  "faviconUrl": "",
+  "icp": "京ICP备00000000号-1（占位，生产必须替换）",
+  "policeRecord": "京公网安备 00000000000000 号（占位，生产必须替换）",
+  "copyright": "© 2026 国密合规管理平台（占位，生产必须替换）",
+  "supportEmail": "support@example.com",
+  "placeholders": true,
+  "notice": "Logo、ICP 备案号与版权主体为占位值，生产环境必须替换；品牌仅通过本文件与 UI 令牌注入",
+  "tokens": {
+    "colorPrimary": "#166534",
+    "colorAccent": "#0f766e",
+    "colorBackground": "#f8fafc",
+    "radius": "8px",
+    "fontFamily": "-apple-system, 'Noto Sans SC', 'Microsoft YaHei', sans-serif",
+    "motion": "standard"
+  }
+}
