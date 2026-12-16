@@ -162,7 +162,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON \`${db_name}\`.* TO '${db_user}'@'${db_h
 CREATE USER IF NOT EXISTS '${migrator_user}'@'${db_host}' IDENTIFIED BY '${migrator_pass}';
 ALTER USER '${migrator_user}'@'${db_host}' IDENTIFIED BY '${migrator_pass}';
 REVOKE ALL PRIVILEGES, GRANT OPTION FROM '${migrator_user}'@'${db_host}';
-GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, DROP, REFERENCES ON \`${db_name}\`.* TO '${migrator_user}'@'${db_host}';
+GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, DROP, REFERENCES, EVENT, LOCK TABLES ON \`${db_name}\`.* TO '${migrator_user}'@'${db_host}';
 FLUSH PRIVILEGES;
 SQL
   fi
@@ -221,6 +221,7 @@ ENV
   echo " 数据库运行账号: $db_user（口令见 /etc/gm_cms.env）"
   echo " 数据库迁移账号: $migrator_user（口令见 /etc/gm_cms-migrator.env，仅升级时使用）"
   echo " 前端静态文件: $prefix/frontend（nginx 示例见 $prefix/deploy/nginx/gm-cms.conf）"
+  echo " nginx 若报 403: 将 nginx 运行用户加入 gmcms 组（见 docs/deployment.md 第 6 节）"
   echo " 安装完成后请回收数据库 DDL 权限并删除安装令牌文件。"
   echo "============================================================"
 }

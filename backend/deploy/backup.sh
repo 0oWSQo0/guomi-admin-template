@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 国密合规后台管理系统模板 V1.0.0-RC3 — 备份脚本
+# 国密合规后台管理系统模板 V1.0.0-RC4 — 备份脚本
 # 备份内容：MariaDB 业务库、/opt/gm_cms/data（含 data/keys 密钥库、上传文件、
 #           安装状态）、/etc/gm_cms.env、config.yaml 与版本信息。
 # 用法:
@@ -12,6 +12,7 @@ set -euo pipefail
 PREFIX="/opt/gm_cms"
 OUT="/var/backups/gm_cms"
 ENV_FILE="/etc/gm_cms.env"
+MIGRATOR_ENV="/etc/gm_cms-migrator.env"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -24,8 +25,11 @@ done
 [[ "$(id -u)" == "0" ]] || { echo "请使用 root 执行" >&2; exit 1; }
 [[ -d "$PREFIX/data" ]] || { echo "缺少 $PREFIX/data，无法备份" >&2; exit 1; }
 
+# 备份/恢复需要 SELECT、EVENT、CREATE DATABASE 等权限，优先使用迁移账号。
+DB_ENV="$ENV_FILE"
+[[ -r "$MIGRATOR_ENV" ]] && DB_ENV="$MIGRATOR_ENV"
 # shellcheck disable=SC1090
-if [[ -r "$ENV_FILE" ]]; then set -a; . "$ENV_FILE"; set +a; fi
+if [[ -r "$DB_ENV" ]]; then set -a; . "$DB_ENV"; set +a; fi
 DB_NAME="${GM_DB_NAME:-gm_cms}"
 DB_USER="${GM_DB_USER:-gm_app}"
 DB_PASS="${GM_DB_PASS:?缺少 GM_DB_PASS，无法备份数据库}"
@@ -41,7 +45,7 @@ install -d -m 0700 "$OUT" "$WORK"
 
 echo "==> 导出数据库 $DB_NAME"
 MYSQL_PWD="$DB_PASS" "$CLIENT" -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USER" \
-  --single-transaction --quick --routines --events --databases "$DB_NAME" \
+  --single-transaction --quick --skip-add-locks --routines --events --databases "$DB_NAME" \
   > "$WORK/db.sql"
 chmod 0600 "$WORK/db.sql"
 
@@ -51,6 +55,7 @@ chmod 0600 "$WORK/data.tar.gz"
 
 echo "==> 归档配置与版本"
 cp -a "$ENV_FILE" "$WORK/gm_cms.env" 2>/dev/null || true
+cp -a "$MIGRATOR_ENV" "$WORK/gm_cms-migrator.env" 2>/dev/null || true
 cp -a "$PREFIX/manifest/config/config.yaml" "$WORK/config.yaml" 2>/dev/null || true
 "$PREFIX/bin/gm_cms" version > "$WORK/version.txt" 2>/dev/null || true
 chmod 0600 "$WORK"/* 2>/dev/null || true

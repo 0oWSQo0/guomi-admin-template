@@ -352,9 +352,14 @@ func (l *Logic) Run(ctx context.Context, sourceIP string, in InstallRunInput) (*
 	}
 
 	runner := migrations.New(db, dsn, l.Dialect)
-	if err := runner.Up(ctx, nil); err != nil {
-		rollback("migration: " + err.Error())
-		return nil, errcode.InstallMigrationFailed
+	// install.sh预先用迁移账号执行过 migrate up，运行账号只有 DML 权限。
+	// 当 schema 已是当前版本时跳过 Up，避免 ensureTable/CREATE 触发权限错误
+	// （INSTALL_MIGRATION_FAILED）。手工安装（未预迁移）仍由 Up 建表。
+	if err := runner.Check(ctx, migrations.CurrentVersion()); err != nil {
+		if err := runner.Up(ctx, nil); err != nil {
+			rollback("migration: " + err.Error())
+			return nil, errcode.InstallMigrationFailed
+		}
 	}
 	if err := seed.Run(ctx, db, l.Dialect); err != nil {
 		rollback("seed: " + err.Error())

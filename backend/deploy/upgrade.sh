@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 国密合规后台管理系统模板 V1.0.0-RC3 — 升级脚本
+# 国密合规后台管理系统模板 V1.0.0-RC4 — 升级脚本
 # 用法:
 #   sudo ./deploy/upgrade.sh --package /path/to/gm_cms-<version>-linux-amd64.tar.gz \
 #        [--prefix /opt/gm_cms] [--skip-backup]
@@ -14,6 +14,7 @@ PREFIX="/opt/gm_cms"
 PACKAGE=""
 SKIP_BACKUP="false"
 ENV_FILE="/etc/gm_cms.env"
+MIGRATOR_ENV="/etc/gm_cms-migrator.env"
 BACKUP_DIR="/var/backups/gm_cms"
 
 while [[ $# -gt 0 ]]; do
@@ -104,10 +105,27 @@ fi
 if [[ -f "$SRC/LICENSE" ]]; then
   install -m 0644 "$SRC/LICENSE" "$PREFIX/LICENSE"
 fi
-if [[ -d "$SRC/frontend/dist" ]]; then
-  install -d -m 0755 "$PREFIX/frontend"
-  cp -a "$SRC/frontend/dist/." "$PREFIX/frontend/"
+FRONTEND_SRC=""
+if [[ -f "$SRC/frontend/dist/index.html" ]]; then
+  FRONTEND_SRC="$SRC/frontend/dist"
+elif [[ -f "$SRC/frontend/index.html" ]]; then
+  FRONTEND_SRC="$SRC/frontend"
 fi
+if [[ -z "$FRONTEND_SRC" ]]; then
+  echo "离线包缺少前端产物（frontend/index.html 或 frontend/dist/index.html）" >&2
+  restore_old
+  exit 1
+fi
+install -d -m 0755 -o gmcms -g gmcms "$PREFIX/frontend"
+cp -a "$FRONTEND_SRC/." "$PREFIX/frontend/"
+FE_COUNT="$(find "$PREFIX/frontend" -type f | wc -l)"
+FE_EXPECTED="${GM_FRONTEND_FILE_COUNT:-74}"
+if [[ "$FE_COUNT" -lt "$FE_EXPECTED" ]]; then
+  echo "前端文件不完整: $FE_COUNT 个，期望至少 $FE_EXPECTED 个" >&2
+  restore_old
+  exit 1
+fi
+echo "==> 前端静态文件: $FE_COUNT 个"
 if [[ -d "$SRC/docs" ]]; then
   install -d -m 0755 "$PREFIX/docs"
   cp -a "$SRC/docs/." "$PREFIX/docs/"
@@ -118,14 +136,16 @@ if [[ -f "$SRC/deploy/gm_cms.service" ]]; then
 fi
 chown -R gmcms:gmcms "$PREFIX/frontend" "$PREFIX/docs" "$PREFIX/manifest" "$PREFIX/contracts" 2>/dev/null || true
 
-echo "==> 执行数据库迁移（仅 migrate up）"
-if [[ -r "$ENV_FILE" ]]; then
+echo "==> 执行数据库迁移（仅 migrate up，使用迁移账号）"
+DB_ENV="$ENV_FILE"
+[[ -r "$MIGRATOR_ENV" ]] && DB_ENV="$MIGRATOR_ENV"
+if [[ -r "$DB_ENV" ]]; then
   set -a
   # shellcheck disable=SC1090
-  . "$ENV_FILE"
+  . "$DB_ENV"
   set +a
 fi
-if ! ( cd "$PREFIX" && runuser -u gmcms -- "$PREFIX/bin/gm_cms" migrate up ); then
+if ! ( cd "$PREFIX" && runuser -u gmcms --preserve-environment -- "$PREFIX/bin/gm_cms" migrate up ); then
   echo "迁移失败，开始回退二进制" >&2
   restore_old
   exit 1

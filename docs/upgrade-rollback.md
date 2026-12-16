@@ -1,4 +1,4 @@
-# 升级与回滚指南（V1.0.0-RC3）
+# 升级与回滚指南（V1.0.0-RC4）
 
 ## 1. 原则
 
@@ -26,8 +26,8 @@ sudo ./deploy/backup.sh --prefix /opt/gm_cms --out /var/backups/gm_cms
 ## 3. 使用升级脚本
 
 ```bash
-tar -xzf gm_cms-1.0.0-RC3-linux-amd64.tar.gz
-cd gm_cms-1.0.0-RC3-linux-amd64
+tar -xzf gm_cms-1.0.0-RC4-linux-amd64.tar.gz
+cd gm_cms-1.0.0-RC4-linux-amd64
 sudo ./deploy/upgrade.sh --package . --prefix /opt/gm_cms
 ```
 
@@ -38,7 +38,8 @@ sudo ./deploy/upgrade.sh --package . --prefix /opt/gm_cms
 3. 将旧二进制保存为 `/opt/gm_cms/bin/gm_cms.rollback-<旧版本>`；
 4. 停止服务，替换二进制/契约/前端/品牌/文档，保留现有 `config.yaml`；
 5. 以 `gm_cms config-migrate` 将新版 `config.example.yaml` 中新增的配置项**追加**到现有 `config.yaml`（既有值与注释不变，旧文件先备份为 `config.yaml.bak-<时间戳>`，失败自动恢复）；
-6. 以 `gmcms` 用户执行 `gm_cms migrate up`；
+6. 以 `gmcms` 用户、使用 `/etc/gm_cms-migrator.env` 的迁移账号（DDL）执行
+   `gm_cms migrate up`；运行账号仅有 DML 权限，不参与迁移；
 7. 启动服务并检查 `/healthz`；失败则自动回退二进制并重启旧版本。
 
 > RC1/RC2 的 `config.yaml` 缺少 `server.trustedProxies`、`storage.scanCommand` 等后续新增项。新版本已为缺省项提供安全默认值（可信代理由 `127.0.0.1/32,::1/128` 补齐），`upgrade.sh` 也会自动合并模板；如需人工检查可执行
@@ -60,7 +61,8 @@ sudo cp -a /opt/gm_cms/bin/gm_cms /opt/gm_cms/bin/gm_cms.rollback-$(/opt/gm_cms/
 sudo install -m 0755 -o gmcms -g gmcms ./bin/gm_cms /opt/gm_cms/bin/gm_cms
 sudo install -m 0644 ./contracts/openapi.yaml /opt/gm_cms/contracts/openapi.yaml
 sudo cp -a ./frontend/dist/. /opt/gm_cms/frontend/
-sudo -u gmcms env $(grep -v '^#' /etc/gm_cms.env | xargs) /opt/gm_cms/bin/gm_cms migrate up
+sudo -u gmcms env $(grep -v '^#' /etc/gm_cms-migrator.env | xargs) \
+  /opt/gm_cms/bin/gm_cms migrate up
 sudo systemctl start gm_cms
 curl -fsS http://127.0.0.1:8080/healthz
 ```

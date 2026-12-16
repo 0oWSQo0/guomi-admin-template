@@ -2,6 +2,33 @@
 
 本文件记录对外可见的版本变更。版本号遵循语义化版本，预发布使用 `-RCn`。
 
+## V1.0.0-RC4（2026-12-16）
+
+Release Candidate 4，修复 RC3 复验 4 个 FAIL，并纳入 `907890b` 可信代理修复。
+
+### 修复
+
+- **安装迁移账号**：`install.sh` 以迁移账号（DDL）预建 schema，运行账号仅保留
+  DML；`/install/run` 在 schema 已是最新时跳过 `migrate up`，不再因运行账号缺少
+  `CREATE` 权限返回 500 `INSTALL_MIGRATION_FAILED`。实机完成安装向导全流程。
+- **升级前端**：`upgrade.sh` 同时识别 `frontend/index.html` 与
+  `frontend/dist/index.html`，复制后校验至少 74 个文件，避免再次出现空前端。
+- **备份/恢复权限**：`backup.sh`/`restore.sh` 优先使用 `/etc/gm_cms-migrator.env`
+  的迁移账号，覆盖 `EVENT`、`CREATE DATABASE` 等权限；迁移账号授权补充 `EVENT`。
+  实机完成备份 → 恢复并校验审计链。
+- **部署文档**：补充 nginx 静态 403 的组权限处理（`usermod -aG gmcms`）与
+  `kylin-verify` 自动切换 cwd 的说明，按文档可一次装通。
+- **可复现构建**：固定 Go build id/VCS、tar mtime/owner/sort、SBOM 时间戳与
+  UUID，`docs/artifacts` 与重复构建一致；详见 `docs/reproducible-build.md`。
+- **前端构建**：修复 `types.ts` 未在本地导入 `DBInput` 导致 `tsc` 失败的问题。
+
+### 变更
+
+- 纳入 `907890b`：`server.trustedProxies` 同时支持 YAML 序列与逗号分隔标量，
+  升级时用 `config-migrate` 合并既有配置。
+- 版本统一为 **V1.0.0-RC4**，更新 CHANGELOG、发布说明、SBOM、漏洞评估与
+  amd64/arm64 离线包。
+
 ## V1.0.0-RC3（2026-12-16）
 
 Release Candidate 3，修复离线包前端安装缺陷并补充容器交付形态。

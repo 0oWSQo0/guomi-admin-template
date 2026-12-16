@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 国密合规后台管理系统模板 V1.0.0-RC3 — 恢复脚本
+# 国密合规后台管理系统模板 V1.0.0-RC4 — 恢复脚本
 # 从 backup.sh 生成的归档恢复数据库与 data 目录（含密钥库）。
 # 用法:
 #   sudo ./deploy/restore.sh --backup /var/backups/gm_cms/gm_cms-backup-YYYYmmdd-HHMMSS.tar.gz \
@@ -14,6 +14,7 @@ PREFIX="/opt/gm_cms"
 BACKUP=""
 ASSUME_YES="false"
 ENV_FILE="/etc/gm_cms.env"
+MIGRATOR_ENV="/etc/gm_cms-migrator.env"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -41,8 +42,11 @@ SRC="$(find "$TMP" -maxdepth 1 -mindepth 1 -type d | head -n1)"
 [[ -n "$SRC" && -f "$SRC/db.sql" && -f "$SRC/data.tar.gz" ]] || { echo "备份归档结构不完整" >&2; exit 1; }
 ( cd "$SRC" && sha256sum -c SHA256SUMS )
 
+# 恢复包含 CREATE DATABASE 等 DDL，优先使用迁移账号。
+DB_ENV="$ENV_FILE"
+[[ -r "$MIGRATOR_ENV" ]] && DB_ENV="$MIGRATOR_ENV"
 # shellcheck disable=SC1090
-if [[ -r "$ENV_FILE" ]]; then set -a; . "$ENV_FILE"; set +a; fi
+if [[ -r "$DB_ENV" ]]; then set -a; . "$DB_ENV"; set +a; fi
 DB_NAME="${GM_DB_NAME:-gm_cms}"
 DB_USER="${GM_DB_USER:-gm_app}"
 DB_PASS="${GM_DB_PASS:?缺少 GM_DB_PASS，无法恢复数据库}"

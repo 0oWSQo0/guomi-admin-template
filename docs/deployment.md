@@ -1,4 +1,4 @@
-# 部署与安装指南（V1.0.0-RC3）
+# 部署与安装指南（V1.0.0-RC4）
 
 适用范围：麒麟 V10 SP3 / 通用 Linux，amd64 与 arm64。生产数据库为 MariaDB
 10.11（最低）或 11.4（推荐）；单机 SQLite 仅用于开发、演示与边缘节点，`prod`
@@ -26,16 +26,16 @@
 
 ## 3. 离线安装
 
-离线包命名：`gm_cms-1.0.0-RC3-linux-amd64.tar.gz` /
-`gm_cms-1.0.0-RC3-linux-arm64.tar.gz`，附带 `SHA256SUMS`。
+离线包命名：`gm_cms-1.0.0-RC4-linux-amd64.tar.gz` /
+`gm_cms-1.0.0-RC4-linux-arm64.tar.gz`，附带 `SHA256SUMS`。
 
 ```bash
 # 1) 校验离线包
 sha256sum -c SHA256SUMS --ignore-missing
 
 # 2) 解压
-tar -xzf gm_cms-1.0.0-RC3-linux-amd64.tar.gz
-cd gm_cms-1.0.0-RC3-linux-amd64
+tar -xzf gm_cms-1.0.0-RC4-linux-amd64.tar.gz
+cd gm_cms-1.0.0-RC4-linux-amd64
 
 # 3) 安装 MariaDB 介质（如随包提供；否则先由部署方安装 10.11/11.4）
 ls deploy/mariadb/
@@ -116,6 +116,30 @@ sudo nginx -t && sudo systemctl reload nginx
 | `GM_TRUSTED_PROXIES=127.0.0.1/32,::1/128` | 允许设置转发头的代理 CIDR（逗号分隔） |
 | `GM_COOKIE_SECURE=auto` | `auto`：直连 TLS 或启用可信代理时为 Cookie 加 `Secure`；也可 `true`/`false` |
 
+### 静态文件 403（组权限）
+
+`install.sh` 将 `/opt/gm_cms` 设为 `gmcms:gmcms 0750`，前端目录为 `0755`、文件
+`0644`，`data/` 保持 `0700`。nginx 运行用户默认不在 `gmcms` 组，遍历安装目录会
+被拒绝，表现为 `index.html`/`assets/*` 403。按发行版把 nginx 用户加入组：
+
+```bash
+# Debian / Ubuntu
+sudo usermod -aG gmcms www-data
+# 麒麟 / RHEL / CentOS
+sudo usermod -aG gmcms nginx
+
+sudo chmod 0750 /opt/gm_cms
+sudo systemctl restart nginx
+namei -l /opt/gm_cms/frontend/index.html   # 逐级确认权限
+```
+
+验证：
+
+```bash
+curl -I https://<域名>/            # 期望 200
+curl -I https://<域名>/assets/<任一文件>  # 期望 200
+```
+
 要求：
 
 - nginx 必须传递 `X-Real-IP`、`X-Forwarded-For`、`X-Forwarded-Proto`；
@@ -146,6 +170,10 @@ GM_COOKIE_SECURE=auto
 
 修改后 `systemctl restart gm_cms` 生效。
 
+`install.sh` 还会创建 root-only 的 `/etc/gm_cms-migrator.env`，保存独立迁移账号
+（DDL/EVENT/LOCK TABLES）。该账号只供安装预建 schema、`upgrade.sh`、`backup.sh`、
+`restore.sh` 使用；服务进程仅使用 `gm_app` 的 DML 权限。
+
 ## 8. 安装后验收
 
 ```bash
@@ -175,6 +203,8 @@ REVOKE CREATE, ALTER, INDEX, DROP, REFERENCES ON `gm_cms`.* FROM 'gm_app'@'127.0
 | 安装页 403/来源不允许 | 安装请求来自公网或未经可信代理；改为内网直连，或配置 `GM_TRUST_PROXY` + `GM_TRUSTED_PROXIES` |
 | 登录后立即掉线 | 经 HTTP 访问但 Cookie 带 `Secure`；为站点启用 TLS，或内网调试时显式 `GM_COOKIE_SECURE=false` |
 | 审计真实 IP 为代理地址 | 未设置 `GM_TRUST_PROXY=true`，或代理地址不在 `GM_TRUSTED_PROXIES` |
+| nginx 静态资源 403 | nginx 用户未加入 `gmcms` 组；执行第 6 节 `usermod -aG gmcms` 后重启 nginx，并用 `namei -l` 核对逐级权限 |
+| `kylin-verify` 报审计链失败 | 旧版脚本受 cwd 影响；RC4 已自动 `cd $PREFIX`，请使用随包脚本或显式 `--prefix` |
 | `schema is not at expected version` | 升级后未执行 `gm_cms migrate up`；见升级文档，禁止用 `migrate down` 回滚 |
 | 迁移 checksum mismatch | 二进制与数据库迁移文件不一致；回退到匹配版本二进制，勿手改迁移文件 |
 | 上传/导出失败 | 检查 `data/uploads`、`data/exports` 属主与磁盘空间；`storage.maxFileMB` 与 nginx `client_max_body_size` |

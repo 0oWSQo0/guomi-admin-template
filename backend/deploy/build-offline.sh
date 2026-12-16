@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 构建 V1.0.0-RC3 离线部署包（amd64 / arm64）。
+# 构建 V1.0.0-RC4 离线部署包（amd64 / arm64）。
 # 用法: ./deploy/build-offline.sh
 # 可选环境变量:
 #   MARIADB_DIR  存放 MariaDB 10.11/11.4 systemd tar.gz 的目录；提供后一并打入离线包
@@ -9,6 +9,10 @@
 #   - Go 工具链可用；
 #   - 已在前端目录执行 npm ci && npm run build（或提前准备 FRONTEND_DIST）。
 set -euo pipefail
+
+# 固定时间与时区，配合 tar/binary 参数保证可复现。
+export TZ=UTC
+export SOURCE_DATE_EPOCH=0
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 REPO="$(cd "$ROOT/.." && pwd)"
@@ -35,7 +39,9 @@ for arch in amd64 arm64; do
   out="$DIST/$name"
   mkdir -p "$out"/{bin,manifest/config,deploy/mariadb,deploy/nginx,contracts,docs,frontend}
   echo "==> 构建 $name"
-  CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go build -trimpath -ldflags "-s -w" -o "$out/bin/gm_cms" ./cmd/server
+  # 可复现构建：去除 VCS 信息与 build id，固定路径（-trimpath）。
+  CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go build -trimpath -buildvcs=false \
+    -ldflags "-s -w -buildid=" -o "$out/bin/gm_cms" ./cmd/server
 
   cp deploy/gm_cms.service deploy/install.sh deploy/kylin-verify.sh \
      deploy/upgrade.sh deploy/rollback.sh deploy/backup.sh deploy/restore.sh "$out/deploy/"
@@ -83,7 +89,9 @@ for arch in amd64 arm64; do
   ( cd "$out" && sha256sum bin/gm_cms > bin/gm_cms.sha256 )
   ( cd "$out" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS )
 
-  tar -C "$DIST" -czf "$DIST/$name.tar.gz" "$name"
+  # 固定 tar 元数据（mtime/owner/sort），使同一输入可得到相同归档哈希。
+  tar --sort=name --mtime='@0' --owner=0 --group=0 --numeric-owner --format=gnu \
+    -C "$DIST" -czf "$DIST/$name.tar.gz" "$name"
   ( cd "$DIST" && sha256sum "$name.tar.gz" >> SHA256SUMS )
 done
 

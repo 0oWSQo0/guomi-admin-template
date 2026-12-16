@@ -1,4 +1,4 @@
-# 备份与恢复指南（V1.0.0-RC3）
+# 备份与恢复指南（V1.0.0-RC4）
 
 ## 1. 备份范围
 
@@ -9,11 +9,16 @@
 | 安装状态 | `/opt/gm_cms/data/install.json`、`install.lock` | 含运行期 DSN，务必按机密数据保护 |
 | 上传/导出 | `/opt/gm_cms/data/uploads`、`data/exports` | 附件与导出件 |
 | 审计归档 | `/opt/gm_cms/data/audit-archive` | 已归档审计证据 |
-| 配置 | `/etc/gm_cms.env`、`manifest/config/config.yaml` | 含数据库口令与部署参数 |
+| 配置 | `/etc/gm_cms.env`、`/etc/gm_cms-migrator.env`、`manifest/config/config.yaml` | 含运行/迁移账号口令与部署参数 |
 | 二进制版本 | `bin/gm_cms version` | 记录升级基线 |
 
 > 备份归档包含密钥与数据库口令，必须存放在加密介质或受控目录，禁止随工单、
 > 聊天工具或代码仓库流转。
+
+权限说明：运行账号 `gm_app` 仅有 DML 权限；`backup.sh`/`restore.sh` 会优先读取
+`/etc/gm_cms-migrator.env`，使用迁移账号完成 `--routines --events --databases`
+导出与 `CREATE DATABASE` 回灌（迁移账号已授予 `EVENT`、`LOCK TABLES`、`CREATE`
+等）。若该文件不存在则回退到 `/etc/gm_cms.env`，可能因权限不足失败。
 
 ## 2. 执行备份
 

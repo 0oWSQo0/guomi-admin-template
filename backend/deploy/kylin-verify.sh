@@ -18,6 +18,14 @@ pass() { echo "PASS  $*"; }
 fail() { echo "FAIL  $*"; FAIL=$((FAIL+1)); }
 warn() { echo "WARN  $*"; }
 
+# 服务配置按 cwd 解析 manifest/config/config.yaml。无论从哪个目录调用，
+# 都切到安装目录，避免 audit-verify 等命令因找不到配置而误报。
+if [[ -d "$PREFIX" ]]; then
+  cd "$PREFIX"
+else
+  fail "缺少安装目录 $PREFIX"
+fi
+
 # 1. 操作系统
 if [[ -r /etc/os-release ]] && grep -qiE 'kylin|麒麟' /etc/os-release; then
   pass "操作系统: $(. /etc/os-release; echo "${PRETTY_NAME:-Kylin}")"
