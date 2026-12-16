@@ -1,0 +1,35 @@
+original_id,blocker,subcheck,evidence,result,severity
+DOC-02,1 部署/安装文档,文档齐全,"deployment/upgrade-rollback/backup-restore/container/reproducible-build 等文档齐全且版本为 V1.0.0",PASS,-
+DOC-02,1 部署/安装文档,按文档安装,"install.sh → /install/test-db 200（privilegesOk=true,ddlProbe=false,schema 0009）→ /install/run 201 → 登录 200 → installed=true",PASS,-
+DOC-02,1 部署/安装文档,kylin-verify 任意 cwd,"从 /tmp 调用 exit=0，审计链 PASS、安装入口 410",PASS,-
+PKG-05,2 离线包完整性,前端 74 文件,"包内与安装后 $PREFIX/frontend 均为 74 个文件",PASS,-
+PKG-05,2 离线包完整性,品牌/nginx/LICENSE,"manifest/brand.json、deploy/nginx/gm-cms.conf、LICENSE 均在包内",PASS,-
+PKG-05,2 离线包完整性,MariaDB 介质说明,"deploy/mariadb/README.md + init.sql，未内置介质已说明",PASS,-
+PKG-05,2 离线包完整性,整包与包内 SHA256,"sha256sum -c SHA256SUMS（整包）与 bin/gm_cms.sha256（包内）均 OK；arm64 e_machine=0xB7",PASS,-
+PKG-04,2 离线包完整性,连续两次构建,"两次 tar.gz 字节一致：amd64 67bf1df8…、arm64 b9c4b664…",PASS,-
+PKG-04,2 离线包完整性,与发布值一致,"与 docs/artifacts-V1.0.0.sha256 完全一致",PASS,-
+VER-02,3 版本与 tag 一致,版本一致性,"app.Version/OpenAPI/前端包与 UI/种子/systemd/配置样例/README 均为 1.0.0，无 RC7 残留",PASS,-
+VER-04,3 版本与 tag 一致,tag 与提交,"v1.0.0 为 annotated tag，指向 808f10c93f1b57909ce19504215e68b37e358484（V1.0.0 GA）",PASS,-
+VER-04,3 版本与 tag 一致,制品命名,"离线包名为 gm_cms-1.0.0-linux-{amd64,arm64}.tar.gz，与 tag/版本一致",PASS,-
+UPG-02,4 升级/回滚,场景 A 0700 包目录,"--package /root/gapkg（drwx------）exit=0，合并 2 项配置，frontend=74，schema 0007→0009",PASS,-
+UPG-02,4 升级/回滚,场景 B tar.gz,"--package /root/gm_cms-1.0.0-linux-amd64.tar.gz exit=0，frontend=74，schema 0007→0009",PASS,-
+UPG-03,4 升级/回滚,二进制回滚,"rollback 回 1.0.0-M2，健康 ok，DB 保持 0009",PASS,-
+UPG-02,4 升级/回滚,P1-1 修复,"GA upgrade.sh 使用 $PREFIX/manifest/config/config.example.yaml（0644 gmcms:gmcms），两场景无 permission denied",PASS,-
+BKP-02,5 备份/恢复/keys,备份,"migrator 账号备份成功，SHA256SUMS 全部 OK；备份点 10 条审计事件",PASS,-
+BKP-03,5 备份/恢复/keys,恢复,"restore.sh exit=0；恢复前 14 条 → 恢复后 10 条，备份后登录事件被清除",PASS,-
+BKP-03,5 备份/恢复/keys,审计链,"恢复后 audit-verify valid=true，fromSeq=1，toSeq=10；恢复后登录 200",PASS,-
+BKP-03,5 备份/恢复/keys,keys 缺失,"移走 data/keys 后拒绝启动（exit=1）并提示从备份恢复，未静默重建密钥",PASS,-
+SEC-01,6 govulncheck,漏洞扫描,"govulncheck ./... = No vulnerabilities found（Go 1.26.12）；go test ./... 17 包 ok",PASS,-
+SEC-01,6 govulncheck,SBOM,"CycloneDX 1.5，396 个组件，root 版本 1.0.0",PASS,-
+PROXY-06,7 代理会话与真实 IP,Cookie Secure,"经 nginx TLS 登录：Set-Cookie: Secure; HttpOnly; SameSite=Strict",PASS,-
+PROXY-07,7 代理会话与真实 IP,真实 IP,"X-Forwarded-For 传递后 sys_session.ip=203.0.113.9",PASS,-
+PROXY-05,7 代理会话与真实 IP,nginx 静态页,"/ 200、/assets/*.js 200、/healthz 200、HTTP 301→HTTPS",PASS,-
+DOC-05,8 发布材料,材料齐全,"LICENSE(Apache-2.0)/CHANGELOG/GA 发布说明/第三方声明/漏洞评估/SBOM/artifacts 均存在且版本一致",PASS,-
+INST-06,9 install.sh,mariadb 客户端,"初始化使用 /usr/bin/mariadb，建库与建号成功",PASS,-
+INST-07,9 install.sh,--prefix,"安装到 /opt/gm_cms_ga，systemd 单元与 /etc/gm_cms*.env 路径一致",PASS,-
+INST-08,9 install.sh,SHA256,"安装前 bin/gm_cms: OK",PASS,-
+INST-01,9 install.sh,DML 安装,"仅 DML 运行账号（USAGE + 库级 DML）下 test-db 200、run 201、登录 200",PASS,-
+GA-RC7,3 版本与 tag 一致,RC7 修复继承,"GA 含 P1-1（TEMPLATE=$PREFIX/...）与 D-17（grantText + SHOW GRANTS GetAll）修复，代码/发布说明/CHANGELOG 均一致",PASS,-
+LIMIT,限制 arm64 实机,arm64 执行,"仅校验 ELF e_machine=0xB7 与 74 文件，无 arm64 实机",PARTIAL,P2
+LIMIT,限制 MariaDB 版本,MariaDB 11.8,"验收在 MariaDB 11.8.9 上进行（高于文档 10.11/11.4），未重跑 10.11/11.4",PARTIAL,P2
+LIMIT,限制 systemd 实机,systemd 生命周期,"容器无 PID1 systemd，用 harness 模拟 start/stop/is-active，单元路径与状态已验证",PARTIAL,P2
