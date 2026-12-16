@@ -5,7 +5,6 @@ import {
   Check,
   CheckCircle2,
   Database,
-  FileBadge2,
   KeyRound,
   Loader2,
   LockKeyhole,
@@ -33,19 +32,20 @@ import type { DBTestResult, InstallRunResult, InstallStatus } from '@/lib/api/ty
 import { passwordPayload, primeTransportKey } from '@/lib/sm2'
 import { cn, formatDateTime } from '@/lib/utils'
 
-type StepId = 'token' | 'env' | 'admin' | 'baseline' | 'license'
+type StepId = 'env' | 'database' | 'admin' | 'run' | 'lock'
 
+/** PRD V4.5 §5.4.4 六步状态机在前端合并为五步：许可与环境检测合并为「环境与许可」 */
 const STEPS: Array<{
   id: StepId
   title: string
   hint: string
   icon: React.ComponentType<{ className?: string }>
 }> = [
-  { id: 'token', title: '访问令牌', hint: '一次性令牌与来源校验', icon: KeyRound },
-  { id: 'env', title: '环境与数据库', hint: '环境检测、连接测试与迁移', icon: Server },
-  { id: 'admin', title: '初始管理员', hint: '账号与口令强度', icon: UserRound },
-  { id: 'baseline', title: '安全基线', hint: '口令、会话、锁定与留存', icon: ShieldCheck },
-  { id: 'license', title: '许可与完成', hint: '许可信息与安装锁', icon: FileBadge2 },
+  { id: 'env', title: '环境与许可', hint: '安装令牌、来源校验与许可信息', icon: ShieldCheck },
+  { id: 'database', title: '数据库', hint: '连接测试与版本化迁移', icon: Database },
+  { id: 'admin', title: '管理员与基线', hint: '初始账号、口令强度与安全基线', icon: UserRound },
+  { id: 'run', title: '执行初始化', hint: '迁移、种子、管理员与安装锁', icon: Server },
+  { id: 'lock', title: '完成锁定', hint: '安装锁写入与登录入口', icon: LockKeyhole },
 ]
 
 const BASELINE_ROWS = [
@@ -188,7 +188,7 @@ export function InstallPage({ status, onRefresh }: { status?: InstallStatus; onR
     )
   }
 
-  if (status.installed) {
+  if (status.installed && !result) {
     return (
       <div className="surface-grid flex min-h-screen items-center justify-center bg-background px-4">
         <Card className="w-full max-w-xl animate-rise">
@@ -268,9 +268,7 @@ export function InstallPage({ status, onRefresh }: { status?: InstallStatus; onR
     try {
       await api.install.verifyToken(token.trim())
       setTokenVerified(true)
-      toast.success('令牌校验通过', { description: '令牌使用后立即失效，请勿刷新后重复提交' })
-      setStep(1)
-      setMaxReached((value) => Math.max(value, 1))
+      toast.success('安装令牌已通过校验', { description: '令牌使用后立即失效；请继续确认环境与许可' })
     } catch (error) {
       setTokenVerified(false)
       if (error instanceof ApiError) {
@@ -375,6 +373,8 @@ export function InstallPage({ status, onRefresh }: { status?: InstallStatus; onR
       })
       setRunStage(3)
       setResult(response)
+      setStep(4)
+      setMaxReached((value) => Math.max(value, 4))
       onRefresh()
       toast.success('安装完成', { description: `installId ${response.installId}` })
     } catch (error) {
@@ -390,9 +390,9 @@ export function InstallPage({ status, onRefresh }: { status?: InstallStatus; onR
     }
   }
 
-  const nextFromEnv = () => {
-    setStep(2)
-    setMaxReached((value) => Math.max(value, 2))
+  const nextFromEnvironment = () => {
+    setStep(1)
+    setMaxReached((value) => Math.max(value, 1))
   }
 
   return (
@@ -433,12 +433,18 @@ export function InstallPage({ status, onRefresh }: { status?: InstallStatus; onR
         </aside>
 
         <main className="min-w-0 space-y-4">
+          <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+            <span className="font-mono">STEP {step + 1} / 5</span>
+            <Separator orientation="vertical" className="h-3" />
+            <span>{STEPS[step].title}</span>
+          </div>
+
           {result ? (
             <Card className="animate-rise">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-sm">
                   <CheckCircle2 className="size-4 text-success" />
-                  安装完成，安装入口已关闭
+                  5 · 完成锁定：安装完成，安装入口已关闭
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -483,16 +489,10 @@ export function InstallPage({ status, onRefresh }: { status?: InstallStatus; onR
             </Card>
           ) : (
             <>
-              <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
-                <span className="font-mono">STEP {step + 1} / 5</span>
-                <Separator orientation="vertical" className="h-3" />
-                <span>{STEPS[step].title}</span>
-              </div>
-
               {step === 0 && (
                 <Card className="animate-rise">
                   <CardHeader>
-                    <CardTitle className="text-sm">1 · 一次性安装令牌</CardTitle>
+                    <CardTitle className="text-sm">1 · 安装令牌与访问许可</CardTitle>
                     <p className="text-[12px] leading-relaxed text-muted-foreground">
                       令牌写入 <code className="font-mono">data/install.token</code>（0600），默认 30
                       分钟有效、使用即失效；缺失、错误或过期令牌均被拒绝。
@@ -537,12 +537,12 @@ export function InstallPage({ status, onRefresh }: { status?: InstallStatus; onR
                 </Card>
               )}
 
-              {step === 1 && (
+              {step === 0 && (
                 <div className="space-y-4">
                   <Card className="animate-rise">
                     <CardHeader className="flex-row items-center justify-between">
                       <div>
-                        <CardTitle className="text-sm">2 · 环境检测</CardTitle>
+                        <CardTitle className="text-sm">1 · 环境检测</CardTitle>
                         <p className="mt-1 text-[11px] text-muted-foreground">
                           BLOCK 阻断下一步；WARN 需勾选知悉；INFO 仅提示。
                         </p>
@@ -595,12 +595,16 @@ export function InstallPage({ status, onRefresh }: { status?: InstallStatus; onR
                       )}
                     </CardContent>
                   </Card>
+                </div>
+              )}
 
+              {step === 1 && (
+                <div className="space-y-4">
                   <Card className="animate-rise">
                     <CardHeader>
                       <CardTitle className="flex items-center gap-2 text-sm">
                         <Database className="size-4 text-primary" />
-                        数据库配置与连接测试
+                        2 · 数据库配置与连接测试
                       </CardTitle>
                       <p className="text-[11px] text-muted-foreground">
                         MariaDB 11.4（最低 10.11）；测试通过后执行版本化迁移。
@@ -687,9 +691,21 @@ export function InstallPage({ status, onRefresh }: { status?: InstallStatus; onR
                           )}
                           测试连接
                         </Button>
-                        <Button onClick={nextFromEnv} disabled={!dbTest || hasBlock || (hasWarn && !warnAck)}>
+                        <Button variant="outline" onClick={() => setStep(0)}>
+                          <ArrowLeft className="size-4" /> 上一步
+                        </Button>
+                        <Button
+                          onClick={() => {
+                            setStep(2)
+                            setMaxReached((value) => Math.max(value, 2))
+                          }}
+                          disabled={!dbTest || hasBlock}
+                        >
                           下一步 <ArrowRight className="size-4" />
                         </Button>
+                        {!dbTest && (
+                          <span className="text-[11px] text-muted-foreground">请先完成连接测试</span>
+                        )}
                         {hasBlock && (
                           <span className="text-[11px] text-destructive">存在 BLOCK 项，禁止继续</span>
                         )}
@@ -790,29 +806,18 @@ export function InstallPage({ status, onRefresh }: { status?: InstallStatus; onR
                       <Button variant="outline" onClick={() => setStep(1)}>
                         <ArrowLeft className="size-4" /> 上一步
                       </Button>
-                      <Button
-                        onClick={() => {
-                          if (!adminValid) {
-                            setAdminError('请先满足账号格式、口令强度与两次输入一致')
-                            return
-                          }
-                          setAdminError(null)
-                          setStep(3)
-                          setMaxReached((value) => Math.max(value, 3))
-                        }}
-                        disabled={!adminValid}
-                      >
-                        下一步 <ArrowRight className="size-4" />
-                      </Button>
+                      <span className="text-[11px] text-muted-foreground">
+                        确认下方安全基线后进入下一步
+                      </span>
                     </div>
                   </CardContent>
                 </Card>
               )}
 
-              {step === 3 && (
+              {step === 2 && (
                 <Card className="animate-rise">
                   <CardHeader>
-                    <CardTitle className="text-sm">4 · 安全基线</CardTitle>
+                    <CardTitle className="text-sm">3 · 安全基线（推荐值）</CardTitle>
                     <p className="text-[12px] leading-relaxed text-muted-foreground">
                       越界值禁止保存；安装接口不接收基线参数，以下为推荐值，安装完成后在「安全基线」页调整。
                     </p>
@@ -838,110 +843,168 @@ export function InstallPage({ status, onRefresh }: { status?: InstallStatus; onR
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
-                      <Button variant="outline" onClick={() => setStep(2)}>
+                      <Button variant="outline" onClick={() => setStep(1)}>
                         <ArrowLeft className="size-4" /> 上一步
                       </Button>
                       <Button
                         onClick={() => {
-                          setStep(4)
-                          setMaxReached((value) => Math.max(value, 4))
+                          if (!adminValid) {
+                            setAdminError('请先满足账号格式、口令强度与两次输入一致')
+                            return
+                          }
+                          setAdminError(null)
+                          setStep(3)
+                          setMaxReached((value) => Math.max(value, 3))
                         }}
+                        disabled={!adminValid}
                       >
                         下一步 <ArrowRight className="size-4" />
                       </Button>
+                      {!adminValid && (
+                        <span className="text-[11px] text-muted-foreground">需先完成初始管理员信息</span>
+                      )}
                     </div>
                   </CardContent>
                 </Card>
               )}
 
-              {step === 4 && (
-                <div className="space-y-4">
-                  <Card className="animate-rise">
-                    <CardHeader>
-                      <CardTitle className="text-sm">5 · 许可与安装确认</CardTitle>
-                      <p className="text-[12px] leading-relaxed text-muted-foreground">
-                        安装完成后写入 <code className="font-mono">install.lock</code>{' '}
-                        与数据库标记、关闭安装路由并记录审计； 重启后仍保持锁定。
-                      </p>
-                    </CardHeader>
-                    <CardContent className="space-y-3">
-                      <div className="grid gap-2 rounded-lg border border-border bg-muted/30 p-3 text-[11px] sm:grid-cols-2">
-                        <div>
-                          <div className="text-muted-foreground">产品版本</div>
-                          <div className="font-mono">{status.version}</div>
-                        </div>
-                        <div>
-                          <div className="text-muted-foreground">库结构版本</div>
-                          <div className="font-mono">{status.minimumSchema}</div>
-                        </div>
-                        <div>
-                          <div className="text-muted-foreground">许可类型</div>
-                          <div>安装后导入（P-05 枚举待确认）</div>
-                        </div>
-                        <div>
-                          <div className="text-muted-foreground">授权用户</div>
-                          <div>安装后按许可校验</div>
-                        </div>
+              {step === 0 && (
+                <Card className="animate-rise">
+                  <CardHeader>
+                    <CardTitle className="text-sm">1 · 许可信息</CardTitle>
+                    <p className="text-[12px] leading-relaxed text-muted-foreground">
+                      许可在安装完成后导入；本步核对产品版本与库结构要求，确认环境与许可后进入数据库配置。
+                    </p>
+                  </CardHeader>
+                  <CardContent className="space-y-3">
+                    <div className="grid gap-2 rounded-lg border border-border bg-muted/30 p-3 text-[11px] sm:grid-cols-2">
+                      <div>
+                        <div className="text-muted-foreground">产品版本</div>
+                        <div className="font-mono">{status.version}</div>
                       </div>
-                      <div className="rounded-lg border border-border px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
-                        许可导入接口 <code className="font-mono">POST /api/v1/license</code> 需要登录与
-                        <code className="mx-1 font-mono">system:license:update</code>
-                        权限，向导内不预置许可文件。
+                      <div>
+                        <div className="text-muted-foreground">库结构版本</div>
+                        <div className="font-mono">{status.minimumSchema}</div>
                       </div>
-
-                      {running && (
-                        <div className="space-y-2 rounded-lg border border-primary/30 bg-primary/[0.04] p-3">
-                          {[
-                            '校验令牌与来源',
-                            '执行迁移与最小种子数据',
-                            '创建初始管理员与组织',
-                            '写入安装锁与审计',
-                          ].map((stage, index) => (
-                            <div key={stage} className="flex items-center gap-2 text-[11px]">
-                              {index < runStage ? (
-                                <CheckCircle2 className="size-3.5 text-success" />
-                              ) : index === runStage ? (
-                                <Loader2 className="size-3.5 animate-spin text-primary" />
-                              ) : (
-                                <span className="size-3.5 rounded-full border border-border" />
-                              )}
-                              <span className={index <= runStage ? '' : 'text-muted-foreground'}>
-                                {stage}
-                              </span>
-                            </div>
-                          ))}
-                          <Progress value={((runStage + 1) / 4) * 100} className="h-1" />
-                        </div>
+                      <div>
+                        <div className="text-muted-foreground">许可类型</div>
+                        <div>安装后导入（P-05 枚举待确认）</div>
+                      </div>
+                      <div>
+                        <div className="text-muted-foreground">授权用户</div>
+                        <div>安装后按许可校验</div>
+                      </div>
+                    </div>
+                    <div className="rounded-lg border border-border px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
+                      许可导入接口 <code className="font-mono">POST /api/v1/license</code> 需要登录与
+                      <code className="mx-1 font-mono">system:license:update</code>
+                      权限，向导内不预置许可文件。
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        onClick={nextFromEnvironment}
+                        disabled={!tokenVerified || hasBlock || (hasWarn && !warnAck)}
+                      >
+                        下一步 <ArrowRight className="size-4" />
+                      </Button>
+                      {!tokenVerified && (
+                        <span className="text-[11px] text-muted-foreground">需先通过安装令牌校验</span>
                       )}
+                      {hasWarn && !warnAck && (
+                        <span className="text-[11px] text-warning">请先勾选知悉 WARN 项</span>
+                      )}
+                      {hasBlock && (
+                        <span className="text-[11px] text-destructive">存在 BLOCK 项，禁止继续</span>
+                      )}
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
 
-                      {runError && (
-                        <div className="rounded-md border border-destructive/30 bg-destructive/[0.06] px-3 py-2 text-[11px] text-destructive">
-                          {runError}
-                          <div className="mt-1 text-muted-foreground">
-                            系统保持未安装状态；修复后可重试，令牌仍有效（未被使用）。
+              {step === 3 && (
+                <Card className="animate-rise">
+                  <CardHeader>
+                    <CardTitle className="text-sm">4 · 执行初始化</CardTitle>
+                    <p className="text-[12px] leading-relaxed text-muted-foreground">
+                      提交后执行迁移与最小种子、创建初始管理员与组织、写入{' '}
+                      <code className="font-mono">install.lock</code>{' '}
+                      与数据库标记并记录审计；重启后仍保持锁定。
+                    </p>
+                  </CardHeader>
+                  <CardContent className="space-y-3">
+                    <div className="grid gap-2 rounded-lg border border-border bg-muted/30 p-3 text-[11px] sm:grid-cols-2">
+                      <div>
+                        <div className="text-muted-foreground">数据库</div>
+                        <div className="font-mono break-all">
+                          {db.host}:{db.port}/{db.name}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-muted-foreground">初始管理员</div>
+                        <div className="font-mono">{admin.username}</div>
+                      </div>
+                      <div>
+                        <div className="text-muted-foreground">组织</div>
+                        <div className="font-mono">ROOT · 默认组织</div>
+                      </div>
+                      <div>
+                        <div className="text-muted-foreground">安装令牌</div>
+                        <div className="font-mono">{tokenVerified ? '已校验（使用后失效）' : '未校验'}</div>
+                      </div>
+                    </div>
+
+                    {running && (
+                      <div className="space-y-2 rounded-lg border border-primary/30 bg-primary/[0.04] p-3">
+                        {[
+                          '校验令牌与来源',
+                          '执行迁移与最小种子数据',
+                          '创建初始管理员与组织',
+                          '写入安装锁与审计',
+                        ].map((stage, index) => (
+                          <div key={stage} className="flex items-center gap-2 text-[11px]">
+                            {index < runStage ? (
+                              <CheckCircle2 className="size-3.5 text-success" />
+                            ) : index === runStage ? (
+                              <Loader2 className="size-3.5 animate-spin text-primary" />
+                            ) : (
+                              <span className="size-3.5 rounded-full border border-border" />
+                            )}
+                            <span className={index <= runStage ? '' : 'text-muted-foreground'}>
+                              {stage}
+                            </span>
                           </div>
-                        </div>
-                      )}
-
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Button variant="outline" onClick={() => setStep(3)} disabled={running}>
-                          <ArrowLeft className="size-4" /> 上一步
-                        </Button>
-                        <Button onClick={() => void runInstall()} disabled={running || !tokenVerified}>
-                          {running ? (
-                            <Loader2 className="size-4 animate-spin" />
-                          ) : (
-                            <ShieldCheck className="size-4" />
-                          )}
-                          {running ? '正在安装…' : '开始安装'}
-                        </Button>
-                        <span className="text-[10px] text-muted-foreground">
-                          安装过程中请勿关闭页面；接口带并发锁与防重复安装。
-                        </span>
+                        ))}
+                        <Progress value={((runStage + 1) / 4) * 100} className="h-1" />
                       </div>
-                    </CardContent>
-                  </Card>
-                </div>
+                    )}
+
+                    {runError && (
+                      <div className="rounded-md border border-destructive/30 bg-destructive/[0.06] px-3 py-2 text-[11px] text-destructive">
+                        {runError}
+                        <div className="mt-1 text-muted-foreground">
+                          系统保持未安装状态；修复后可重试，令牌仍有效（未被使用）。
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button variant="outline" onClick={() => setStep(2)} disabled={running}>
+                        <ArrowLeft className="size-4" /> 上一步
+                      </Button>
+                      <Button onClick={() => void runInstall()} disabled={running || !tokenVerified}>
+                        {running ? (
+                          <Loader2 className="size-4 animate-spin" />
+                        ) : (
+                          <ShieldCheck className="size-4" />
+                        )}
+                        {running ? '正在安装…' : '开始安装'}
+                      </Button>
+                      <span className="text-[10px] text-muted-foreground">
+                        安装过程中请勿关闭页面；接口带并发锁与防重复安装。
+                      </span>
+                    </div>
+                  </CardContent>
+                </Card>
               )}
             </>
           )}

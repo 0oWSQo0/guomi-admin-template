@@ -235,7 +235,9 @@ function num(value: unknown, fallback = 0): number {
 function decryptSecret(cipher?: string, plain?: string): string {
   if (cipher) {
     try {
-      const hex = Buffer.from(cipher, 'base64').toString('hex')
+      let hex = Buffer.from(cipher, 'base64').toString('hex')
+      // 前端按后端 gmsm 约定补齐 04 未压缩点前缀，sm-crypto 解密需去掉
+      if (hex.startsWith('04') && hex.length > 128) hex = hex.slice(2)
       return sm2.doDecrypt(hex, keyPair.privateKey, 1) || ''
     } catch {
       return ''
