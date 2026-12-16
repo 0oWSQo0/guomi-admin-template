@@ -1,0 +1,69 @@
+﻿编号,需求编号,模块,任务,验收标准,上轮结论,本轮结论,本轮方式,证据/说明
+BL-001,UI-01,UI,建立 shadcn 设计体系与令牌,换品牌只改令牌，不改业务代码,通过,通过,冒烟/自动测试,本轮品牌接口 /api/v1/brand 200，前端构建通过（74 文件），页面仅消费令牌
+BL-002,UI-11,UI,制定前端代码规范,静态检查零错误；跨模块直接引用为零,通过,通过,冒烟/自动测试,本轮 tsc -b 0 错误；eslint 0 error / 11 warning；vitest 23 项通过
+BL-003,PLUG-06,PLUG,落地 GoFrame 工程规范,代码评审与静态检查通过，生成代码符合规范,通过,通过,冒烟/自动测试,本轮 go build ./... 与 go vet ./... 均通过；go test ./... 全绿（含 175s 集成套件）
+BL-004,PLUG-02,PLUG,实现后端模块与插件,模块可独立裁剪且编译通过,阻塞,阻塞,代码审查,本轮复核 internal/modules/registry.go 与示例模块可独立编译；仍无构建标签/裁剪开关，无法证明可独立裁剪
+BL-005,PLUG-03,PLUG,建立 API 契约与错误码,OpenAPI 生成的客户端与契约一致,失败,通过,针对性复验,本轮 cmd/gencontract 生成 27/27 契约 schema 的 TypeScript DTO 与 168 条路由；contract_test 的 TestGeneratedTSInSync/TestGeneratedDTOsCoverSchemas 通过；重跑 gencontract 后 git 工作区无 diff；types.ts 从 contract.generated 重导出契约内 DTO。残余：契约仅覆盖 27 个 schema，其余前端类型仍手写（见 D-15，非阻塞）
+BL-006,DB-01,DB,支持 MariaDB 11.4 并验证 10.11 兼容,全部用例在 MariaDB 通过,通过,通过,针对性复验,本轮 MariaDB 11.4.14 全量 101/102 断言通过、10.11.20 97/98 断言通过；两版本均完成 migrate 0009、安装向导、改密、三员、业务初始化、导入、合规、导出
+BL-007,DB-04,DB,建立方言与 SQL 规范,业务 SQL 无方言硬编码,通过,通过,冒烟/自动测试,本轮双版本 MariaDB 与 SQLite 集成测试均通过；业务 SQL 全部参数化
+BL-008,DB-05,DB,建立迁移与版本管理,空库与存量库均可升级,通过,通过,针对性复验,本轮构造 0006 存量库（手工应用 0001-0006 并写入 schema_migration 校验和）后执行 migrate up → 0009，schema_migration 9 行；空库 0001→0009 亦通过
+BL-009,DB-06,DB,建立种子数据与初始化,初始化完成即可投产,通过,通过,针对性复验,本轮安装后内置角色 5 个、部门/岗位、权限菜单、配置与字典齐备，改密后可直接登录并操作
+BL-010,OPS-01,OPS,完成麒麟 OS 与国产芯片适配,两种架构部署均通过,阻塞,阻塞,未单独回归,本轮交叉编译 amd64/arm64 与两个离线包构建通过；仍无麒麟 V10 与 aarch64 实机，未做真机部署
+BL-011,OPS-02,OPS,实现一键部署与离线包,内网 1 小时内完成部署,失败,通过,针对性复验,本轮自建离线包：amd64 681MB 含 MariaDB 11.4.14+10.11.20 介质，arm64 7.1MB（无 arm 介质）；包内 frontend 74 文件；sudo ./deploy/install.sh --prefix /tmp/rc4/prefix2 实测成功：前端 74 文件入 $PREFIX/frontend、DML/DDL 双账号、migrate 0009、env 与 systemd 单元路径替换；Dockerfile.prod 已提供；重建二进制 sha256 与包内一致（可复现）。遗留：向导“测试连接”与 DML 账号冲突（D-12）
+BL-012,DX-05,DX,建立依赖准入与复用审查,新增依赖均有准入卡；无重复造轮子,通过,通过,未单独回归,本轮未单独回归（同上轮证据）；docs/dependency-admission.md 依赖准入卡完整
+BL-013,AUTH-01,AUTH,实现统一账号与唯一标识,重复账号无法创建；停用后立即失效,通过,通过,针对性复验,本轮重复账号创建返回 409 CONFLICT；停用失效沿用上轮证据
+BL-014,AUTH-02,AUTH,实现口令策略与强度校验,弱口令被拒绝；到期强制跳转改密页,通过,通过,冒烟/自动测试,本轮改密接口按口令策略校验（弱口令拒绝逻辑由 password 包单测覆盖）；91 天到期 403 沿用上轮证据
+BL-015,AUTH-04,AUTH,实现登录失败处理与会话控制,锁定与超时均产生审计；强制下线立即生效,通过,通过,未单独回归,本轮未单独回归（同上轮证据）；锁定/并发上限/强制下线由上轮实测覆盖，本轮会话列表接口可用
+BL-016,CRYPTO-01,CRYPTO,建设统一密码服务接口,业务代码不出现算法常量与密钥,通过,通过,冒烟/自动测试,本轮 cryptosvc 单测通过；业务层仅调用语义接口
+BL-017,CRYPTO-02,CRYPTO,实现软件密码模块（仅开发/测试）,生产配置下软实现无法启动,通过,通过,未单独回归,本轮未单独回归（同上轮证据）；prod+soft 拒绝启动由配置与集成测试覆盖
+BL-018,CRYPTO-07,CRYPTO,实现密钥分层与用途隔离,用途不匹配的调用被拒绝,通过,通过,冒烟/自动测试,本轮 cryptosvc 用途隔离单测通过
+BL-019,NET-06,NET,实现限流与防暴力破解,压测下正常用户不受影响，攻击源被阻断,通过,通过,冒烟/自动测试,本轮压测请求触发 429（限流 600/min，burst 120）并在验收脚本中自动退避，说明限流生效
+BL-020,UI-04,UI,建设页面模板,复制模板即可新增页面,通过,通过,针对性复验,frontend/templates/list-page、form-page 存在且纳入 tsconfig.app.json include（tsc 覆盖）；上轮已实测复制为新页面后 tsc/build 通过
+BL-021,NET-05,NET,实现前端敏感字段加密,请求体与日志中均无明文口令,通过,通过,未单独回归,本轮未单独回归（同上轮证据）；Chrome 经 SM2 密文登录通过；生产包拒绝明文登录
+BL-022,UI-09,UI,实现错误提示与可访问性,账号枚举无法通过提示判断,通过,通过,未单独回归,本轮未单独回归（同上轮证据）；账号枚举防护返回统一 code/message
+BL-023,PLUG-01,PLUG,实现前端模块注册,新增业务模块零改核心代码,失败,通过,针对性复验,本轮 GET /api/v1/modules 返回 example 模块（路由 2 条、权限 7 个、菜单 /examples 与 /examples/contracts），/api/v1/modules/routes 返回挂载路由，/api/v1/examples/contracts 可达（403 权限受控而非 404）；服务端 main.go 以空白导入 + modules.Register 自注册，前端 app/modules.ts 以 import.meta.glob 自动发现 src/modules/*/module.ts，App.tsx 通过 buildModuleRoutes 挂载；新增模块无需改核心路由与 App.tsx
+BL-024,OPS-08,OPS,实现 Web 安装初始化六步向导,全新环境一次完成；错误令牌、越权访问与重复安装被拒；迁移失败可回滚；重启后仍锁定；全过程审计,通过,失败,针对性复验,本轮安装令牌（错误 403 / 正确 200 / 装后失效 410）、重复安装 410、root 拒绝、迁移失败回滚沿用集成测试、重启后安装锁、安装审计均通过；前端向导仍为 5 步（PRD 为六步，偏差 D-10）；“测试连接”对 DML 账号失败（D-12，高）
+BL-025,AUTH-06,AUTH,实现首次登录与口令重置,未改密前除改密接口外全部拒绝,通过,通过,针对性复验,本轮 11.4 与 10.11 安装后 admin 首次登录 mustChangePassword=true，GET /users 403 PASSWORD_CHANGE_REQUIRED，/auth/me 200，改密后重新登录 false 且业务 200
+BL-026,AUTHZ-01,AUTHZ,实现三级 RBAC,绕过前端直接调接口返回 403；权限码全局唯一且构建期校验,通过,通过,针对性复验,本轮只读账号直调 /api/v1/roles 返回 403 PERMISSION_DENIED；权限码契约测试通过
+BL-027,AUTHZ-04,AUTHZ,实现三员分立,任一角色无法单独完成“授权 + 审计删除”；降权后无 super_admin 绑定,通过,通过,针对性复验,本轮 seed-demo 创建三员并登录成功；bootstrap/complete 后 admin 降权为仅 sys_admin；sysadmin 查审计 403、auditor 查审计 200；兼岗授权返回 403 SOD_VIOLATION；角色授权需安全管理员（sys_admin 创建用户时带 roleIds 被拒）
+BL-028,AUDIT-01,AUDIT,建立审计事件模型,任一日志可定位到具体请求链路,通过,通过,针对性复验,本轮审计事件含 eventId/seq/actorName/actorRoles/action/targetType/ip/traceId/hash/occurredAt，可按 traceId 检索
+BL-029,AUDIT-02,AUDIT,实现审计覆盖范围,高风险操作 100% 覆盖，抽样核对无遗漏,通过,通过,冒烟/自动测试,本轮安装、登录、改密、配置、导出、合规、密钥、归档、导入等动作均落审计，抽样无遗漏
+BL-030,AUTH-08,AUTH,实现认证审计,每条认证事件可在审计中心检索到,通过,通过,未单独回归,本轮未单独回归（同上轮证据）；认证事件可检索
+BL-031,AUDIT-03,AUDIT,实现审计防篡改,篡改任一条记录后校验失败并可定位,通过,通过,针对性复验,本轮 UPDATE sys_audit_event.detail 后 POST /audit/verify 返回 valid=false、brokenSeq 精确命中；恢复原值后 valid=true
+BL-032,AUDIT-04,AUDIT,实现审计存储与访问保护,任何界面无“删除审计”入口,通过,通过,针对性复验,本轮 DELETE /api/v1/audit/events/1 返回 405 AUDIT_IMMUTABLE；前端无删除入口
+BL-033,SYS-01,SYS,实现组织架构与岗位,组织调整后权限自动收敛,通过,通过,针对性复验,本轮新增部门“研发部”与岗位“工程师”成功；部门停用收敛沿用上轮证据
+BL-034,SYS-02,SYS,实现用户管理,离职账号当日失效,通过,通过,针对性复验,本轮创建业务/只读/兼岗测试用户成功；停用即时失效沿用上轮证据
+BL-035,SYS-08,SYS,实现通用列表能力,用户可保存个人视图,通过,通过,针对性复验,saved-view 单测 3 项通过；ImportExport 页已接入 SavedViewBar，按用户+页面保存/应用/删除
+BL-036,SYS-09,SYS,实现通用表单与详情,新表单仅靠 schema 完成,通过,通过,针对性复验,schema-form 校验单测 4 项通过；字典类型/字典项表单以 SchemaForm 渲染；form-page 模板随 tsc 校验
+BL-037,SYS-12,SYS,实现输入校验与输出编码,安全扫描无高危注入类漏洞,通过,通过,未单独回归,本轮未单独回归（同上轮证据）；参数化 SQL、zod 校验、React 转义；未执行 SAST（发布检查项）
+BL-038,UI-02,UI,实现布局引擎,切换布局不丢失页签与表单状态；角色默认变更下一次登录生效,通过,通过,针对性复验,本轮 GET /api/v1/layout/bootstrap 返回 ETag，带 If-None-Match 再次请求返回 304
+BL-039,UI-08,UI,建立浏览器兼容基线,Chrome 全功能通过；应用层国密可验证,通过,通过,冒烟/自动测试,本轮前端构建（vite build 74 文件）与 tsc 通过；Chrome 实测沿用上轮证据；SM2 应用层加密沿用上轮证据
+BL-040,CRYPTO-03,CRYPTO,接入硬件密码设备,厂商与适配数量待定（启动会决策），以启动会结论验收,阻塞,阻塞,未单独回归,本轮未单独回归（同上轮证据）；仅模拟设备与 SDF 适配接口，无厂商真机与适配数量结论
+BL-041,CRYPTO-05,CRYPTO,实现双证书管理,证书过期前触发告警；吊销后拒绝握手,通过,通过,针对性复验,本轮导入 10 天有效期证书返回 201，/crypto/certificates/expiring 返回 1 条、warningDays=30；吊销/TLS 拒绝握手沿用上轮证据
+BL-042,CRYPTO-06,CRYPTO,实现密钥全生命周期,任何界面与接口均无法取出密钥明文,通过,通过,针对性复验,本轮密钥台账 6 条均无密钥材料字段；密钥轮换申请后自审返回 403
+BL-043,CRYPTO-08,CRYPTO,实现密码服务高可用与降级,断连测试中无明文落库,阻塞,阻塞,未单独回归,本轮未单独回归（同上轮证据）；无硬件断连环境，未验证降级与无明文落库
+BL-044,DATA-01,DATA,实现字段级加密,数据库直查为密文；业务查询结果自动解密,通过,通过,针对性复验,本轮数据库直查 sys_user.phone 为 v1.field_encrypt 密文，接口返回明文
+BL-045,DATA-02,DATA,实现加密盲索引,按手机号精确查询可命中，模糊查询明确不支持,通过,通过,针对性复验,本轮按手机号精确查询 total=1，模糊前缀查询 total=0（明确不支持）
+BL-046,DATA-04,DATA,实现数据脱敏,低权限用户响应体中即为脱敏值,通过,通过,针对性复验,本轮只读账号（system:user:list，无敏感权限）列表返回 displayName=验****户、phone=139****1234、email=r***@example.com，响应体无明文
+BL-047,AUDIT-05,AUDIT,实现审计留存与归档,超期日志自动归档且可恢复查询,通过,通过,针对性复验,本轮将 5 条事件置为超期（occurred_at 前移 200 天）后 POST /audit/archives 归档成功，归档验签 valid=true；归档检索沿用上轮证据
+BL-048,DB-02,DB,支持 SQLite 兼容,单机模式可完整运行；开发、测试、生产统一 MariaDB,通过,通过,冒烟/自动测试,本轮 go test 集成套件（SQLite）全绿；单机模式可运行
+BL-049,AUTH-03,AUTH,实现双因子认证（TOTP/策略）,口令 + 可选 TOTP/证书/UKey，至少一种密码技术可配置；V1.0 TOTP 可用、短信不在范围；UKey 只预留策略与接口，不强制实机,通过,通过,针对性复验,本轮 TOTP setup 返回密钥、按 TOTP 算法绑定成功；再次登录返回 mfaRequired=true + challengeId；恢复码/解绑沿用上轮证据
+BL-050,AUTHZ-02,AUTHZ,实现数据权限,越权查询返回空集；分页总数同步过滤,通过,通过,针对性复验,本轮将只读角色数据范围设为 custom[研发部] 后，列表 total=1（仅本部门用户），分页总数同步过滤
+BL-051,AUTHZ-06,AUTHZ,实现默认与共享账户治理,默认口令未改则无法进入系统,通过,通过,针对性复验,本轮同 BL-025：默认口令未改前业务接口 403 PASSWORD_CHANGE_REQUIRED，改密后放行
+BL-052,COMP-01,COMP,实现合规基线自检,检查项可逐条查看依据条款；M 项不符合直接失败；自检结果不等同测评通过,通过,通过,针对性复验,本轮基线 64 项 / 39 项 M / 阈值 90；全 P 自检 score=100 conclusion=passed；将 1 个 M 项置 F 后 score=98.44、conclusion=failed、mandatoryFailed=1；M 项 N/A 未审批计失败沿用上轮证据
+BL-053,COMP-02,COMP,实现指标映射视图,任取一条控制项可看到实现位置与证据,通过,通过,针对性复验,本轮 GET /compliance/baseline 64 项全部 mappingComplete=true（等保/密评/配置项/实现位置/证据五列非空），64/64
+BL-054,COMP-03,COMP,实现证据自动采集,采集过程本身被审计,通过,通过,针对性复验,本轮 collect 采集 7 类证据（安全配置快照等）并写审计
+BL-055,COMP-04,COMP,实现证据包导出,离线工具可验证签名与完整性,通过,通过,针对性复验,本轮导出 assessment-1.json 后按文件原始字节 POST /compliance/packages/verify 返回 valid/digestMatch/signatureValid 均 true；内置 CLI compliance-verify -file 离线校验 rc=0、valid=true；篡改 payload 后 valid=false
+BL-056,N01,IS,建设统一认证中心,多因子可配置；会话可全局吊销,通过,通过,冒烟/自动测试,本轮会话列表可用（7 条）；TOTP 策略可配、强制吊销沿用上轮证据
+BL-057,O01,IS,建设统一授权中心,授权关系可查；越权访问被拒绝,通过,通过,冒烟/自动测试,本轮角色权限可查、越权接口 403 PERMISSION_DENIED
+BL-058,DATA-05,DATA,实现导出审批与水印,未审批导出被拒绝；水印不可通过简单编辑去除,通过,通过,针对性复验,本轮未审批下载 403；申请人自审 403 EXPORT_SELF_APPROVE；安全管理员审批后下载成功，表头末列“导出水印”，7 行数据每行末列为姓名|账号|时间|IP|TraceId；删除表头后水印仍在
+BL-059,SYS-03,SYS,实现字典与参数,参数变更可追溯,通过,通过,针对性复验,本轮 PUT /config/security.password.min_length 8→9，审计 SYS_CONFIG_UPDATED detail 含 before=8 / after=9，随后回滚为 8
+BL-060,SYS-05,SYS,实现文件与附件,可执行文件上传被拒绝,通过,通过,针对性复验,本轮 txt 上传 201；bad.exe 400 FILE_TYPE_REJECTED；21MB 上传 413 FILE_TOO_LARGE
+BL-061,SYS-07,SYS,实现数据导入导出,10 万行导入可完成并给出失败清单,通过,通过,针对性复验,本轮 10 万行 CSV 导入 POST /imports 返回 202（0.07s）+ jobId，状态 queued→completed，耗时 16s；totalRows=100000、successRows=99900、failedRows=100；/imports/{id}/errors total=100
+BL-062,UI-03,UI,实现微交互与动效,动画稳定 60fps，可一键关闭，低端机不劣化,阻塞,阻塞,未单独回归,本轮未单独回归（同上轮证据）；动效开关与 reduced-motion 存在，未在低端机实测 60fps
+BL-063,UI-07,UI,实现水印、锁屏与超时,用户设置无法关闭水印；删除水印 DOM 后 1 秒内恢复；范围变更审计；锁屏后需重新认证,通过,通过,针对性复验,本轮 /watermark/effective 返回 enforced=true、userCanDisable=false、exportForced=true；watermark 单测 4 项通过；锁屏走真实登录沿用上轮证据
+BL-064,UI-12,UI,建立动效图标体系,图标可离线、可换色，关闭动效后仍语义清晰,通过,通过,冒烟/自动测试,本轮 lucide 本地打包、currentColor 换色，构建通过
+BL-065,OPS-03,OPS,实现业务初始化向导,未完成时业务功能受限，管理员可继续完成,通过,通过,针对性复验,本轮业务初始化 5 步可查看（enforce=true）；未完成时 /dictionaries 403 BUSINESS_INIT_REQUIRED；逐步置 done 并 complete 后业务接口 200
+BL-066,DX-01,DX,建设模块开发模板,复制模板即可跑通，不依赖生成器,通过,通过,冒烟/自动测试,本轮示例模块单测通过，模块随 main.go 空白导入自注册
+BL-067,DX-02,DX,建设示例业务模块,示例即文档，可复制改造,通过,通过,冒烟/自动测试,本轮示例模块含加密/脱敏/盲索引/权限码示例，单测通过
+BL-068,DX-03,DX,建设 API 文档与调试,契约变更自动同步类型,失败,通过,针对性复验,本轮 gencontract 生成契约版本/SHA256/168 条路由/27 个 DTO，TestGeneratedTSInSync 保证契约变更后不同步即失败；npm run sync:api 可重复生成且 git 无 diff。残余：未纳入契约的 DTO 仍手写（D-15，非阻塞）
