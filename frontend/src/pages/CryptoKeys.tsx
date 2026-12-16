@@ -37,6 +37,17 @@ import { usePersistentFilters } from '@/stores/filters'
 
 type BadgeVariant = 'success' | 'warning' | 'destructive' | 'secondary' | 'outline'
 
+/** R-05：直连生成/轮换被拒时给出双人审批指引 */
+function reportCryptoError(error: Error, fallback: string) {
+  if (error instanceof ApiError && error.code === 'APPROVAL_REQUIRED') {
+    toast.error('已禁止直连执行', {
+      description: '该操作必须走双人申请/审批：请提交申请，由另一名复核人批准后执行。',
+    })
+    return
+  }
+  toast.error(error instanceof ApiError ? error.message : fallback)
+}
+
 const STATUS_META: Record<CryptoKey['status'], { label: string; variant: BadgeVariant }> = {
   active: { label: '启用中', variant: 'success' },
   rotated: { label: '已轮换', variant: 'warning' },
@@ -89,6 +100,7 @@ export function CryptoKeysPage() {
   const [requestReason, setRequestReason] = useState('')
   const [generateOpen, setGenerateOpen] = useState(false)
   const [generatePurpose, setGeneratePurpose] = useState<CryptoKeyPurpose>('field_encrypt')
+  const [generateReason, setGenerateReason] = useState('')
   const [reviewOpen, setReviewOpen] = useState(false)
   const [reviewing, setReviewing] = useState<{ request: KeyRotationRequest; action: 'approve' | 'reject' } | null>(null)
   const [reviewComment, setReviewComment] = useState('')
@@ -115,14 +127,18 @@ export function CryptoKeysPage() {
     void queryClient.invalidateQueries({ queryKey: ['crypto', 'alerts'] })
   }
 
-  const generate = useMutation({
-    mutationFn: (purpose: CryptoKeyPurpose) => api.crypto.keys.generate(purpose),
-    onSuccess: (key) => {
-      toast.success('密钥已生成', { description: `${PURPOSE_META[key.purpose].label} v${key.version}` })
+  /** R-05：生成即一次轮换，只能发起双人审批申请，禁止直连生成 */
+  const requestGenerate = useMutation({
+    mutationFn: () => api.crypto.keys.rotations.request(generatePurpose, generateReason.trim()),
+    onSuccess: (request) => {
+      toast.success('密钥生成申请已提交', {
+        description: `${PURPOSE_META[request.purpose].label} · 需由另一名复核人批准后才会生成新版本`,
+      })
       setGenerateOpen(false)
-      refresh()
+      setGenerateReason('')
+      void queryClient.invalidateQueries({ queryKey: ['crypto', 'key-rotations'] })
     },
-    onError: (error: Error) => toast.error(error instanceof ApiError ? error.message : '生成失败'),
+    onError: (error: Error) => reportCryptoError(error, '申请失败'),
   })
 
   const requestRotation = useMutation({
@@ -134,7 +150,7 @@ export function CryptoKeysPage() {
       refresh()
       void queryClient.invalidateQueries({ queryKey: ['crypto', 'key-rotations'] })
     },
-    onError: (error: Error) => toast.error(error instanceof ApiError ? error.message : '申请失败'),
+    onError: (error: Error) => reportCryptoError(error, '申请失败'),
   })
 
   const decide = useMutation({
@@ -143,13 +159,13 @@ export function CryptoKeysPage() {
         ? api.crypto.keys.rotations.approve(reviewing!.request.id, reviewComment.trim())
         : api.crypto.keys.rotations.reject(reviewing!.request.id, reviewComment.trim()),
     onSuccess: () => {
-      toast.success(reviewing?.action === 'approve' ? '轮换已批准并执行' : '轮换申请已驳回')
+      toast.success(reviewing?.action === 'approve' ? '申请已批准并执行，密钥已更新' : '申请已驳回')
       setReviewing(null)
       setReviewComment('')
       refresh()
       void queryClient.invalidateQueries({ queryKey: ['crypto', 'key-rotations'] })
     },
-    onError: (error: Error) => toast.error(error instanceof ApiError ? error.message : '复核失败'),
+    onError: (error: Error) => reportCryptoError(error, '复核失败'),
   })
 
   const archive = useMutation({
@@ -161,7 +177,7 @@ export function CryptoKeysPage() {
       setArchiving(null)
       refresh()
     },
-    onError: (error: Error) => toast.error(error instanceof ApiError ? error.message : '归档失败'),
+    onError: (error: Error) => reportCryptoError(error, '归档失败'),
   })
 
   const destroy = useMutation({
@@ -171,7 +187,7 @@ export function CryptoKeysPage() {
       setDestroying(null)
       refresh()
     },
-    onError: (error: Error) => toast.error(error instanceof ApiError ? error.message : '销毁失败'),
+    onError: (error: Error) => reportCryptoError(error, '销毁失败'),
   })
 
   if (!allowed) return <ForbiddenState permission="crypto:key:list" />
@@ -347,6 +363,12 @@ export function CryptoKeysPage() {
     },
   ]
 
+  const openGenerate = () => {
+    requestGenerate.reset()
+    setGenerateReason('')
+    setGenerateOpen(true)
+  }
+
   const rotationActions: RowAction<KeyRotationRequest>[] = [
     {
       id: 'approve',
@@ -430,7 +452,7 @@ export function CryptoKeysPage() {
             {can('crypto:approval:list') && (
               <Button variant="outline" size="sm" onClick={() => setReviewOpen(true)}>
                 <ShieldCheck className="size-3.5" />
-                轮换复核
+                密钥申请复核
                 {(rotations.data ?? []).filter((item) => item.status === 'pending').length > 0 && (
                   <span className="ml-0.5 rounded-full bg-primary/12 px-1.5 text-[10px] text-primary tabular">
                     {(rotations.data ?? []).filter((item) => item.status === 'pending').length}
@@ -438,10 +460,10 @@ export function CryptoKeysPage() {
                 )}
               </Button>
             )}
-            {can('crypto:key:generate') && (
-              <Button size="sm" onClick={() => setGenerateOpen(true)}>
+            {can('crypto:key:rotate') && (
+              <Button size="sm" onClick={openGenerate}>
                 <Plus className="size-3.5" />
-                生成密钥
+                申请生成密钥
               </Button>
             )}
           </div>
@@ -485,35 +507,64 @@ export function CryptoKeysPage() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={generateOpen} onOpenChange={(open) => { setGenerateOpen(open); if (open) generate.reset() }}>
+      <Dialog
+        open={generateOpen}
+        onOpenChange={(open) => {
+          setGenerateOpen(open)
+          if (!open) setGenerateReason('')
+        }}
+      >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>生成密钥</DialogTitle>
-            <DialogDescription>生成新的启用版本，当前启用版本自动转为已轮换，历史数据仍可解密。</DialogDescription>
+            <DialogTitle>申请生成密钥</DialogTitle>
+            <DialogDescription>
+              服务端禁止直连生成；提交后需由另一名复核人批准，批准后生成新的启用版本，当前版本自动转为已轮换。
+            </DialogDescription>
           </DialogHeader>
-          <div className="space-y-1.5">
-            <Label htmlFor="generate-purpose" className="text-[11px] text-muted-foreground">
-              用途
-            </Label>
-            <Select value={generatePurpose} onValueChange={(value) => setGeneratePurpose(value as CryptoKeyPurpose)}>
-              <SelectTrigger id="generate-purpose" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {(Object.keys(PURPOSE_META) as CryptoKeyPurpose[]).map((purpose) => (
-                  <SelectItem key={purpose} value={purpose}>
-                    {PURPOSE_META[purpose].label} · {purpose}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="generate-purpose" className="text-[11px] text-muted-foreground">
+                用途
+              </Label>
+              <Select value={generatePurpose} onValueChange={(value) => setGeneratePurpose(value as CryptoKeyPurpose)}>
+                <SelectTrigger id="generate-purpose" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {(Object.keys(PURPOSE_META) as CryptoKeyPurpose[]).map((purpose) => (
+                    <SelectItem key={purpose} value={purpose}>
+                      {PURPOSE_META[purpose].label} · {purpose}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="generate-reason" className="text-[11px] text-muted-foreground">
+                申请原因
+              </Label>
+              <Textarea
+                id="generate-reason"
+                rows={3}
+                value={generateReason}
+                onChange={(event) => setGenerateReason(event.target.value)}
+                placeholder="说明生成或轮换依据，写入审计"
+              />
+              <div className="text-[11px] text-muted-foreground">
+                同一用途同时只允许一条待复核申请；申请人不得复核自己提交的申请。
+              </div>
+            </div>
           </div>
           <DialogFooter>
             <Button variant="outline" size="sm" onClick={() => setGenerateOpen(false)}>
               取消
             </Button>
-            <Button size="sm" disabled={generate.isPending} onClick={() => generate.mutate(generatePurpose)}>
-              {generate.isPending ? '正在生成…' : '确认生成'}
+            <Button
+              size="sm"
+              disabled={!generateReason.trim() || requestGenerate.isPending}
+              onClick={() => requestGenerate.mutate()}
+            >
+              {requestGenerate.isPending ? '正在提交…' : '提交生成申请'}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -522,8 +573,8 @@ export function CryptoKeysPage() {
       <Dialog open={reviewOpen} onOpenChange={setReviewOpen}>
         <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-3xl scrollbar-thin">
           <DialogHeader>
-            <DialogTitle>密钥轮换复核</DialogTitle>
-            <DialogDescription>申请人不能复核自己的申请；批准后立即执行轮换。</DialogDescription>
+            <DialogTitle>密钥申请复核</DialogTitle>
+            <DialogDescription>生成与轮换共用双人审批；申请人不能复核自己的申请，批准后立即执行。</DialogDescription>
           </DialogHeader>
           <DataTable
             columns={rotationColumns}
@@ -543,7 +594,7 @@ export function CryptoKeysPage() {
       <Dialog open={Boolean(reviewing)} onOpenChange={(open) => !open && setReviewing(null)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>{reviewing?.action === 'approve' ? '批准轮换' : '驳回轮换'}</DialogTitle>
+            <DialogTitle>{reviewing?.action === 'approve' ? '批准申请' : '驳回申请'}</DialogTitle>
             <DialogDescription>
               {reviewing ? `${PURPOSE_META[reviewing.request.purpose].label} · 申请人 ${reviewing.request.requestedBy}` : ''}
             </DialogDescription>
