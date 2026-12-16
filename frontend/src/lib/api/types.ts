@@ -139,7 +139,14 @@ export type LoginResult = {
   mustChangePassword: boolean
   passwordExpired: boolean
   bootstrapRequired: boolean
-  user: Profile
+  user?: Profile | null
+  /** AUTH-03：口令通过后进入二次校验，challengeId 5 分钟内有效。 */
+  mfaRequired?: boolean
+  challengeId?: string
+  mfaMethods?: MfaMethod[]
+  mfaMethod?: MfaMethod
+  /** 角色要求 TOTP 但本人尚未绑定，登录后须先完成绑定。 */
+  totpEnrollmentRequired?: boolean
 }
 
 export type ChangePasswordInput = {
@@ -197,6 +204,7 @@ export type RoleView = {
   builtin: boolean
   status: string
   userCount: number
+  totpRequired?: boolean
   permissions?: string[]
   menuIds?: number[]
 }
@@ -635,4 +643,216 @@ export type AuditArchive = {
   chainHash: string
   createdBy: string
   createdAt: string
+}
+
+/* ------------------------------------------------------------------
+ * M2-S2：后端 5c2769f 实际契约（contracts/openapi.yaml 1.0.0-M2）
+ * TOTP / 数据权限 / 账户治理 / 合规自检与证据包
+ * ------------------------------------------------------------------ */
+
+export type MfaMethod = 'totp' | 'recovery_code'
+
+/** GET /auth/totp */
+export type TotpStatus = {
+  enabled: boolean
+  required: boolean
+  confirmedAt?: string
+  recoveryCodesLeft: number
+  issuer: string
+  digits: number
+  period: number
+  algorithm: string
+}
+
+/** POST /auth/totp/setup，密钥只返回一次，二维码由前端渲染。 */
+export type TotpSetup = {
+  secret: string
+  otpauthUrl: string
+  issuer: string
+  digits: number
+  period: number
+  algorithm: string
+}
+
+/** POST /auth/totp/bind */
+export type TotpBindResult = {
+  enabled: boolean
+  recoveryCodes: string[]
+}
+
+export type TotpLoginInput = {
+  challengeId: string
+  code: string
+}
+
+export type TotpUnbindInput = {
+  passwordCipher?: string
+  password?: string
+  code: string
+}
+
+export type DataScopeType = 'all' | 'dept' | 'subtree' | 'self' | 'custom'
+
+/** GET /authz/scopes → roles[] */
+export type RoleDataScope = {
+  roleId: number
+  roleCode: string
+  roleName: string
+  scope: DataScopeType
+  customDeptIds: number[]
+  updatedBy?: string
+  updatedAt?: string
+  configured: boolean
+}
+
+/** GET /authz/scopes → effective */
+export type EffectiveDataScope = {
+  scope: string
+  all: boolean
+  deptIds: number[]
+  selfUserId?: number
+  sources: string[]
+}
+
+export type DataScopeOverview = {
+  effective: EffectiveDataScope
+  roles: RoleDataScope[]
+}
+
+export type RoleDataScopeInput = {
+  scope: DataScopeType
+  customDeptIds: number[]
+}
+
+export type GovernanceIssueType =
+  | 'default_name'
+  | 'default_password'
+  | 'shared_account'
+  | 'long_unused'
+export type GovernanceStatus = 'open' | 'handled' | 'ignored'
+
+/** GET /accounts/governance/findings */
+export type GovernanceFinding = {
+  id: number
+  userId: number
+  username: string
+  displayName: string
+  deptId: number
+  issueType: GovernanceIssueType
+  severity: 'critical' | 'high' | 'medium' | 'low'
+  status: GovernanceStatus
+  note: string
+  evidence: string
+  detectedAt: string
+  handledBy?: string
+  handledAt?: string
+}
+
+export type GovernanceScanResult = {
+  scannedAt: string
+  findings: number
+  byType: Record<string, number>
+  openTotal: number
+}
+
+export type GovernanceAction =
+  | 'disable'
+  | 'rename'
+  | 'reset_password'
+  | 'mark_shared'
+  | 'ignore'
+
+export type GovernanceHandleInput = {
+  action: GovernanceAction
+  note?: string
+  newUsername?: string
+}
+
+export type ComplianceResultCode = 'P' | 'A' | 'F' | 'NA'
+
+export type ComplianceItem = {
+  id: number
+  category: string
+  title: string
+  requirement: string
+  evidenceMethod: string
+  mandatory: boolean
+  weight: number
+  baselineVersion: string
+  sort: number
+}
+
+export type AssessmentItem = ComplianceItem & {
+  result: ComplianceResultCode | ''
+  note: string
+  evidenceRef: string
+  naReason: string
+  naApprovedBy: string
+  naApprovedAt?: string
+}
+
+export type ComplianceAssessment = {
+  id: number
+  baselineVersion: string
+  status: 'in_progress' | 'completed'
+  startedBy: string
+  startedAt: string
+  completedAt?: string
+  totalItems: number
+  passedItems: number
+  partialItems: number
+  failedItems: number
+  naItems: number
+  score: number
+  mandatoryFailed: number
+  conclusion: string
+  createdAt: string
+  updatedAt: string
+}
+
+export type AssessmentView = ComplianceAssessment & {
+  items: AssessmentItem[]
+  evidenceCount: number
+}
+
+export type ComplianceBaseline = {
+  version: string
+  total: number
+  mandatory: number
+  threshold: number
+  items: ComplianceItem[]
+}
+
+export type UpdateAssessmentItemInput = {
+  result: ComplianceResultCode
+  note?: string
+  evidenceRef?: string
+  naReason?: string
+}
+
+export type EvidenceEnvelope = {
+  payload: unknown
+  digest: string
+  signature: string
+  publicKey?: string
+  algorithm?: string
+}
+
+export type EvidenceExportResult = {
+  package: EvidenceEnvelope
+  filePath: string
+}
+
+export type EvidenceVerification = {
+  valid: boolean
+  digestMatch: boolean
+  signatureValid: boolean
+  packageId?: string
+  assessmentId?: number
+  generatedAt?: string
+  items: number
+  evidence: number
+  expectedDigest: string
+  actualDigest: string
+  reason?: string
 }

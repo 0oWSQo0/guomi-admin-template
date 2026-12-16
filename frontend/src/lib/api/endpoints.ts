@@ -43,6 +43,23 @@ import type {
   MaskingRuleTarget,
   MenuNode,
   PageResult,
+  AssessmentView,
+  ComplianceAssessment,
+  ComplianceBaseline,
+  DataScopeOverview,
+  EvidenceExportResult,
+  EvidenceVerification,
+  GovernanceFinding,
+  GovernanceHandleInput,
+  GovernanceScanResult,
+  RoleDataScope,
+  RoleDataScopeInput,
+  TotpBindResult,
+  TotpLoginInput,
+  TotpSetup,
+  TotpStatus,
+  TotpUnbindInput,
+  UpdateAssessmentItemInput,
   Position,
   Profile,
   RoleCatalog,
@@ -105,6 +122,20 @@ export const api = {
       request<{ bootstrapCompleted: boolean }>('/api/v1/system/bootstrap/complete', {
         method: 'POST',
       }),
+    totp: {
+      status: () => request<TotpStatus>('/api/v1/auth/totp'),
+      setup: () => request<TotpSetup>('/api/v1/auth/totp/setup', { method: 'POST' }),
+      bind: (code: string) =>
+        request<TotpBindResult>('/api/v1/auth/totp/bind', { method: 'POST', body: { code } }),
+      unbind: (input: TotpUnbindInput) =>
+        request<{ enabled: boolean }>('/api/v1/auth/totp', { method: 'DELETE', body: input }),
+      login: (input: TotpLoginInput) =>
+        request<LoginResult>('/api/v1/auth/login/totp', {
+          method: 'POST',
+          body: input,
+          silentAuth: true,
+        }),
+    },
   },
   menus: {
     mine: () => request<MenuNode[]>('/api/v1/menus/mine'),
@@ -159,6 +190,11 @@ export const api = {
         method: 'PUT',
         body: { menuIds },
       }),
+    setTotp: (id: number, required: boolean) =>
+      request<RoleView>(`/api/v1/roles/${id}/totp`, { method: 'PUT', body: { required } }),
+    getDataScope: (id: number) => request<RoleDataScope>(`/api/v1/roles/${id}/data-scope`),
+    setDataScope: (id: number, input: RoleDataScopeInput) =>
+      request<RoleDataScope>(`/api/v1/roles/${id}/data-scope`, { method: 'PUT', body: input }),
   },
   departments: {
     list: () => request<Department[]>('/api/v1/departments'),
@@ -180,6 +216,61 @@ export const api = {
     list: (query: { userId?: number; page?: number; pageSize?: number }) =>
       request<PageResult<SessionView>>('/api/v1/sessions', { query }),
     revoke: (id: number) => request<{ revoked: boolean }>(`/api/v1/sessions/${id}`, { method: 'DELETE' }),
+  },
+  authz: {
+    scopes: () => request<DataScopeOverview>('/api/v1/authz/scopes'),
+    relations: (roleId: number) =>
+      request<Record<string, unknown>>('/api/v1/authz/relations', { query: { roleId } }),
+    resources: () => request<{ items: Array<Record<string, unknown>>; total: number }>('/api/v1/authz/resources'),
+    check: (permission: string) =>
+      request<{ permission: string; allowed: boolean; roles: string[] }>('/api/v1/authz/check', {
+        query: { permission },
+      }),
+  },
+  governance: {
+    scan: () => request<GovernanceScanResult>('/api/v1/accounts/governance/scan', { method: 'POST' }),
+    findings: (query: { status?: string; page?: number; size?: number }) =>
+      request<PageResult<GovernanceFinding>>('/api/v1/accounts/governance/findings', { query }),
+    handle: (id: number, input: GovernanceHandleInput) =>
+      request<GovernanceFinding>(`/api/v1/accounts/governance/${id}/handle`, {
+        method: 'POST',
+        body: input,
+      }),
+  },
+  compliance: {
+    baseline: () => request<ComplianceBaseline>('/api/v1/compliance/baseline'),
+    assessments: {
+      list: (query: { page?: number; size?: number }) =>
+        request<PageResult<ComplianceAssessment>>('/api/v1/compliance/assessments', { query }),
+      create: () =>
+        request<AssessmentView>('/api/v1/compliance/assessments', { method: 'POST' }),
+      get: (id: number) => request<AssessmentView>(`/api/v1/compliance/assessments/${id}`),
+      updateItem: (id: number, itemId: number, input: UpdateAssessmentItemInput) =>
+        request<AssessmentView['items'][number]>(
+          `/api/v1/compliance/assessments/${id}/items/${itemId}`,
+          { method: 'PUT', body: input },
+        ),
+      approveNa: (id: number, itemId: number, reason: string) =>
+        request<AssessmentView['items'][number]>(
+          `/api/v1/compliance/assessments/${id}/items/${itemId}/na-approve`,
+          { method: 'POST', body: { reason } },
+        ),
+      collect: (id: number) =>
+        request<Record<string, unknown>>(`/api/v1/compliance/assessments/${id}/collect`, {
+          method: 'POST',
+        }),
+      complete: (id: number) =>
+        request<AssessmentView>(`/api/v1/compliance/assessments/${id}/complete`, {
+          method: 'POST',
+        }),
+      exportPackage: (id: number) =>
+        request<EvidenceExportResult>(`/api/v1/compliance/assessments/${id}/package`),
+    },
+    verifyPackage: (input: EvidenceExportResult['package']) =>
+      request<EvidenceVerification>('/api/v1/compliance/packages/verify', {
+        method: 'POST',
+        body: input,
+      }),
   },
   config: {
     list: () => request<ConfigItem[]>('/api/v1/config'),

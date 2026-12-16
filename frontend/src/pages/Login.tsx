@@ -57,6 +57,22 @@ export function LoginPage({ allowPlaintext }: { allowPlaintext: boolean }) {
     setHint(null)
     try {
       const result = await signIn(values.username.trim(), values.password, allowPlaintext)
+      if (result.mfaRequired && result.challengeId) {
+        navigate('/login/totp', {
+          replace: true,
+          state: {
+            challengeId: result.challengeId,
+            methods: result.mfaMethods ?? ['totp', 'recovery_code'],
+            username: values.username.trim(),
+            from: (location.state as { from?: string } | null)?.from,
+          },
+        })
+        return
+      }
+      if (result.totpEnrollmentRequired) {
+        navigate('/profile', { replace: true })
+        return
+      }
       if (result.mustChangePassword || result.passwordExpired) {
         navigate('/change-password', { replace: true })
         return

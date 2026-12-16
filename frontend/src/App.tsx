@@ -20,6 +20,24 @@ const LoginPage = lazy(() => import('@/pages/Login').then((module) => ({ default
 const ChangePasswordPage = lazy(() =>
   import('@/pages/ChangePassword').then((module) => ({ default: module.ChangePasswordPage })),
 )
+const MfaChallengePage = lazy(() =>
+  import('@/pages/MfaChallenge').then((module) => ({ default: module.MfaChallengePage })),
+)
+const MfaPoliciesPage = lazy(() =>
+  import('@/pages/MfaPolicies').then((module) => ({ default: module.MfaPoliciesPage })),
+)
+const DataScopePage = lazy(() =>
+  import('@/pages/DataScope').then((module) => ({ default: module.DataScopePage })),
+)
+const AccountGovernancePage = lazy(() =>
+  import('@/pages/AccountGovernance').then((module) => ({ default: module.AccountGovernancePage })),
+)
+const ComplianceBaselinePage = lazy(() =>
+  import('@/pages/ComplianceBaseline').then((module) => ({ default: module.ComplianceBaselinePage })),
+)
+const ComplianceAssessmentPage = lazy(() =>
+  import('@/pages/ComplianceAssessment').then((module) => ({ default: module.ComplianceAssessmentPage })),
+)
 const DashboardPage = lazy(() =>
   import('@/pages/Dashboard').then((module) => ({ default: module.DashboardPage })),
 )
@@ -199,6 +217,7 @@ function AppRoutes() {
             }
           />
           <Route path="/change-password" element={<ChangePasswordPage />} />
+          <Route path="/login/totp" element={<MfaChallengePage />} />
           <Route element={<InstallGate status={install.data} />}>
             <Route element={<AppLayout />}>
               <Route index element={<Navigate to="/dashboard" replace />} />
@@ -210,6 +229,11 @@ function AppRoutes() {
               <Route path="/system/departments" element={<DepartmentsPage />} />
               <Route path="/system/positions" element={<PositionsPage />} />
               <Route path="/system/sessions" element={<SessionsPage />} />
+              <Route path="/system/mfa-policies" element={<MfaPoliciesPage />} />
+              <Route path="/system/data-scope" element={<DataScopePage />} />
+              <Route path="/system/account-governance" element={<AccountGovernancePage />} />
+              <Route path="/compliance/baseline" element={<ComplianceBaselinePage />} />
+              <Route path="/compliance/baseline/:id" element={<ComplianceAssessmentPage />} />
               <Route path="/system/config" element={<ConfigPage />} />
               <Route path="/system/database" element={<DatabaseSettingsPage />} />
               <Route path="/system/license" element={<LicensePage />} />

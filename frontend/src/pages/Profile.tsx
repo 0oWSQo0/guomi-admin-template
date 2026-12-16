@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 
 import { KeyValue } from '@/components/common/brand'
 import { Reveal } from '@/components/motion'
+import { MfaPanel } from '@/components/security/MfaPanel'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -104,6 +105,10 @@ export function ProfilePage() {
           </Card>
         </Reveal>
       </div>
+
+      <Reveal delay={0.08}>
+        <MfaPanel />
+      </Reveal>
 
       <Reveal delay={0.1}>
         <Card>

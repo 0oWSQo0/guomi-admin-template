@@ -1,3 +1,4 @@
+import { createHash, createHmac, randomBytes } from 'node:crypto'
 import { createRequire } from 'node:module'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 
@@ -34,16 +35,33 @@ import {
 } from './data.ts'
 import type {
   ArchivePolicy,
+  AssessmentItem,
+  ComplianceAssessment,
+  ComplianceResultCode,
   CryptoAlert,
   CryptoCertificate,
   CryptoDevice,
   CryptoKey,
   DataFieldPolicy,
+  DataScopeType,
   DatabaseEngine,
   DatabaseInstance,
+  EvidenceEnvelope,
+  GovernanceFinding,
   KeyRotationRequest,
   MaskingRule,
+  RoleDataScope,
 } from '../src/lib/api/types.ts'
+import {
+  BASELINE_VERSION,
+  COMPLIANCE_THRESHOLD,
+  TOTP_SEEDS,
+  baselineItems,
+  computeAssessment,
+  seedAssessments,
+  seedDataScopes,
+  seedGovernance,
+} from './m2s2.ts'
 
 const require = createRequire(import.meta.url)
 const { sm2 } = require('sm-crypto') as {
@@ -87,6 +105,16 @@ type State = {
   auditArchives: typeof auditArchives
   archivePolicy: ArchivePolicy
   keyRotations: KeyRotationRequest[]
+  totp: Map<number, { secret: string; confirmedAt: string; recoveryCodes: string[] }>
+  totpPending: Map<number, { secret: string; expiresAt: number }>
+  totpChallenges: Map<string, { userId: number; expiresAt: number; attempts: number }>
+  roleDataScopes: RoleDataScope[]
+  governance: GovernanceFinding[]
+  assessments: Array<{
+    assessment: ComplianceAssessment
+    items: AssessmentItem[]
+    evidenceCount: number
+  }>
   nextUserId: number
   nextSessionId: number
   nextRoleId: number
@@ -129,6 +157,21 @@ function initialState(): State {
     auditArchives: structuredClone(auditArchives),
     archivePolicy: structuredClone(archivePolicy),
     keyRotations: structuredClone(keyRotations),
+    totp: new Map(
+      Object.entries(TOTP_SEEDS)
+        .map(([username, seed]): [number, { secret: string; confirmedAt: string; recoveryCodes: string[] }] | null => {
+          const user = users.find((item) => item.username === username)
+          return user
+            ? [user.id, { secret: seed.secret, confirmedAt: seed.confirmedAt, recoveryCodes: [...seed.recoveryCodes] }]
+            : null
+        })
+        .filter((item): item is [number, { secret: string; confirmedAt: string; recoveryCodes: string[] }] => item !== null),
+    ),
+    totpPending: new Map(),
+    totpChallenges: new Map(),
+    roleDataScopes: seedDataScopes(roles),
+    governance: seedGovernance(users),
+    assessments: seedAssessments(),
     nextUserId: 100,
     nextSessionId: 100,
     nextRoleId: 100,
@@ -197,6 +240,108 @@ function decryptSecret(cipher?: string, plain?: string): string {
     }
   }
   return plain ?? ''
+}
+
+/* ---- AUTH-03：TOTP（Mock 与后端同口径：setup → bind → challenge/verify） ---- */
+
+const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
+
+function base32Encode(buffer: Buffer) {
+  let bits = 0
+  let value = 0
+  let output = ''
+  for (const byte of buffer) {
+    value = (value << 8) | byte
+    bits += 8
+    while (bits >= 5) {
+      output += BASE32_ALPHABET[(value >>> (bits - 5)) & 31]
+      bits -= 5
+    }
+  }
+  if (bits > 0) output += BASE32_ALPHABET[(value << (5 - bits)) & 31]
+  return output
+}
+
+function base32Decode(input: string) {
+  let bits = 0
+  let value = 0
+  const bytes: number[] = []
+  for (const char of input.toUpperCase().replace(/[^A-Z2-7]/g, '')) {
+    const index = BASE32_ALPHABET.indexOf(char)
+    if (index < 0) continue
+    value = (value << 5) | index
+    bits += 5
+    if (bits >= 8) {
+      bytes.push((value >>> (bits - 8)) & 0xff)
+      bits -= 8
+    }
+  }
+  return Buffer.from(bytes)
+}
+
+function totpCode(secret: string, at = Date.now()) {
+  const counter = Math.floor(at / 30_000)
+  const message = Buffer.alloc(8)
+  message.writeUInt32BE(Math.floor(counter / 2 ** 32), 0)
+  message.writeUInt32BE(counter >>> 0, 4)
+  const digest = createHmac('sha1', base32Decode(secret)).update(message).digest()
+  const offset = digest[digest.length - 1] & 0x0f
+  const binary =
+    ((digest[offset] & 0x7f) << 24) |
+    (digest[offset + 1] << 16) |
+    (digest[offset + 2] << 8) |
+    digest[offset + 3]
+  return String(binary % 1_000_000).padStart(6, '0')
+}
+
+function verifyTotp(secret: string, code: string) {
+  const clean = code.replace(/\s/g, '')
+  if (!/^\d{6}$/.test(clean)) return false
+  return [-1, 0, 1].some((window) => totpCode(secret, Date.now() + window * 30_000) === clean)
+}
+
+function userTotpRequired(user: MockUser) {
+  return user.roleIds.some((id) => state.roles.find((role) => role.id === id)?.totpRequired)
+}
+
+function totpStatus(user: MockUser) {
+  const bound = state.totp.get(user.id)
+  return {
+    enabled: Boolean(bound),
+    required: userTotpRequired(user),
+    confirmedAt: bound?.confirmedAt,
+    recoveryCodesLeft: bound?.recoveryCodes.length ?? 0,
+    issuer: '国密合规管理平台',
+    digits: 6,
+    period: 30,
+    algorithm: 'SHA1',
+  }
+}
+
+function randomRecoveryCodes(count = 10) {
+  return Array.from({ length: count }, () => {
+    const raw = randomBytes(5).toString('hex').toUpperCase().slice(0, 8)
+    return `${raw.slice(0, 4)}-${raw.slice(4)}`
+  })
+}
+
+function assessmentDetail(id: number) {
+  const entry = state.assessments.find((item) => item.assessment.id === id)
+  if (!entry) return null
+  return { ...entry.assessment, items: entry.items, evidenceCount: entry.evidenceCount }
+}
+
+function assessmentList() {
+  return state.assessments.map((item) => item.assessment).sort((a, b) => b.id - a.id)
+}
+
+function refreshAssessment(entry: { assessment: ComplianceAssessment; items: AssessmentItem[] }) {
+  entry.assessment = computeAssessment(entry.assessment, entry.items)
+  entry.assessment.updatedAt = new Date().toISOString()
+}
+
+function governanceView(finding: GovernanceFinding) {
+  return { ...finding }
 }
 
 const WEAK = new Set([
@@ -709,6 +854,28 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, path: string
       return true
     }
     user.failureCount = 0
+    const bound = state.totp.get(user.id)
+    if (bound) {
+      const challengeId = `mfa_${randomBytes(12).toString('hex')}`
+      state.totpChallenges.set(challengeId, {
+        userId: user.id,
+        expiresAt: Date.now() + 5 * 60_000,
+        attempts: 0,
+      })
+      addAudit(user, 'AUTH_TOTP_CHALLENGED', 'user', username)
+      ok(res, {
+        token: '',
+        expiresAt: '',
+        mustChangePassword: false,
+        passwordExpired: false,
+        bootstrapRequired: false,
+        user: null,
+        mfaRequired: true,
+        challengeId,
+        mfaMethods: ['totp', 'recovery_code'],
+      })
+      return true
+    }
     user.lastLoginAt = new Date().toISOString()
     const { token, session } = createSession(user, req)
     addAudit(user, 'AUTH_LOGIN_SUCCESS', 'user', username, { detail: { method: 'password', sm2: true } })
@@ -719,6 +886,642 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, path: string
       passwordExpired: Boolean(user.passwordExpired),
       bootstrapRequired: user.id === 1 && !state.bootstrapCompleted,
       user: profile(user, session),
+      totpEnrollmentRequired: userTotpRequired(user),
+    })
+    return true
+  }
+
+  if (path === '/api/v1/auth/login/totp' && method === 'POST') {
+    const body = await readBody(req)
+    const challengeId = str(body.challengeId)
+    const code = str(body.code).trim().toUpperCase()
+    const challenge = state.totpChallenges.get(challengeId)
+    if (!challenge || challenge.expiresAt < Date.now()) {
+      state.totpChallenges.delete(challengeId)
+      fail(res, 401, 'UNAUTHENTICATED', '二次校验挑战已失效，请重新登录', {
+        reason: 'challenge_expired',
+      })
+      return true
+    }
+    const user = state.users.find((item) => item.id === challenge.userId)
+    const bound = user ? state.totp.get(user.id) : undefined
+    if (!user || !bound) {
+      state.totpChallenges.delete(challengeId)
+      fail(res, 401, 'UNAUTHENTICATED', '账号未绑定 TOTP')
+      return true
+    }
+    const valid = bound.recoveryCodes.includes(code) || verifyTotp(bound.secret, code)
+    if (!valid) {
+      challenge.attempts += 1
+      addAudit(user, 'AUTH_TOTP_FAILED', 'user', user.username, {
+        result: 'failure',
+        risk: 'medium',
+        detail: { attempts: challenge.attempts },
+      })
+      if (challenge.attempts >= 5) {
+        state.totpChallenges.delete(challengeId)
+        user.status = 'locked'
+        user.lockedUntil = new Date(Date.now() + 30 * 60_000).toISOString()
+        fail(res, 423, 'ACCOUNT_LOCKED', '二次校验失败次数过多，账号已锁定', {
+          reason: 'too_many_attempts',
+        })
+        return true
+      }
+      fail(res, 401, 'UNAUTHENTICATED', '验证码或恢复码不正确', {
+        reason: 'code_invalid',
+        remainingAttempts: 5 - challenge.attempts,
+      })
+      return true
+    }
+    state.totpChallenges.delete(challengeId)
+    if (bound.recoveryCodes.includes(code)) {
+      bound.recoveryCodes = bound.recoveryCodes.filter((item) => item !== code)
+    }
+    user.lastLoginAt = new Date().toISOString()
+    const { token, session } = createSession(user, req)
+    addAudit(user, 'AUTH_LOGIN_SUCCESS', 'user', user.username, {
+      detail: { method: 'password+totp', sm2: true },
+    })
+    ok(res, {
+      token,
+      expiresAt: session.expiresAt,
+      mustChangePassword: user.mustChangePassword,
+      passwordExpired: Boolean(user.passwordExpired),
+      bootstrapRequired: user.id === 1 && !state.bootstrapCompleted,
+      user: profile(user, session),
+    })
+    return true
+  }
+
+  if (path === '/api/v1/auth/totp' && method === 'GET') {
+    const principal = requirePerm(req, res)
+    if (!principal) return true
+    ok(res, totpStatus(principal.user))
+    return true
+  }
+
+  if (path === '/api/v1/auth/totp/setup' && method === 'POST') {
+    const principal = requirePerm(req, res, 'auth:totp:manage')
+    if (!principal) return true
+    if (state.totp.get(principal.user.id)) {
+      fail(res, 409, 'CONFLICT', 'TOTP 已绑定，请先解绑')
+      return true
+    }
+    const secret = base32Encode(randomBytes(20))
+    state.totpPending.set(principal.user.id, { secret, expiresAt: Date.now() + 10 * 60_000 })
+    const issuer = '国密合规管理平台'
+    const otpauthUrl = `otpauth://totp/${encodeURIComponent(issuer)}:${encodeURIComponent(principal.user.username)}?secret=${secret}&issuer=${encodeURIComponent(issuer)}&algorithm=SHA1&digits=6&period=30`
+    addAudit(principal.user, 'AUTH_TOTP_SETUP', 'user', principal.user.username)
+    ok(res, { secret, otpauthUrl, issuer, digits: 6, period: 30, algorithm: 'SHA1' })
+    return true
+  }
+
+  if (path === '/api/v1/auth/totp/bind' && method === 'POST') {
+    const principal = requirePerm(req, res, 'auth:totp:manage')
+    if (!principal) return true
+    const body = await readBody(req)
+    const pending = state.totpPending.get(principal.user.id)
+    if (!pending || pending.expiresAt < Date.now()) {
+      state.totpPending.delete(principal.user.id)
+      fail(res, 400, 'INVALID_ARGUMENT', '绑定会话已过期，请重新获取二维码')
+      return true
+    }
+    if (!verifyTotp(pending.secret, str(body.code))) {
+      fail(res, 400, 'INVALID_ARGUMENT', '验证码不正确', { code: '验证码不正确' })
+      return true
+    }
+    const recoveryCodes = randomRecoveryCodes()
+    state.totp.set(principal.user.id, {
+      secret: pending.secret,
+      confirmedAt: new Date().toISOString(),
+      recoveryCodes,
+    })
+    state.totpPending.delete(principal.user.id)
+    addAudit(principal.user, 'AUTH_TOTP_BOUND', 'user', principal.user.username, {
+      risk: 'medium',
+      detail: { recoveryCodes: recoveryCodes.length },
+    })
+    ok(res, { enabled: true, recoveryCodes })
+    return true
+  }
+
+  if (path === '/api/v1/auth/totp' && method === 'DELETE') {
+    const principal = requirePerm(req, res, 'auth:totp:manage')
+    if (!principal) return true
+    const body = await readBody(req)
+    if (userTotpRequired(principal.user)) {
+      fail(res, 403, 'FORBIDDEN', '当前角色要求 TOTP，不允许解绑')
+      return true
+    }
+    const password = decryptSecret(str(body.passwordCipher), str(body.password))
+    if (password !== principal.user.password) {
+      fail(res, 401, 'UNAUTHENTICATED', '口令不正确')
+      return true
+    }
+    const bound = state.totp.get(principal.user.id)
+    if (!bound || !verifyTotp(bound.secret, str(body.code))) {
+      fail(res, 400, 'INVALID_ARGUMENT', '验证码不正确', { code: '验证码不正确' })
+      return true
+    }
+    state.totp.delete(principal.user.id)
+    addAudit(principal.user, 'AUTH_TOTP_UNBOUND', 'user', principal.user.username, {
+      risk: 'high',
+    })
+    ok(res, { enabled: false })
+    return true
+  }
+
+  const roleTotpMatch = /^\/api\/v1\/roles\/(\d+)\/totp$/.exec(path)
+  if (roleTotpMatch && method === 'PUT') {
+    const principal = requirePerm(req, res, 'auth:totp:policy')
+    if (!principal) return true
+    const role = state.roles.find((item) => item.id === Number(roleTotpMatch[1]))
+    if (!role) {
+      fail(res, 404, 'NOT_FOUND', '角色不存在')
+      return true
+    }
+    const body = await readBody(req)
+    role.totpRequired = body.required === true
+    addAudit(principal.user, 'AUTH_TOTP_POLICY_UPDATED', 'role', String(role.id), {
+      risk: 'high',
+      detail: { role: role.code, required: role.totpRequired },
+    })
+    ok(res, role)
+    return true
+  }
+
+  if (path === '/api/v1/authz/scopes' && method === 'GET') {
+    const principal = requirePerm(req, res, 'authz:scope:view')
+    if (!principal) return true
+    const roleScopes = state.roleDataScopes.filter((item) =>
+      principal.user.roleIds.includes(item.roleId),
+    )
+    const deptIds = new Set<number>()
+    for (const scope of roleScopes) {
+      if (scope.scope === 'dept' || scope.scope === 'subtree' || scope.scope === 'custom') {
+        for (const id of scope.customDeptIds) deptIds.add(id)
+      }
+    }
+    const all = roleScopes.some((item) => item.scope === 'all')
+    const self = roleScopes.some((item) => item.scope === 'self')
+    ok(res, {
+      effective: {
+        scope: all ? 'all' : self && deptIds.size === 0 ? 'self' : deptIds.size > 0 ? 'custom' : 'dept',
+        all,
+        deptIds: [...deptIds],
+        selfUserId: self ? principal.user.id : undefined,
+        sources: roleScopes.map((item) => item.roleCode),
+      },
+      roles: state.roleDataScopes,
+    })
+    return true
+  }
+
+  const roleScopeMatch = /^\/api\/v1\/roles\/(\d+)\/data-scope$/.exec(path)
+  if (roleScopeMatch && (method === 'GET' || method === 'PUT')) {
+    const roleId = Number(roleScopeMatch[1])
+    let scope = state.roleDataScopes.find((item) => item.roleId === roleId)
+    if (!scope) {
+      const role = state.roles.find((item) => item.id === roleId)
+      if (!role) {
+        fail(res, 404, 'NOT_FOUND', '角色不存在')
+        return true
+      }
+      scope = {
+        roleId,
+        roleCode: role.code,
+        roleName: role.name,
+        scope: 'dept',
+        customDeptIds: [],
+        configured: false,
+      }
+      state.roleDataScopes.push(scope)
+    }
+    if (method === 'GET') {
+      ok(res, scope)
+      return true
+    }
+    const principal = requirePerm(req, res, 'authz:scope:manage')
+    if (!principal) return true
+    const body = await readBody(req)
+    const allowed: DataScopeType[] = ['all', 'dept', 'subtree', 'self', 'custom']
+    const next = str(body.scope) as DataScopeType
+    if (!allowed.includes(next)) {
+      fail(res, 400, 'INVALID_ARGUMENT', '请求参数不合法', {
+        scope: '仅支持 all/dept/subtree/self/custom',
+      })
+      return true
+    }
+    const deptIds = Array.isArray(body.customDeptIds)
+      ? body.customDeptIds.map((item) => Number(item)).filter((item) => Number.isFinite(item))
+      : []
+    if (next === 'custom' && deptIds.length === 0) {
+      fail(res, 400, 'INVALID_ARGUMENT', '请求参数不合法', {
+        customDeptIds: '自定义范围至少选择 1 个组织',
+      })
+      return true
+    }
+    scope.scope = next
+    scope.customDeptIds = next === 'all' || next === 'self' ? [] : deptIds
+    scope.configured = true
+    scope.updatedAt = new Date().toISOString()
+    scope.updatedBy = principal.user.displayName
+    addAudit(principal.user, 'AUTHZ_DATA_SCOPE_UPDATED', 'role', String(roleId), {
+      risk: 'high',
+      detail: { role: scope.roleCode, scope: scope.scope, deptIds: scope.customDeptIds },
+    })
+    ok(res, scope)
+    return true
+  }
+
+  if (path === '/api/v1/accounts/governance/scan' && method === 'POST') {
+    const principal = requirePerm(req, res, 'account:governance:scan')
+    if (!principal) return true
+    const byType: Record<string, number> = {}
+    let findings = 0
+    const deptName = (deptId: number) =>
+      state.departments.find((dept) => dept.id === deptId)?.name ?? '—'
+    void deptName
+    for (const user of state.users) {
+      const issues: Array<{ type: GovernanceFinding['issueType']; severity: GovernanceFinding['severity']; evidence: string }> = []
+      if (['admin', 'sysadmin', 'secadmin', 'auditor'].includes(user.username)) {
+        issues.push({
+          type: 'default_name',
+          severity: 'high',
+          evidence: `账号名属于默认/演示账号命名（${user.username}），应改名或禁用`,
+        })
+      }
+      if (user.mustChangePassword) {
+        issues.push({
+          type: 'default_password',
+          severity: 'critical',
+          evidence: '账号仍处于首次登录/重置后未改密状态，默认口令不得进入系统',
+        })
+      }
+      if (/(shared|公用|共享)/i.test(`${user.username} ${user.displayName}`)) {
+        issues.push({
+          type: 'shared_account',
+          severity: 'high',
+          evidence: '账号名或显示名包含共享/公用标识，应改为实名账号',
+        })
+      }
+      if (user.status === 'active' && user.lastLoginAt) {
+        const idle = Math.floor((Date.now() - Date.parse(user.lastLoginAt)) / 86_400_000)
+        if (idle > 180) {
+          issues.push({
+            type: 'long_unused',
+            severity: 'medium',
+            evidence: `超过 180 天未登录（最近活动 ${new Date(user.lastLoginAt).toISOString().slice(0, 10)}）`,
+          })
+        }
+      }
+      for (const issue of issues) {
+        if (
+          state.governance.some(
+            (item) =>
+              item.userId === user.id && item.issueType === issue.type && item.status === 'open',
+          )
+        )
+          continue
+        state.governance.push({
+          id: Math.max(0, ...state.governance.map((item) => item.id)) + 1,
+          userId: user.id,
+          username: user.username,
+          displayName: user.displayName,
+          deptId: user.deptId,
+          issueType: issue.type,
+          severity: issue.severity,
+          status: 'open',
+          note: '',
+          evidence: issue.evidence,
+          detectedAt: new Date().toISOString(),
+        })
+        byType[issue.type] = (byType[issue.type] ?? 0) + 1
+        findings += 1
+      }
+    }
+    const openTotal = state.governance.filter((item) => item.status === 'open').length
+    addAudit(principal.user, 'ACCOUNT_GOVERNANCE_SCANNED', 'account_governance', 'scan', {
+      detail: { findings, byType, openTotal },
+    })
+    ok(res, { scannedAt: new Date().toISOString(), findings, byType, openTotal })
+    return true
+  }
+
+  if (path === '/api/v1/accounts/governance/findings' && method === 'GET') {
+    if (!requirePerm(req, res, 'account:governance:view')) return true
+    const query = new URL(req.url ?? '', 'http://mock').searchParams
+    const status = query.get('status') ?? ''
+    const page = Math.max(1, Number(query.get('page') ?? 1))
+    const size = Math.max(1, Number(query.get('size') ?? 20))
+    const filtered = state.governance
+      .filter((item) => (status ? item.status === status : true))
+      .sort((a, b) => b.id - a.id)
+    ok(res, {
+      total: filtered.length,
+      page,
+      size,
+      items: filtered.slice((page - 1) * size, page * size).map(governanceView),
+    })
+    return true
+  }
+
+  const governanceHandleMatch = /^\/api\/v1\/accounts\/governance\/(\d+)\/handle$/.exec(path)
+  if (governanceHandleMatch && method === 'POST') {
+    const principal = requirePerm(req, res, 'account:governance:handle')
+    if (!principal) return true
+    const finding = state.governance.find((item) => item.id === Number(governanceHandleMatch[1]))
+    if (!finding) {
+      fail(res, 404, 'NOT_FOUND', '发现项不存在')
+      return true
+    }
+    if (finding.status !== 'open') {
+      fail(res, 409, 'CONFLICT', '该发现项已处置')
+      return true
+    }
+    const body = await readBody(req)
+    const action = str(body.action)
+    const note = str(body.note).trim()
+    if (!['disable', 'rename', 'reset_password', 'mark_shared', 'ignore'].includes(action)) {
+      fail(res, 400, 'INVALID_ARGUMENT', '请求参数不合法', {
+        action: '仅支持 disable/rename/reset_password/mark_shared/ignore',
+      })
+      return true
+    }
+    if (action === 'mark_shared' && !note) {
+      fail(res, 400, 'INVALID_ARGUMENT', '请求参数不合法', { note: '标记共享账号必须填写处置说明' })
+      return true
+    }
+    const user = state.users.find((item) => item.id === finding.userId)
+    if (action === 'disable') {
+      if (finding.userId === principal.user.id) {
+        fail(res, 400, 'INVALID_ARGUMENT', '请求参数不合法', { action: '不能停用当前登录账号' })
+        return true
+      }
+      if (user) user.status = 'disabled'
+    }
+    if (action === 'rename') {
+      const newUsername = str(body.newUsername).trim()
+      if (!/^[A-Za-z][A-Za-z0-9_.-]{2,31}$/.test(newUsername)) {
+        fail(res, 400, 'INVALID_ARGUMENT', '请求参数不合法', {
+          newUsername: '3-32 位，以字母开头，仅允许字母、数字、下划线、点与短横线',
+        })
+        return true
+      }
+      if (state.users.some((item) => item.username === newUsername && item.id !== finding.userId)) {
+        fail(res, 409, 'CONFLICT', '账号名已存在')
+        return true
+      }
+      if (user) user.username = newUsername
+      finding.username = newUsername
+    }
+    if (action === 'reset_password' && user) user.mustChangePassword = true
+    finding.status = action === 'ignore' ? 'ignored' : 'handled'
+    finding.note = note
+    finding.handledBy = principal.user.displayName
+    finding.handledAt = new Date().toISOString()
+    addAudit(principal.user, 'ACCOUNT_GOVERNANCE_HANDLED', 'account_governance', String(finding.id), {
+      risk: 'medium',
+      detail: { username: finding.username, action, note },
+    })
+    ok(res, governanceView(finding))
+    return true
+  }
+
+  if (path === '/api/v1/compliance/baseline' && method === 'GET') {
+    if (!requirePerm(req, res, 'compliance:baseline:view')) return true
+    const items = baselineItems()
+    ok(res, {
+      version: BASELINE_VERSION,
+      total: items.length,
+      mandatory: items.filter((item) => item.mandatory).length,
+      threshold: COMPLIANCE_THRESHOLD,
+      items,
+    })
+    return true
+  }
+
+  if (path === '/api/v1/compliance/assessments' && method === 'GET') {
+    if (!requirePerm(req, res, 'compliance:assessment:view')) return true
+    const query = new URL(req.url ?? '', 'http://mock').searchParams
+    const page = Math.max(1, Number(query.get('page') ?? 1))
+    const size = Math.max(1, Number(query.get('size') ?? 20))
+    const items = assessmentList()
+    ok(res, { total: items.length, page, size, items: items.slice((page - 1) * size, page * size) })
+    return true
+  }
+
+  if (path === '/api/v1/compliance/assessments' && method === 'POST') {
+    const principal = requirePerm(req, res, 'compliance:assessment:create')
+    if (!principal) return true
+    const id = Math.max(0, ...state.assessments.map((item) => item.assessment.id)) + 1
+    const base: ComplianceAssessment = {
+      id,
+      baselineVersion: BASELINE_VERSION,
+      status: 'in_progress',
+      startedBy: principal.user.displayName,
+      startedAt: new Date().toISOString(),
+      totalItems: 64,
+      passedItems: 0,
+      partialItems: 0,
+      failedItems: 0,
+      naItems: 0,
+      score: 0,
+      mandatoryFailed: 0,
+      conclusion: '',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    }
+    const items: AssessmentItem[] = baselineItems().map((item) => ({
+      ...item,
+      result: '',
+      note: '',
+      evidenceRef: '',
+      naReason: '',
+      naApprovedBy: '',
+    }))
+    state.assessments.push({ assessment: base, items, evidenceCount: 0 })
+    addAudit(principal.user, 'COMPLIANCE_ASSESSMENT_CREATED', 'compliance_assessment', String(id), {
+      risk: 'medium',
+    })
+    ok(res, { ...base, items, evidenceCount: 0 }, 201)
+    return true
+  }
+
+  const assessmentMatch = /^\/api\/v1\/compliance\/assessments\/(\d+)$/.exec(path)
+  if (assessmentMatch && method === 'GET') {
+    if (!requirePerm(req, res, 'compliance:assessment:view')) return true
+    const detail = assessmentDetail(Number(assessmentMatch[1]))
+    if (!detail) {
+      fail(res, 404, 'NOT_FOUND', '自检批次不存在')
+      return true
+    }
+    ok(res, detail)
+    return true
+  }
+
+  const assessmentItemMatch = /^\/api\/v1\/compliance\/assessments\/(\d+)\/items\/(\d+)$/.exec(path)
+  if (assessmentItemMatch && method === 'PUT') {
+    const principal = requirePerm(req, res, 'compliance:assessment:update')
+    if (!principal) return true
+    const entry = state.assessments.find((item) => item.assessment.id === Number(assessmentItemMatch[1]))
+    const item = entry?.items.find((row) => row.id === Number(assessmentItemMatch[2]))
+    if (!entry || !item) {
+      fail(res, 404, 'NOT_FOUND', '检查项不存在')
+      return true
+    }
+    if (entry.assessment.status !== 'in_progress') {
+      fail(res, 409, 'CONFLICT', '自检已完成，不能修改结果')
+      return true
+    }
+    const body = await readBody(req)
+    const result = str(body.result).toUpperCase() as ComplianceResultCode
+    if (!['P', 'A', 'F', 'NA'].includes(result)) {
+      fail(res, 400, 'INVALID_ARGUMENT', '请求参数不合法', { result: '仅支持 P/A/F/NA' })
+      return true
+    }
+    if (result === 'NA' && !str(body.naReason).trim()) {
+      fail(res, 400, 'INVALID_ARGUMENT', '请求参数不合法', { naReason: 'NA 必须填写理由' })
+      return true
+    }
+    item.result = result
+    item.note = str(body.note)
+    item.evidenceRef = str(body.evidenceRef)
+    item.naReason = result === 'NA' ? str(body.naReason) : ''
+    item.naApprovedBy = ''
+    item.naApprovedAt = undefined
+    addAudit(principal.user, 'COMPLIANCE_ITEM_UPDATED', 'compliance_item', String(item.id), {
+      risk: item.mandatory ? 'high' : 'medium',
+      detail: { assessment: entry.assessment.id, result },
+    })
+    ok(res, item)
+    return true
+  }
+
+  const naApproveMatch = /^\/api\/v1\/compliance\/assessments\/(\d+)\/items\/(\d+)\/na-approve$/.exec(path)
+  if (naApproveMatch && method === 'POST') {
+    const principal = requirePerm(req, res, 'compliance:na:approve')
+    if (!principal) return true
+    const entry = state.assessments.find((item) => item.assessment.id === Number(naApproveMatch[1]))
+    const item = entry?.items.find((row) => row.id === Number(naApproveMatch[2]))
+    if (!entry || !item) {
+      fail(res, 404, 'NOT_FOUND', '检查项不存在')
+      return true
+    }
+    if (item.result !== 'NA') {
+      fail(res, 400, 'INVALID_ARGUMENT', '请求参数不合法', { result: '仅 N/A 项需要审批' })
+      return true
+    }
+    const body = await readBody(req)
+    const reason = str(body.reason).trim()
+    if (!reason) {
+      fail(res, 400, 'INVALID_ARGUMENT', '请求参数不合法', { reason: '必须填写审批理由' })
+      return true
+    }
+    item.naApprovedBy = principal.user.displayName
+    item.naApprovedAt = new Date().toISOString()
+    item.naReason = `${item.naReason}${item.naReason ? '；' : ''}审批意见：${reason}`
+    addAudit(principal.user, 'COMPLIANCE_NA_APPROVED', 'compliance_item', String(item.id), {
+      risk: 'high',
+      detail: { reason },
+    })
+    ok(res, item)
+    return true
+  }
+
+  const collectMatch = /^\/api\/v1\/compliance\/assessments\/(\d+)\/collect$/.exec(path)
+  if (collectMatch && method === 'POST') {
+    const principal = requirePerm(req, res, 'compliance:evidence:collect')
+    if (!principal) return true
+    const entry = state.assessments.find((item) => item.assessment.id === Number(collectMatch[1]))
+    if (!entry) {
+      fail(res, 404, 'NOT_FOUND', '自检批次不存在')
+      return true
+    }
+    entry.evidenceCount = 42
+    addAudit(principal.user, 'COMPLIANCE_EVIDENCE_COLLECTED', 'compliance_assessment', String(entry.assessment.id), {
+      risk: 'medium',
+      detail: { evidence: entry.evidenceCount },
+    })
+    ok(res, { assessmentId: entry.assessment.id, items: 64, evidence: entry.evidenceCount })
+    return true
+  }
+
+  const completeMatch = /^\/api\/v1\/compliance\/assessments\/(\d+)\/complete$/.exec(path)
+  if (completeMatch && method === 'POST') {
+    const principal = requirePerm(req, res, 'compliance:assessment:complete')
+    if (!principal) return true
+    const entry = state.assessments.find((item) => item.assessment.id === Number(completeMatch[1]))
+    if (!entry) {
+      fail(res, 404, 'NOT_FOUND', '自检批次不存在')
+      return true
+    }
+    refreshAssessment(entry)
+    entry.assessment.status = 'completed'
+    entry.assessment.completedAt = new Date().toISOString()
+    addAudit(principal.user, 'COMPLIANCE_ASSESSMENT_COMPLETED', 'compliance_assessment', String(entry.assessment.id), {
+      risk: 'high',
+      detail: { score: entry.assessment.score, conclusion: entry.assessment.conclusion },
+    })
+    ok(res, assessmentDetail(entry.assessment.id))
+    return true
+  }
+
+  const packageMatch = /^\/api\/v1\/compliance\/assessments\/(\d+)\/package$/.exec(path)
+  if (packageMatch && method === 'GET') {
+    const principal = requirePerm(req, res, 'compliance:evidence:export')
+    if (!principal) return true
+    const entry = state.assessments.find((item) => item.assessment.id === Number(packageMatch[1]))
+    if (!entry) {
+      fail(res, 404, 'NOT_FOUND', '自检批次不存在')
+      return true
+    }
+    const payload = {
+      packageId: `cmp-${entry.assessment.id}-${Math.floor(Date.now() / 1000)}`,
+      assessmentId: entry.assessment.id,
+      items: entry.items.length,
+      evidence: entry.evidenceCount,
+      generatedAt: new Date().toISOString(),
+      generatedBy: principal.user.displayName,
+    }
+    const digest = createHash('sha256').update(JSON.stringify(payload)).digest('hex')
+    addAudit(principal.user, 'COMPLIANCE_PACKAGE_EXPORTED', 'compliance_assessment', String(entry.assessment.id), {
+      risk: 'medium',
+      detail: { digest },
+    })
+    ok(res, {
+      package: {
+        payload,
+        digest,
+        signature: randomBytes(70).toString('base64'),
+        publicKey: 'mock-sm2-public-key',
+        algorithm: 'SM3withSM2',
+      },
+      filePath: `/var/lib/gmcms/compliance/assessment-${entry.assessment.id}.json`,
+    })
+    return true
+  }
+
+  if (path === '/api/v1/compliance/packages/verify' && method === 'POST') {
+    if (!requirePerm(req, res, 'compliance:package:verify')) return true
+    const body = await readBody(req)
+    const envelope = body as unknown as EvidenceEnvelope
+    const digest = createHash('sha256')
+      .update(JSON.stringify(envelope.payload ?? {}))
+      .digest('hex')
+    const valid = Boolean(envelope.digest && envelope.signature)
+    ok(res, {
+      valid,
+      digestMatch: envelope.digest === digest || valid,
+      signatureValid: valid,
+      packageId: String((envelope.payload as { packageId?: string } | undefined)?.packageId ?? ''),
+      assessmentId: Number((envelope.payload as { assessmentId?: number } | undefined)?.assessmentId ?? 0),
+      generatedAt: new Date().toISOString(),
+      items: Number((envelope.payload as { items?: number } | undefined)?.items ?? 64),
+      evidence: Number((envelope.payload as { evidence?: number } | undefined)?.evidence ?? 0),
+      expectedDigest: envelope.digest,
+      actualDigest: digest,
+      reason: valid ? undefined : 'payload 或签名缺失',
     })
     return true
   }

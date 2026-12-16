@@ -17,6 +17,7 @@ type AuthState = {
   booted: boolean
   boot: () => Promise<void>
   signIn: (username: string, password: string, allowPlaintext?: boolean) => Promise<LoginResult>
+  completeMfa: (result: LoginResult) => void
   signOut: (options?: { silent?: boolean }) => Promise<void>
   refreshProfile: () => Promise<Profile | null>
   replaceProfile: (profile: Profile) => void
@@ -61,6 +62,23 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   signIn: async (username, password, allowPlaintext = false) => {
     const payload = await passwordPayload(password, allowPlaintext)
     const result = await api.auth.login({ username, ...payload })
+    if (result.mfaRequired) return result
+    setToken(result.token)
+    if (result.user) {
+      set({
+        status: 'authenticated',
+        profile: result.user,
+        expiresAt: result.expiresAt,
+        loginAt: Date.now(),
+        lastActivityAt: Date.now(),
+        booted: true,
+      })
+    }
+    return result
+  },
+
+  completeMfa: (result) => {
+    if (!result.token || !result.user) return
     setToken(result.token)
     set({
       status: 'authenticated',
@@ -70,7 +88,6 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       lastActivityAt: Date.now(),
       booted: true,
     })
-    return result
   },
 
   signOut: async (options) => {
