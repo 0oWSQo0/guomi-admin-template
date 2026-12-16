@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"strconv"
 	"strings"
 
@@ -32,11 +33,15 @@ func systemDefaultLayout() map[string]any {
 }
 
 // LayoutBootstrap is delivered on login and by GET /api/v1/layout/bootstrap.
+// Layout is the effective merged view; UserLayer is only the user's own
+// incremental override (never the whole snapshot), so later role changes keep
+// applying to fields the user did not customise.
 type LayoutBootstrap struct {
-	Layout  map[string]any `json:"layout"`
-	Version string         `json:"version"`
-	ETag    string         `json:"etag"`
-	Sources []string       `json:"sources"`
+	Layout    map[string]any `json:"layout"`
+	UserLayer map[string]any `json:"userLayer"`
+	Version   string         `json:"version"`
+	ETag      string         `json:"etag"`
+	Sources   []string       `json:"sources"`
 }
 
 func deepMerge(dst, src map[string]any) {
@@ -79,6 +84,106 @@ func decodeLayout(raw string) (map[string]any, error) {
 	return m, nil
 }
 
+// normalizeLayout round-trips through JSON so int/float64 comparisons are
+// stable between seeded defaults and decoded request bodies.
+func normalizeLayout(m map[string]any) map[string]any {
+	raw, err := json.Marshal(m)
+	if err != nil {
+		return m
+	}
+	var out map[string]any
+	if err := json.Unmarshal(raw, &out); err != nil || out == nil {
+		return map[string]any{}
+	}
+	return out
+}
+
+func flattenLayout(prefix string, v any, out map[string]any) {
+	if m, ok := v.(map[string]any); ok {
+		for k, child := range m {
+			next := k
+			if prefix != "" {
+				next = prefix + "." + k
+			}
+			flattenLayout(next, child, out)
+		}
+		return
+	}
+	if prefix != "" {
+		out[prefix] = v
+	}
+}
+
+func unflattenLayout(flat map[string]any) map[string]any {
+	out := map[string]any{}
+	for path, value := range flat {
+		parts := strings.Split(path, ".")
+		cursor := out
+		for i, part := range parts {
+			if i == len(parts)-1 {
+				cursor[part] = value
+				break
+			}
+			next, ok := cursor[part].(map[string]any)
+			if !ok {
+				next = map[string]any{}
+				cursor[part] = next
+			}
+			cursor = next
+		}
+	}
+	return out
+}
+
+// layoutDiff keeps only leaf values supplied by the caller that differ from the
+// role/system base. A client may therefore PUT its whole snapshot and the
+// server still stores a true incremental user layer.
+func layoutDiff(base, submitted map[string]any) map[string]any {
+	flatBase := map[string]any{}
+	flattenLayout("", normalizeLayout(base), flatBase)
+	flatPatch := map[string]any{}
+	flattenLayout("", normalizeLayout(submitted), flatPatch)
+	diff := map[string]any{}
+	for path, value := range flatPatch {
+		if baseValue, ok := flatBase[path]; ok && reflect.DeepEqual(baseValue, value) {
+			continue
+		}
+		diff[path] = value
+	}
+	return unflattenLayout(diff)
+}
+
+// layoutBaseForUser merges only the system baseline and role defaults.
+func (l *Logic) layoutBaseForUser(ctx context.Context, userID int64) (map[string]any, []string, error) {
+	store, err := l.MustStore()
+	if err != nil {
+		return nil, nil, errcode.InstallRequired
+	}
+	roles, err := store.UserRoles(ctx, userID)
+	if err != nil {
+		return nil, nil, errcode.Internal.Wrap(err)
+	}
+	roleIDs := make([]int64, 0, len(roles))
+	for _, r := range roles {
+		roleIDs = append(roleIDs, r.ID)
+	}
+	base := systemDefaultLayout()
+	sources := []string{consts.LayoutSourceSystem}
+	roleLayouts, err := store.RoleLayoutsByIDs(ctx, roleIDs)
+	if err != nil {
+		return nil, nil, errcode.Internal.Wrap(err)
+	}
+	for _, rl := range roleLayouts {
+		patch, err := decodeLayout(rl.Layout)
+		if err != nil {
+			return nil, nil, err
+		}
+		deepMerge(base, patch)
+		sources = append(sources, fmt.Sprintf("role:%d", rl.RoleID))
+	}
+	return base, sources, nil
+}
+
 // LayoutBootstrapForUser merges system > role > user preferences.
 func (l *Logic) LayoutBootstrapForUser(ctx context.Context, userID int64) (*LayoutBootstrap, error) {
 	store, err := l.MustStore()
@@ -92,38 +197,25 @@ func (l *Logic) LayoutBootstrapForUser(ctx context.Context, userID int64) (*Layo
 	if user == nil {
 		return nil, errcode.NotFound
 	}
-	roles, err := store.UserRoles(ctx, userID)
+	base, sources, err := l.layoutBaseForUser(ctx, userID)
 	if err != nil {
-		return nil, errcode.Internal.Wrap(err)
+		return nil, err
 	}
-	roleIDs := make([]int64, 0, len(roles))
-	for _, r := range roles {
-		roleIDs = append(roleIDs, r.ID)
-	}
-	merged := systemDefaultLayout()
-	sources := []string{consts.LayoutSourceSystem}
-	roleLayouts, err := store.RoleLayoutsByIDs(ctx, roleIDs)
-	if err != nil {
-		return nil, errcode.Internal.Wrap(err)
-	}
-	for _, rl := range roleLayouts {
-		patch, err := decodeLayout(rl.Layout)
-		if err != nil {
-			return nil, err
-		}
-		deepMerge(merged, patch)
-		sources = append(sources, fmt.Sprintf("role:%d", rl.RoleID))
-	}
+	userLayer := map[string]any{}
 	if ul, err := store.UserLayout(ctx, userID); err != nil {
 		return nil, errcode.Internal.Wrap(err)
 	} else if ul != nil {
-		patch, err := decodeLayout(ul.Preferences)
+		stored, err := decodeLayout(ul.Preferences)
 		if err != nil {
 			return nil, err
 		}
-		deepMerge(merged, patch)
+		// Heal legacy rows that persisted a whole snapshot: only differences
+		// from the current base are treated as user intent.
+		userLayer = layoutDiff(base, stored)
 		sources = append(sources, consts.LayoutSourceUser)
 	}
+	merged := copyMap(base)
+	deepMerge(merged, userLayer)
 	// Watermark is mandatory and can never be switched off client-side.
 	wm, _ := merged["watermark"].(map[string]any)
 	if wm == nil {
@@ -138,7 +230,8 @@ func (l *Logic) LayoutBootstrapForUser(ctx context.Context, userID int64) (*Layo
 	}
 	sum := sha256.Sum256(raw)
 	version := hex.EncodeToString(sum[:8])
-	return &LayoutBootstrap{Layout: merged, Version: version, ETag: `"` + version + `"`, Sources: sources}, nil
+	return &LayoutBootstrap{Layout: merged, UserLayer: userLayer, Version: version,
+		ETag: `"` + version + `"`, Sources: sources}, nil
 }
 
 func layoutNumber(v any) (float64, bool) {
@@ -237,7 +330,7 @@ func validateLayoutPatch(m map[string]any) error {
 	return nil
 }
 
-// UpdateMyLayout stores the caller's preference fragment.
+// UpdateMyLayout stores the caller's incremental preference fragment.
 func (l *Logic) UpdateMyLayout(ctx context.Context, p *authctx.Principal, patch map[string]any) (*LayoutBootstrap, error) {
 	store, err := l.MustStore()
 	if err != nil {
@@ -246,18 +339,35 @@ func (l *Logic) UpdateMyLayout(ctx context.Context, p *authctx.Principal, patch 
 	if err := validateLayoutPatch(patch); err != nil {
 		return nil, err
 	}
-	raw, err := json.Marshal(patch)
-	if err != nil {
-		return nil, errcode.Internal.Wrap(err)
+	// userCanDisable is server-managed and must not become a stored override.
+	if wm, ok := patch["watermark"].(map[string]any); ok {
+		delete(wm, "userCanDisable")
 	}
-	if err := store.Tx(ctx, func(q dao.Querier) error {
-		_, err := store.PutUserLayout(ctx, q, p.UserID, string(raw), p.Username, Now())
-		return err
-	}); err != nil {
-		return nil, errcode.Internal.Wrap(err)
+	base, _, err := l.layoutBaseForUser(ctx, p.UserID)
+	if err != nil {
+		return nil, err
+	}
+	layer := layoutDiff(base, patch)
+	var raw []byte
+	if len(layer) == 0 {
+		if err := store.DeleteUserLayout(ctx, store.DB, p.UserID); err != nil {
+			return nil, errcode.Internal.Wrap(err)
+		}
+		raw = []byte("{}")
+	} else {
+		raw, err = json.Marshal(layer)
+		if err != nil {
+			return nil, errcode.Internal.Wrap(err)
+		}
+		if err := store.Tx(ctx, func(q dao.Querier) error {
+			_, err := store.PutUserLayout(ctx, q, p.UserID, string(raw), p.Username, Now())
+			return err
+		}); err != nil {
+			return nil, errcode.Internal.Wrap(err)
+		}
 	}
 	ev := event(consts.ActionLayoutUpdated, "user_layout", idStr(p.UserID))
-	ev.Detail = map[string]any{"scope": "user", "layout": json.RawMessage(raw)}
+	ev.Detail = map[string]any{"scope": "user", "userLayer": json.RawMessage(raw)}
 	l.record(ctx, ev)
 	return l.LayoutBootstrapForUser(ctx, p.UserID)
 }

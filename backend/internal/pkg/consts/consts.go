@@ -320,6 +320,7 @@ const (
 
 	ActionBusinessInitStep = "SYS_BUSINESS_INIT_STEP"
 	ActionBusinessInitDone = "SYS_BUSINESS_INIT_COMPLETED"
+	ActionDemoSeeded       = "SYS_DEMO_ACCOUNTS_SEEDED"
 )
 
 // Export, watermark and business-init enumerations.

@@ -68,7 +68,9 @@ func IsDuplicate(err error) bool {
 
 func scanUser(rec gdb.Record) (*entity.User, error) {
 	if rec.IsEmpty() {
-		return nil, sql.ErrNoRows
+		// A missing username is a normal lookup outcome (login must answer 401,
+		// not 500). Callers detect absence via a nil user.
+		return nil, nil
 	}
 	var u entity.User
 	if err := rec.Struct(&u); err != nil {

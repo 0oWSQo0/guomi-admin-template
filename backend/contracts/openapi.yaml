@@ -1416,9 +1416,11 @@ paths:
       responses:
         "201": {description: OK}
     get:
-      summary: 导出申请列表
+      summary: 导出申请列表（支持 mine=1 与 owner 过滤，分页总数同步过滤）
       parameters:
         - {name: status, in: query, schema: {type: string, enum: [pending, approved, rejected, downloaded, expired]}}
+        - {name: mine, in: query, description: 仅查看本人申请，审批人也可用, schema: {type: string, enum: ["1", "0"]}}
+        - {name: owner, in: query, description: 按申请人过滤，仅审批人可用, schema: {type: string}}
         - {name: page, in: query, schema: {type: integer}}
         - {name: pageSize, in: query, schema: {type: integer}}
       responses:
@@ -1696,7 +1698,10 @@ paths:
   # ---- M2-S3: P-09 layout delivery ----
   /api/v1/layout/bootstrap:
     get:
-      summary: 合并后的布局（系统>角色>用户）与 ETag，支持 If-None-Match 304
+      summary: 合并后的布局（系统 → 角色 → 用户）与 ETag，支持 If-None-Match 304
+      description: |
+        layout 为合并结果；userLayer 仅包含用户增量覆盖字段
+        （watermark 强制开启且 userCanDisable=false）。
       responses:
         "200": {description: OK}
         "304": {description: Not Modified}

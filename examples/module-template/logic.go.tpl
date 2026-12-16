@@ -2,6 +2,7 @@ package logic
 
 import (
 	"context"
+	"strings"
 
 	"gmcms.local/server/internal/pkg/authctx"
 	"gmcms.local/server/internal/pkg/consts"
@@ -40,12 +41,26 @@ func (l *Logic) Create__Module__Record(ctx context.Context, p *authctx.Principal
 	if _, err := l.MustStore(); err != nil {
 		return nil, errcode.InstallRequired
 	}
-	if in.Title == "" {
-		return nil, errcode.InvalidArgument.WithDetails(map[string]string{"title": "不能为空"})
+	if err := validate__Module__RecordInput(in); err != nil {
+		return nil, err
 	}
 	// TODO: 字段加密（cryptosvc.PurposeFieldEncrypt）→ dao 插入 → 返回脱敏视图。
-	ev := event(consts.ActionUserCreated, "__module___record", "")
+	ev := event(consts.Action__Module__RecordCreated, "__module___record", "")
 	ev.Detail = map[string]any{"title": in.Title, "actor": p.Username}
 	l.record(ctx, ev)
 	return &__Module__RecordView{Title: in.Title, Note: in.Note}, nil
+}
+
+// validate__Module__RecordInput is pure and covered by logic_test.go.tpl.
+func validate__Module__RecordInput(in __Module__RecordInput) error {
+	if strings.TrimSpace(in.Title) == "" {
+		return errcode.InvalidArgument.WithDetails(map[string]string{"title": "不能为空"})
+	}
+	if len(in.Title) > 128 {
+		return errcode.InvalidArgument.WithDetails(map[string]string{"title": "不超过 128 字符"})
+	}
+	if len(in.Note) > 512 {
+		return errcode.InvalidArgument.WithDetails(map[string]string{"note": "不超过 512 字符"})
+	}
+	return nil
 }

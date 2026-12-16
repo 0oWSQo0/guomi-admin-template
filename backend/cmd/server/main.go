@@ -61,11 +61,13 @@ func run(args []string) error {
 		return dataEncrypt(args)
 	case "compliance-verify":
 		return complianceVerify(args)
+	case "seed-demo":
+		return seedDemo(args)
 	case "version":
 		fmt.Printf("gm_cms %s (schema %s)\n", app.Version, migrations.CurrentVersion())
 		return nil
 	default:
-		return fmt.Errorf("未知命令 %q，可用命令: serve|migrate|install-token|audit-verify|audit-archive|crypto-status|crypto-rotate|data-encrypt|compliance-verify|version", command)
+		return fmt.Errorf("未知命令 %q，可用命令: serve|migrate|install-token|audit-verify|audit-archive|crypto-status|crypto-rotate|data-encrypt|compliance-verify|seed-demo|version", command)
 	}
 }
 
@@ -493,6 +495,31 @@ func cryptoStatus(args []string) error {
 	}
 	raw, _ := json.MarshalIndent(crypto.Health(), "", "  ")
 	fmt.Println(string(raw))
+	return nil
+}
+
+func seedDemo(args []string) error {
+	fs := flag.NewFlagSet("seed-demo", flag.ExitOnError)
+	force := fs.Bool("force", false, "允许在生产环境执行（不推荐）")
+	cfg, err := loadConfig(fs, args)
+	if err != nil {
+		return err
+	}
+	initLogger(cfg.Log.Level)
+	if cfg.Server.Env == "production" && !*force {
+		return errors.New("生产环境禁止写入演示账号；如确需演示请显式加 -force")
+	}
+	_, l, err := openInstalledLogic(cfg)
+	if err != nil {
+		return err
+	}
+	accounts, err := l.SeedDemoAccounts(context.Background())
+	if err != nil {
+		return err
+	}
+	raw, _ := json.MarshalIndent(accounts, "", "  ")
+	fmt.Println(string(raw))
+	fmt.Printf("演示口令: %s（仅用于演示环境，请勿用于生产）\n", logic.DemoPassword)
 	return nil
 }
 

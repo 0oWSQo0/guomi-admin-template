@@ -228,16 +228,24 @@ func ptrExportView(r entity.ExportRequest) *ExportRequestView {
 	return &v
 }
 
-// ListExportRequests lists requests. Approvers see every request; other users
-// see only their own.
-func (l *Logic) ListExportRequests(ctx context.Context, p *authctx.Principal, status string, page, size int) (*exportRequestList, error) {
+// ListExportRequests lists requests. Approvers see every request unless they
+// ask for mine=1; non-approvers are always restricted to their own requests.
+func (l *Logic) ListExportRequests(ctx context.Context, p *authctx.Principal, status, owner string, mine bool, page, size int) (*exportRequestList, error) {
 	store, err := l.MustStore()
 	if err != nil {
 		return nil, errcode.InstallRequired
 	}
 	offset, limit := normalizePage(page, size)
 	f := dao.ExportFilter{Status: status, Offset: offset, Limit: limit}
-	if !p.Has(consts.PermExportRequestApprove) {
+	switch {
+	case mine:
+		f.RequestedBy = p.Username
+	case strings.TrimSpace(owner) != "":
+		if !p.Has(consts.PermExportRequestApprove) {
+			return nil, errcode.PermissionDenied
+		}
+		f.RequestedBy = strings.TrimSpace(owner)
+	case !p.Has(consts.PermExportRequestApprove):
 		f.RequestedBy = p.Username
 	}
 	rows, total, err := store.ListExportRequests(ctx, f)

@@ -37,13 +37,9 @@ func Registration() Descriptor {
 			"__domain__:record:approve",
 		},
 		Routes: []Route{
-			{Method: "GET", Pattern: "/api/v1/__module__/records", Permission: "__domain__:record:view"},
+			{Method: "GET", Pattern: "/api/v1/__module__/records", Permission: "__domain__:record:list"},
 			{Method: "POST", Pattern: "/api/v1/__module__/records", Permission: "__domain__:record:create"},
-			{Method: "PUT", Pattern: "/api/v1/__module__/records/{id}", Permission: "__domain__:record:update"},
-			{Method: "DELETE", Pattern: "/api/v1/__module__/records/{id}", Permission: "__domain__:record:delete"},
-			{Method: "POST", Pattern: "/api/v1/__module__/records/{id}/approve", Permission: "__domain__:record:approve"},
-			{Method: "POST", Pattern: "/api/v1/__module__/records/imports", Permission: "__domain__:record:import"},
-			{Method: "GET", Pattern: "/api/v1/__module__/records/export", Permission: "__domain__:record:export"},
+			// TODO: 详情/编辑/删除/审批/导入/导出
 		},
 		Menus: []Menu{
 			{Code: "__module__", Name: "__module__ 模块", Path: "/__module__"},

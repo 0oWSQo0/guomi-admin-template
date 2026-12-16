@@ -58,6 +58,7 @@ func (h *Handler) ListExportRequests(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	result, err := h.L.ListExportRequests(h.ctx(r), p, strings.TrimSpace(r.URL.Query().Get("status")),
+		strings.TrimSpace(r.URL.Query().Get("owner")), queryBool(r, "mine"),
 		queryInt(r, "page", 1), queryInt(r, "pageSize", 20))
 	if err != nil {
 		httpx.Error(w, r, err)

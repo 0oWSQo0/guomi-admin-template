@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"gmcms.local/server/internal/logic"
 )
 
 type m2s3InitStep struct {
@@ -64,10 +66,11 @@ type m2s3Export struct {
 }
 
 type m2s3Layout struct {
-	Layout  map[string]any `json:"layout"`
-	Version string         `json:"version"`
-	ETag    string         `json:"etag"`
-	Sources []string       `json:"sources"`
+	Layout    map[string]any `json:"layout"`
+	UserLayer map[string]any `json:"userLayer"`
+	Version   string         `json:"version"`
+	ETag      string         `json:"etag"`
+	Sources   []string       `json:"sources"`
 }
 
 type m2s3Watermark struct {
@@ -294,6 +297,25 @@ func TestM2S3SQLiteProfile(t *testing.T) {
 		t.Fatal("导出申请、审批与下载必须全程审计")
 	}
 
+	// SYS-03 regression: mine/owner filters must change the paginated total,
+	// not just the visible page.
+	type exportList struct {
+		Total int          `json:"total"`
+		Items []m2s3Export `json:"items"`
+	}
+	mineAdmin := decode[exportList](t, h.must("GET", "/api/v1/export-requests?mine=1&pageSize=1", admin, nil, http.StatusOK).Data)
+	if mineAdmin.Total != 1 || len(mineAdmin.Items) != 1 {
+		t.Fatalf("mine=1 应只返回本人申请且总数一致: %+v", mineAdmin)
+	}
+	mineSec := decode[exportList](t, h.must("GET", "/api/v1/export-requests?mine=1&pageSize=1", sec, nil, http.StatusOK).Data)
+	if mineSec.Total != 0 {
+		t.Fatalf("安全管理员 mine=1 不应看到他人申请: %+v", mineSec)
+	}
+	ownerFilter := decode[exportList](t, h.must("GET", "/api/v1/export-requests?owner=admin&pageSize=1", sec, nil, http.StatusOK).Data)
+	if ownerFilter.Total != 1 {
+		t.Fatalf("owner 过滤总数异常: %+v", ownerFilter)
+	}
+
 	// P-01: watermark is mandatory and scoped by permission code.
 	eff := decode[m2s3Watermark](t, h.must("GET", "/api/v1/watermark/effective", admin, nil, http.StatusOK).Data)
 	if !eff.Enabled || !eff.Enforced || eff.UserCanDisable || !eff.ExportForced || len(eff.Matched) == 0 {
@@ -325,15 +347,14 @@ func TestM2S3SQLiteProfile(t *testing.T) {
 	if override.Layout["density"] != "compact" || !containsString(override.Sources, "user") {
 		t.Fatalf("用户布局未合并: %+v", override)
 	}
+	if override.UserLayer["density"] != "compact" {
+		t.Fatalf("userLayer 应只保存用户增量: %+v", override.UserLayer)
+	}
 	_, disableWM := h.call("PUT", "/api/v1/layout/me", admin, map[string]any{
 		"layout": map[string]any{"watermark": map[string]any{"enabled": false}},
 	})
 	if disableWM.Code != "INVALID_ARGUMENT" {
 		t.Fatalf("用户不得关闭水印，实际 %s", disableWM.Code)
-	}
-	reset := decode[m2s3Layout](t, h.must("DELETE", "/api/v1/layout/me", admin, nil, http.StatusOK).Data)
-	if reset.Layout["density"] != "comfortable" {
-		t.Fatalf("恢复默认应回到角色/系统默认: %+v", reset.Layout)
 	}
 	var adminRoleID int64
 	for _, r := range roles {
@@ -341,12 +362,21 @@ func TestM2S3SQLiteProfile(t *testing.T) {
 			adminRoleID = r.ID
 		}
 	}
+	// Role changes must still reach fields the user did not customise.
 	h.must("PUT", fmt.Sprintf("/api/v1/roles/%d/layout", adminRoleID), admin, map[string]any{
 		"layout": map[string]any{"motion": "off"},
 	}, http.StatusOK)
 	boot2 := decode[m2s3Layout](t, h.must("GET", "/api/v1/layout/bootstrap", admin, nil, http.StatusOK).Data)
-	if boot2.Layout["motion"] != "off" || !containsString(boot2.Sources, fmt.Sprintf("role:%d", adminRoleID)) {
-		t.Fatalf("角色默认布局未生效: %+v", boot2)
+	if boot2.Layout["motion"] != "off" || boot2.Layout["density"] != "compact" ||
+		!containsString(boot2.Sources, fmt.Sprintf("role:%d", adminRoleID)) {
+		t.Fatalf("角色默认应只覆盖用户未自定义字段: %+v", boot2)
+	}
+	if _, ok := boot2.UserLayer["motion"]; ok {
+		t.Fatalf("userLayer 不应包含未自定义的 motion: %+v", boot2.UserLayer)
+	}
+	reset := decode[m2s3Layout](t, h.must("DELETE", "/api/v1/layout/me", admin, nil, http.StatusOK).Data)
+	if reset.Layout["density"] != "comfortable" || reset.Layout["motion"] != "off" {
+		t.Fatalf("恢复默认应回到角色/系统默认: %+v", reset.Layout)
 	}
 	h.must("POST", fmt.Sprintf("/api/v1/roles/%d/layout/reset", adminRoleID), admin, nil, http.StatusOK)
 	boot3 := decode[m2s3Layout](t, h.must("GET", "/api/v1/layout/bootstrap", admin, nil, http.StatusOK).Data)
@@ -439,6 +469,47 @@ func TestM2S3SQLiteProfile(t *testing.T) {
 	}
 	if brandEnv.Data.Tokens["colorPrimary"] == "" {
 		t.Fatal("品牌必须下发 UI 令牌")
+	}
+}
+
+// TestM2S3UnknownLogin verifies an absent demo account yields 401, never 500.
+func TestM2S3UnknownLogin(t *testing.T) {
+	h := newSQLiteHarness(t)
+	_, env := h.call("POST", "/api/v1/auth/login", "", map[string]string{
+		"username": "secadmin", "password": "Gm@2026Sec!",
+	})
+	if env.Code != "UNAUTHENTICATED" {
+		t.Fatalf("未知账号登录应返回 UNAUTHENTICATED，实际 %s", env.Code)
+	}
+}
+
+// TestM2S3DemoAccounts verifies the explicit seed-demo command path.
+func TestM2S3DemoAccounts(t *testing.T) {
+	h := newSQLiteHarness(t)
+	accounts, err := h.logic.SeedDemoAccounts(context.Background())
+	if err != nil {
+		t.Fatalf("seed demo: %v", err)
+	}
+	if len(accounts) != 3 {
+		t.Fatalf("demo account count: %+v", accounts)
+	}
+	for _, account := range accounts {
+		token := h.login(account.Username, logic.DemoPassword)
+		me := decode[struct {
+			Username string `json:"username"`
+		}](t, h.must("GET", "/api/v1/auth/me", token, nil, http.StatusOK).Data)
+		if me.Username != account.Username {
+			t.Fatalf("demo login mismatch: %+v", me)
+		}
+	}
+	again, err := h.logic.SeedDemoAccounts(context.Background())
+	if err != nil {
+		t.Fatalf("repeat seed demo: %v", err)
+	}
+	for _, account := range again {
+		if account.Action != "updated" {
+			t.Fatalf("重复执行应为 updated: %+v", account)
+		}
 	}
 }
 

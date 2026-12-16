@@ -64,6 +64,14 @@ func queryInt64(r *http.Request, name string) int64 {
 	return n
 }
 
+func queryBool(r *http.Request, name string) bool {
+	switch strings.ToLower(strings.TrimSpace(r.URL.Query().Get(name))) {
+	case "1", "true", "yes", "on":
+		return true
+	}
+	return false
+}
+
 // ClientIP extracts the source address, honouring X-Forwarded-For only when the
 // deployment explicitly trusts a reverse proxy.
 func ClientIP(r *http.Request, trustProxy bool) string {
