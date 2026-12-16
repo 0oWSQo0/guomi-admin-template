@@ -116,7 +116,7 @@ func (l *Logic) CreateRole(ctx context.Context, in RoleInput) (*RoleView, error)
 	now := Now()
 	role := &entity.Role{
 		ParentID: in.ParentID, Code: code, Name: name, Description: strings.TrimSpace(in.Description),
-		Status: consts.StatusActive, CreatedAt: now, UpdatedAt: now,
+		Status: consts.StatusActive, TOTPRequired: l.totpRequiredByDefault(), CreatedAt: now, UpdatedAt: now,
 	}
 	id, err := store.InsertRole(ctx, store.DB, role)
 	if err != nil {
@@ -174,6 +174,21 @@ func (l *Logic) UpdateRole(ctx context.Context, id int64, in RoleInput) (*RoleVi
 			cursor = parent.ParentID
 		}
 	}
+	if in.ParentID != role.ParentID {
+		// A new inheritance edge must not merge two member duties into one
+		// effective permission set.
+		own, err := store.RolePermissions(ctx, id)
+		if err != nil {
+			return nil, errcode.Internal.Wrap(err)
+		}
+		inherited, err := l.effectivePermissionCodes(ctx, store, in.ParentID)
+		if err != nil {
+			return nil, err
+		}
+		if err := enforceDutySeparation(append(own, inherited...)); err != nil {
+			return nil, err
+		}
+	}
 	if err := store.UpdateRole(ctx, store.DB, id, in.ParentID, name, strings.TrimSpace(in.Description)); err != nil {
 		return nil, errcode.Internal.Wrap(err)
 	}
@@ -216,7 +231,12 @@ func (l *Logic) DeleteRole(ctx context.Context, id int64) error {
 }
 
 // SetRolePermissions replaces a role's permission set after three-member rules.
-func (l *Logic) SetRolePermissions(ctx context.Context, id int64, codes []string) (*RoleView, error) {
+// The caller may only delegate permission codes they already hold, so an
+// administrator cannot escalate any role above their own authority.
+func (l *Logic) SetRolePermissions(ctx context.Context, p *authctx.Principal, id int64, codes []string) (*RoleView, error) {
+	if p == nil {
+		return nil, errcode.Unauthenticated
+	}
 	store, err := l.MustStore()
 	if err != nil {
 		return nil, errcode.InstallRequired
@@ -251,8 +271,29 @@ func (l *Logic) SetRolePermissions(ctx context.Context, id int64, codes []string
 		seen[code] = true
 		cleaned = append(cleaned, code)
 	}
+	// The complete catalogue is reserved for the installation super
+	// administrator; no role may hold every permission.
+	if len(cleaned) == len(all) {
+		return nil, errcode.SodViolation.WithDetails(map[string]string{
+			"reason": "角色不得拥有全部权限，请按三员职责拆分授权",
+		})
+	}
 	if err := enforceSeparation(role.Code, cleaned); err != nil {
 		return nil, err
+	}
+	if !hasRoleCode(p.Roles, consts.RoleSuperAdmin) {
+		for _, code := range cleaned {
+			if p.Has(code) {
+				continue
+			}
+			ev := failed(consts.ActionAccessDenied, "role", role.Code)
+			ev.RiskLevel = consts.RiskHigh
+			ev.Detail = map[string]any{"reason": "grant_exceeds_authority", "permission": code, "actor": p.Username}
+			l.record(ctx, ev)
+			return nil, errcode.PermissionDenied.WithDetails(map[string]string{
+				"reason": "授予者不得授出自身未持有的权限", "permission": code,
+			})
+		}
 	}
 	ids, err := store.PermissionIDsByCodes(ctx, cleaned)
 	if err != nil {
@@ -266,6 +307,106 @@ func (l *Logic) SetRolePermissions(ctx context.Context, id int64, codes []string
 	ev.Detail = map[string]any{"roleId": id, "permissions": cleaned}
 	l.record(ctx, ev)
 	return l.GetRole(ctx, id)
+}
+
+// Duty domains used by the three-member mutual exclusion rule. Read-only
+// codes stay neutral so that shared viewing permissions remain possible.
+const (
+	dutyAudit = "audit"
+	dutySys   = "system"
+	dutySec   = "security"
+)
+
+// sysDutyPermissions are the operational duties owned by the system
+// administrator. Granting any of them together with audit or security duties
+// would collapse the three-member separation.
+var sysDutyPermissions = map[string]bool{
+	consts.PermUserCreate: true, consts.PermUserUpdate: true, consts.PermUserStatus: true,
+	consts.PermUserResetPwd: true,
+	consts.PermDeptCreate:   true, consts.PermDeptUpdate: true, consts.PermDeptDelete: true,
+	consts.PermPositionCreate: true, consts.PermPositionUpdate: true, consts.PermPositionDelete: true,
+	consts.PermSessionRevoke: true,
+	consts.PermDictCreate:    true, consts.PermDictUpdate: true, consts.PermDictDelete: true,
+	consts.PermImportCreate:   true,
+	consts.PermDatabaseCreate: true, consts.PermDatabaseUpdate: true, consts.PermDatabaseDelete: true,
+	consts.PermBootstrap: true,
+}
+
+// secDutyPermissions are the authorization and security policy duties owned by
+// the security administrator.
+var secDutyPermissions = map[string]bool{
+	consts.PermRoleCreate: true, consts.PermRoleUpdate: true, consts.PermRoleDelete: true,
+	consts.PermRoleGrant: true, consts.PermUserAssignRole: true,
+	consts.PermConfigUpdate: true, consts.PermLicenseUpdate: true,
+	consts.PermScopeManage: true, consts.PermTOTPPolicy: true, consts.PermNAApprove: true,
+	consts.PermExportRequestApprove: true, consts.PermExportRequestReject: true,
+}
+
+func dutyOf(code string) string {
+	if strings.HasPrefix(code, "audit:") {
+		return dutyAudit
+	}
+	if sysDutyPermissions[code] {
+		return dutySys
+	}
+	if secDutyPermissions[code] {
+		return dutySec
+	}
+	return ""
+}
+
+var dutyLabels = map[string]string{dutyAudit: "审计", dutySys: "系统管理", dutySec: "安全管理"}
+
+// enforceDutySeparation rejects any role (built-in or custom) that mixes two of
+// the three member duties in one permission set.
+func enforceDutySeparation(codes []string) error {
+	present := map[string]bool{}
+	for _, code := range codes {
+		if d := dutyOf(code); d != "" {
+			present[d] = true
+		}
+	}
+	if len(present) <= 1 {
+		return nil
+	}
+	labels := make([]string, 0, 3)
+	for _, d := range []string{dutyAudit, dutySys, dutySec} {
+		if present[d] {
+			labels = append(labels, dutyLabels[d])
+		}
+	}
+	return errcode.SodViolation.WithDetails(map[string]string{
+		"reason":   "三员职责互斥：角色不得同时拥有" + strings.Join(labels, "、") + "权限",
+		"conflict": strings.Join(labels, ","),
+	})
+}
+
+// effectivePermissionCodes unions the role's own permissions with every
+// ancestor it inherits from.
+func (l *Logic) effectivePermissionCodes(ctx context.Context, store *dao.Store, roleID int64) ([]string, error) {
+	seenRole := map[int64]bool{}
+	codes := []string{}
+	cursor := roleID
+	for depth := 0; cursor != 0 && depth < 16; depth++ {
+		if seenRole[cursor] {
+			break
+		}
+		seenRole[cursor] = true
+		role, err := store.RoleByID(ctx, cursor)
+		if err != nil {
+			return nil, errcode.Internal.Wrap(err)
+		}
+		if role == nil {
+			break
+		}
+		perms, err := store.RolePermissions(ctx, cursor)
+		if err != nil {
+			return nil, errcode.Internal.Wrap(err)
+		}
+		codes = append(codes, perms...)
+		cursor = role.ParentID
+	}
+	return codes, nil
 }
 
 // enforceSeparation blocks permission combinations that break three-member
@@ -313,7 +454,9 @@ func enforceSeparation(roleCode string, codes []string) error {
 			}
 		}
 	}
-	return nil
+	// Every role, including custom ones, must respect the three-member mutual
+	// exclusion. This also rejects a custom role holding the full catalogue.
+	return enforceDutySeparation(codes)
 }
 
 // SetRoleMenus replaces the menus granted to a role.

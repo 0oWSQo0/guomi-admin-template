@@ -217,6 +217,8 @@ func (s *softService) loadOrInit() error {
 	}
 	rootPath := filepath.Join(s.dir, "root.key")
 	keyPath := filepath.Join(s.dir, "keystore.json")
+	hardenFile0600(rootPath)
+	hardenFile0600(keyPath)
 	_, keystoreErr := os.Stat(keyPath)
 	root, err := os.ReadFile(rootPath)
 	if err == nil && errors.Is(keystoreErr, os.ErrNotExist) {
@@ -468,8 +470,23 @@ func writeFile0600(path string, data []byte) error {
 		return err
 	}
 	defer f.Close()
+	if err := f.Chmod(0o600); err != nil {
+		return err
+	}
 	_, err = f.Write(data)
 	return err
+}
+
+// hardenFile0600 repairs the mode of an existing key material file so a loose
+// umask or a manual copy cannot leave root.key/keystore.json readable by others.
+func hardenFile0600(path string) {
+	info, err := os.Stat(path)
+	if err != nil || !info.Mode().IsRegular() {
+		return
+	}
+	if info.Mode().Perm()&0o077 != 0 {
+		_ = os.Chmod(path, 0o600)
+	}
 }
 
 func (s *softService) RandomBytes(n int) ([]byte, error) {

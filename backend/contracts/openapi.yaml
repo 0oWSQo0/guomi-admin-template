@@ -44,7 +44,6 @@ components:
       properties:
         installed: {type: boolean}
         version: {type: string}
-        installId: {type: string}
         tokenRequired: {type: boolean}
         sourceAllowed: {type: boolean}
         plaintextPasswordAllowed: {type: boolean}

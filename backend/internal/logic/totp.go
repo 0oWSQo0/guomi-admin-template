@@ -73,6 +73,29 @@ func totpRequiredFromRoles(roles []entity.Role) bool {
 	return false
 }
 
+// threeMemberTOTPEnforced reports whether the current environment forces TOTP
+// on the three-member administrators (and the installation super
+// administrator). Production defaults to mandatory MFA for those accounts even
+// when the role row has not been tuned yet.
+func (l *Logic) threeMemberTOTPEnforced(roles []entity.Role) bool {
+	if l.Cfg == nil || !l.Cfg.IsProd() {
+		return false
+	}
+	for _, r := range roles {
+		if r.Code == consts.RoleSuperAdmin || hasRoleCode(consts.ThreeAdminRoles, r.Code) {
+			return true
+		}
+	}
+	return false
+}
+
+// totpRequiredByDefault reports whether a newly created role must require TOTP.
+// Production defaults to enabled; development and test keep it optional so the
+// integration suites can drive plain password logins.
+func (l *Logic) totpRequiredByDefault() bool {
+	return l.Cfg != nil && l.Cfg.IsProd()
+}
+
 func (l *Logic) totpRequired(ctx context.Context, userID int64) (bool, error) {
 	store, err := l.MustStore()
 	if err != nil {
@@ -82,7 +105,7 @@ func (l *Logic) totpRequired(ctx context.Context, userID int64) (bool, error) {
 	if err != nil {
 		return false, errcode.Internal.Wrap(err)
 	}
-	if totpRequiredFromRoles(roles) {
+	if totpRequiredFromRoles(roles) || l.threeMemberTOTPEnforced(roles) {
 		return true, nil
 	}
 	ids, err := l.effectiveRoleIDs(ctx, roles)

@@ -191,3 +191,31 @@ func TestMissingKeystoreIsNotRebuilt(t *testing.T) {
 func decodeBase64(s string) ([]byte, error) {
 	return base64.StdEncoding.DecodeString(s)
 }
+
+// Root key material must always end up 0600, even when it was copied with a
+// looser mode before startup.
+func TestRootKeyPermissionsHardened(t *testing.T) {
+	dir := t.TempDir()
+	cfg := config.CryptoConfig{Provider: "soft", KeyDir: dir, PasswordIter: 10000}
+	if _, err := New(cfg, "test"); err != nil {
+		t.Fatalf("new soft provider: %v", err)
+	}
+	rootPath := filepath.Join(dir, "root.key")
+	// Simulate a key copied with a looser mode before startup.
+	if err := os.Chmod(rootPath, 0o644); err != nil {
+		t.Fatalf("chmod root.key: %v", err)
+	}
+	if _, err := New(cfg, "test"); err != nil {
+		t.Fatalf("reload soft provider: %v", err)
+	}
+	info, err := os.Stat(rootPath)
+	if err != nil {
+		t.Fatalf("stat root.key: %v", err)
+	}
+	if info.Mode().Perm() != 0o600 {
+		t.Fatalf("root.key 权限必须收敛为 0600，实际 %o", info.Mode().Perm())
+	}
+	if info, err := os.Stat(filepath.Join(dir, "keystore.json")); err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("keystore.json 权限必须为 0600: %v", err)
+	}
+}

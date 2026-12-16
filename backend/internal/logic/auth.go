@@ -347,7 +347,7 @@ func (l *Logic) Authenticate(ctx context.Context, token string) (*authctx.Princi
 	_ = store.TouchSession(ctx, sess.ID, now)
 	bootstrap := l.bootstrapRequired(ctx, roleNames)
 	mustEnroll := false
-	required := totpRequiredFromRoles(roles)
+	required := totpRequiredFromRoles(roles) || l.threeMemberTOTPEnforced(roles)
 	if !required {
 		if ids, err := l.effectiveRoleIDs(ctx, roles); err == nil {
 			required, _ = store.RoleTOTPRequired(ctx, ids)

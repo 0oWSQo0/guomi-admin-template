@@ -333,6 +333,13 @@ func (rt *Router) authenticated(perm string, allowPwdChange bool, next http.Hand
 			httpx.Error(w, r, errcode.TOTPEnrollmentRequired)
 			return
 		}
+		// Audit fail-closed: when the append-only trail cannot be written, no
+		// further mutation is accepted until auditing recovers. Logout and the
+		// read-only self-service endpoints stay reachable.
+		if rt.env.AuditDegraded() && isMutating(r) && r.URL.Path != "/api/v1/auth/logout" {
+			httpx.Error(w, r, errcode.AuditUnavailable)
+			return
+		}
 		if perm != "" && !p.Has(perm) {
 			httpx.Error(w, r, errcode.PermissionDenied.WithDetails(map[string]string{"required": perm}))
 			return
@@ -347,6 +354,16 @@ func isSelfService(r *http.Request) bool {
 		return true
 	}
 	return false
+}
+
+// isMutating reports whether the request changes state and therefore needs a
+// working audit trail.
+func isMutating(r *http.Request) bool {
+	switch r.Method {
+	case http.MethodGet, http.MethodHead, http.MethodOptions:
+		return false
+	}
+	return true
 }
 
 // isTOTPEnrollmentAllowed keeps a session usable only for binding the factor,

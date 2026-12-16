@@ -27,7 +27,6 @@ export type PageResult<T> = {
 export type InstallStatus = {
   installed: boolean
   version: string
-  installId?: string
   tokenRequired: boolean
   sourceAllowed: boolean
   plaintextPasswordAllowed: boolean

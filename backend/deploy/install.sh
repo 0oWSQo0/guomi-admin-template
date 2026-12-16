@@ -22,6 +22,8 @@ DB_PORT="3306"
 DB_NAME="gm_cms"
 DB_USER="gm_app"
 DB_PASS=""
+MIGRATOR_USER=""
+MIGRATOR_PASS=""
 APP_ENV="test"
 SKIP_DB="false"
 TRUST_PROXY="false"
@@ -107,16 +109,23 @@ if [[ -z "$DB_PASS" ]]; then
   DB_PASS="$(head -c 24 /dev/urandom | base64 | tr -d '/+=' | cut -c1-24)"
   echo "已生成数据库口令: $DB_PASS"
 fi
+MIGRATOR_USER="${DB_USER}_migrator"
+MIGRATOR_PASS="$(head -c 24 /dev/urandom | base64 | tr -d '/+=' | cut -c1-24)"
 
 if [[ "$SKIP_DB" != "true" ]]; then
   DB_CLIENT="$(command -v mariadb || command -v mysql || true)"
   [[ -n "$DB_CLIENT" ]] || { echo "缺少 mariadb/mysql 客户端，无法初始化数据库；可加 --skip-db 手工建库" >&2; exit 1; }
-  echo "==> 初始化数据库与最小权限账号（客户端: $DB_CLIENT）"
+  echo "==> 初始化数据库与最小权限账号（运行账号仅 DML，迁移账号独立 DDL；客户端: $DB_CLIENT）"
   "$DB_CLIENT" --protocol=socket -uroot <<SQL
 CREATE DATABASE IF NOT EXISTS \`${DB_NAME}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
 CREATE USER IF NOT EXISTS '${DB_USER}'@'${DB_HOST}' IDENTIFIED BY '${DB_PASS}';
 ALTER USER '${DB_USER}'@'${DB_HOST}' IDENTIFIED BY '${DB_PASS}';
-GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, DROP, REFERENCES ON \`${DB_NAME}\`.* TO '${DB_USER}'@'${DB_HOST}';
+REVOKE ALL PRIVILEGES, GRANT OPTION FROM '${DB_USER}'@'${DB_HOST}';
+GRANT SELECT, INSERT, UPDATE, DELETE ON \`${DB_NAME}\`.* TO '${DB_USER}'@'${DB_HOST}';
+CREATE USER IF NOT EXISTS '${MIGRATOR_USER}'@'${DB_HOST}' IDENTIFIED BY '${MIGRATOR_PASS}';
+ALTER USER '${MIGRATOR_USER}'@'${DB_HOST}' IDENTIFIED BY '${MIGRATOR_PASS}';
+REVOKE ALL PRIVILEGES, GRANT OPTION FROM '${MIGRATOR_USER}'@'${DB_HOST}';
+GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, DROP, REFERENCES ON \`${DB_NAME}\`.* TO '${MIGRATOR_USER}'@'${DB_HOST}';
 FLUSH PRIVILEGES;
 SQL
 fi
@@ -135,6 +144,28 @@ GM_TRUSTED_PROXIES=${TRUSTED_PROXIES}
 ENV
 chmod 0600 /etc/gm_cms.env
 chown root:root /etc/gm_cms.env
+
+# 迁移账号口令单独保存为 root-only 文件，仅用于结构升级。
+cat > /etc/gm_cms-migrator.env <<ENV
+GM_ENV=${APP_ENV}
+GM_DB_HOST=${DB_HOST}
+GM_DB_PORT=${DB_PORT}
+GM_DB_NAME=${DB_NAME}
+GM_DB_USER=${MIGRATOR_USER}
+GM_DB_PASS=${MIGRATOR_PASS}
+GM_CRYPTO_KEY_DIR=${PREFIX}/data/keys
+GM_DATA_DIR=${PREFIX}/data
+ENV
+chmod 0600 /etc/gm_cms-migrator.env
+chown root:root /etc/gm_cms-migrator.env
+
+# 安装向导以运行账号（仅 DML）执行种子写入，因此结构迁移先由迁移账号完成。
+echo "==> 以迁移账号预建库结构"
+set -a
+# shellcheck disable=SC1091
+. /etc/gm_cms-migrator.env
+set +a
+"$PREFIX/bin/gm_cms" migrate up -c "$PREFIX/manifest/config/config.yaml"
 
 chown -R gmcms:gmcms "$PREFIX"
 systemctl daemon-reload

@@ -10,6 +10,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -40,10 +42,11 @@ type Event struct {
 
 // Store is an append-only audit repository.
 type Store struct {
-	db        gdb.DB
-	crypto    cryptosvc.Service
-	dialect   dialect.Dialect
-	batchSize int
+	db         gdb.DB
+	crypto     cryptosvc.Service
+	dialect    dialect.Dialect
+	batchSize  int
+	anchorPath string
 }
 
 func New(db gdb.DB, crypto cryptosvc.Service, d dialect.Dialect, batchSize int) *Store {
@@ -54,6 +57,86 @@ func New(db gdb.DB, crypto cryptosvc.Service, d dialect.Dialect, batchSize int) 
 		d = dialect.MariaDB{}
 	}
 	return &Store{db: db, crypto: crypto, dialect: d, batchSize: batchSize}
+}
+
+// SetHeadAnchor configures the append-only file that keeps the signed chain
+// head outside the database. Restoring an old sys_audit_head row (for example
+// from a backup or a snapshot) then no longer verifies, because the external
+// anchor still records the newer head.
+func (s *Store) SetHeadAnchor(path string) { s.anchorPath = strings.TrimSpace(path) }
+
+// HeadAnchorEntry is one externally persisted chain head.
+type HeadAnchorEntry struct {
+	Seq       int64  `json:"seq"`
+	Hash      string `json:"hash"`
+	Signature string `json:"signature"`
+	PublicKey string `json:"publicKey"`
+	At        string `json:"at"`
+}
+
+// appendHeadAnchor appends a signed head record to the external anchor file and
+// flushes it to stable storage. The file is append-only and 0600.
+func (s *Store) appendHeadAnchor(seq int64, hash string, sig, pub []byte) error {
+	if s.anchorPath == "" {
+		return nil
+	}
+	if err := os.MkdirAll(filepath.Dir(s.anchorPath), 0o700); err != nil {
+		return fmt.Errorf("create audit anchor dir: %w", err)
+	}
+	entry, err := json.Marshal(HeadAnchorEntry{
+		Seq: seq, Hash: hash,
+		Signature: base64.StdEncoding.EncodeToString(sig),
+		PublicKey: base64.StdEncoding.EncodeToString(pub),
+		At:        time.Now().UTC().Format(time.RFC3339Nano),
+	})
+	if err != nil {
+		return err
+	}
+	f, err := os.OpenFile(s.anchorPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		return fmt.Errorf("open audit head anchor: %w", err)
+	}
+	defer f.Close()
+	if err := f.Chmod(0o600); err != nil {
+		return err
+	}
+	if _, err := f.Write(append(entry, '\n')); err != nil {
+		return fmt.Errorf("write audit head anchor: %w", err)
+	}
+	if err := f.Sync(); err != nil {
+		return fmt.Errorf("sync audit head anchor: %w", err)
+	}
+	return nil
+}
+
+// lastHeadAnchor returns the newest valid anchor entry, or nil when the file is
+// absent or empty.
+func (s *Store) lastHeadAnchor() (*HeadAnchorEntry, error) {
+	if s.anchorPath == "" {
+		return nil, nil
+	}
+	raw, err := os.ReadFile(s.anchorPath)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read audit head anchor: %w", err)
+	}
+	lines := strings.Split(strings.TrimSpace(string(raw)), "\n")
+	for i := len(lines) - 1; i >= 0; i-- {
+		line := strings.TrimSpace(lines[i])
+		if line == "" {
+			continue
+		}
+		var entry HeadAnchorEntry
+		if err := json.Unmarshal([]byte(line), &entry); err != nil {
+			continue
+		}
+		if entry.Seq > 0 && entry.Hash != "" {
+			return &entry, nil
+		}
+	}
+	return nil, nil
 }
 
 func (s *Store) DB() gdb.DB { return s.db }
@@ -106,6 +189,7 @@ func (s *Store) Append(ctx context.Context, e Event) (*entity.AuditEvent, error)
 	}
 	roles := strings.Join(e.ActorRoles, ",")
 	var saved entity.AuditEvent
+	var anchorSig, anchorPub []byte
 	err = s.db.Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		rec, err := tx.Ctx(ctx).GetOne("SELECT last_seq, last_hash FROM sys_audit_chain_state WHERE id = 1" + s.dialect.RowLock())
 		if err != nil {
@@ -159,6 +243,7 @@ func (s *Store) Append(ctx context.Context, e Event) (*entity.AuditEvent, error)
 			base64.StdEncoding.EncodeToString(headPub), time.Now().UTC()); err != nil {
 			return err
 		}
+		anchorSig, anchorPub = headSig, headPub
 		saved = entity.AuditEvent{
 			Seq: seq, EventID: eventID, OccurredAt: occurred, ActorID: e.ActorID, ActorName: e.ActorName,
 			ActorRoles: roles, Action: e.Action, TargetType: e.TargetType, TargetID: e.TargetID, Result: e.Result,
@@ -187,6 +272,12 @@ func (s *Store) Append(ctx context.Context, e Event) (*entity.AuditEvent, error)
 		return nil
 	})
 	if err != nil {
+		return nil, err
+	}
+	// The external head anchor is written after a successful commit. A failure
+	// here is returned so that auditing stays fail-closed and the caller blocks
+	// further mutations.
+	if err := s.appendHeadAnchor(saved.Seq, saved.Hash, anchorSig, anchorPub); err != nil {
 		return nil, err
 	}
 	return &saved, nil
@@ -300,6 +391,8 @@ type VerifyResult struct {
 	Reason         string   `json:"reason,omitempty"`
 	HeadChecked    bool     `json:"headChecked"`
 	HeadSeq        int64    `json:"headSeq,omitempty"`
+	AnchorChecked  bool     `json:"externalAnchorChecked"`
+	AnchorSeq      int64    `json:"externalAnchorSeq,omitempty"`
 	AnchorsChecked int      `json:"anchorsChecked"`
 	AnchorsValid   int      `json:"anchorsValid"`
 	AnchorErrors   []string `json:"anchorErrors,omitempty"`
@@ -369,6 +462,49 @@ func (s *Store) Verify(ctx context.Context, fromSeq, toSeq int64) (*VerifyResult
 		res.Valid = false
 		res.Reason = "缺少签名链头，无法证明链尾完整性"
 		return res, nil
+	}
+	// R-04: compare the database head with the external, append-only anchor.
+	// Restoring an older sys_audit_head row therefore keeps failing verification
+	// because the anchor file still records the newer head.
+	if headExists {
+		anchor, err := s.lastHeadAnchor()
+		if err != nil {
+			return nil, err
+		}
+		if anchor == nil {
+			// First run after upgrading an existing installation: seed the
+			// external anchor with the current signed head.
+			sig, _ := base64.StdEncoding.DecodeString(head.Signature)
+			pub, _ := base64.StdEncoding.DecodeString(head.PublicKey)
+			if err := s.appendHeadAnchor(head.LastSeq, head.LastHash, sig, pub); err != nil {
+				return nil, err
+			}
+		} else {
+			res.AnchorChecked = true
+			res.AnchorSeq = anchor.Seq
+			switch {
+			case anchor.Seq > head.LastSeq:
+				res.Valid = false
+				res.Reason = fmt.Sprintf("外部锚定计数 %d 高于库内链头 %d（疑似恢复历史链头）", anchor.Seq, head.LastSeq)
+				return res, nil
+			case anchor.Seq < head.LastSeq:
+				res.Valid = false
+				res.Reason = fmt.Sprintf("库内链头计数 %d 高于外部锚定 %d（疑似未锚定写入）", head.LastSeq, anchor.Seq)
+				return res, nil
+			case anchor.Hash != head.LastHash:
+				res.Valid = false
+				res.Reason = "外部锚定哈希与库内链头不一致（疑似链头被替换）"
+				return res, nil
+			}
+			asig, sigErr := base64.StdEncoding.DecodeString(anchor.Signature)
+			apub, pubErr := base64.StdEncoding.DecodeString(anchor.PublicKey)
+			if sigErr != nil || pubErr != nil ||
+				!cryptosvc.VerifyWithPublicKey(apub, []byte(fmt.Sprintf("%d:%s", anchor.Seq, anchor.Hash)), asig) {
+				res.Valid = false
+				res.Reason = "外部锚定签名校验失败（疑似被替换）"
+				return res, nil
+			}
+		}
 	}
 	var events []entity.AuditEvent
 	err = s.db.GetScan(ctx, &events, auditColumns+` FROM sys_audit_event WHERE seq >= ? AND seq <= ? ORDER BY seq ASC`, fromSeq, toSeq)

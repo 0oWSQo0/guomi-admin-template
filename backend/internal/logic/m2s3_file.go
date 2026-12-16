@@ -1,6 +1,7 @@
 package logic
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -11,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"gmcms.local/server/internal/dao"
 	"gmcms.local/server/internal/model/entity"
@@ -32,6 +34,72 @@ var deniedFileExt = map[string]bool{
 	".exe": true, ".dll": true, ".so": true, ".sh": true, ".bat": true, ".cmd": true,
 	".ps1": true, ".vbs": true, ".js": true, ".jar": true, ".php": true, ".jsp": true,
 	".html": true, ".htm": true, ".svg": true, ".com": true, ".msi": true, ".scr": true,
+}
+
+// fileMagicSignatures pins the leading bytes of every accepted binary format so
+// that a renamed executable or a disguised payload cannot pass the extension
+// whitelist alone (SYS-05 content validation).
+var fileMagicSignatures = map[string][][]byte{
+	".pdf":  {[]byte("%PDF-")},
+	".png":  {{0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A}},
+	".jpg":  {{0xFF, 0xD8, 0xFF}},
+	".jpeg": {{0xFF, 0xD8, 0xFF}},
+	".gif":  {[]byte("GIF87a"), []byte("GIF89a")},
+	".bmp":  {[]byte("BM")},
+	".zip":  {[]byte("PK\x03\x04"), []byte("PK\x05\x06")},
+	".docx": {[]byte("PK\x03\x04")},
+	".xlsx": {[]byte("PK\x03\x04")},
+	".pptx": {[]byte("PK\x03\x04")},
+	".7z":   {{0x37, 0x7A, 0xBC, 0xAF, 0x27, 0x1C}},
+	".rar":  {[]byte("Rar!\x1A\x07")},
+	".doc":  {{0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1}},
+	".xls":  {{0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1}},
+	".ppt":  {{0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1}},
+}
+
+var activeContentMarkers = [][]byte{
+	[]byte("<script"), []byte("<html"), []byte("<!doctype html"), []byte("<?php"),
+	[]byte("<%"), []byte("<iframe"), []byte("javascript:"),
+}
+
+// validateFileContent checks the payload itself, not only the file name.
+func validateFileContent(ext string, data []byte) error {
+	head := data
+	if len(head) > 8192 {
+		head = head[:8192]
+	}
+	if ext == ".webp" {
+		if len(data) < 12 || !bytes.HasPrefix(data, []byte("RIFF")) || string(data[8:12]) != "WEBP" {
+			return errcode.FileTypeRejected.WithDetails(map[string]string{"file": "文件内容与 webp 格式不符"})
+		}
+	} else if signatures, ok := fileMagicSignatures[ext]; ok {
+		matched := false
+		for _, sig := range signatures {
+			if bytes.HasPrefix(data, sig) {
+				matched = true
+				break
+			}
+		}
+		if !matched {
+			return errcode.FileTypeRejected.WithDetails(map[string]string{"file": "文件内容与扩展名不匹配"})
+		}
+	}
+	switch ext {
+	case ".txt", ".csv", ".md":
+		if bytes.IndexByte(head, 0) >= 0 {
+			return errcode.FileTypeRejected.WithDetails(map[string]string{"file": "文本文件包含二进制内容"})
+		}
+		if !utf8.Valid(data) {
+			return errcode.FileTypeRejected.WithDetails(map[string]string{"file": "文本文件编码必须为 UTF-8"})
+		}
+		lower := bytes.ToLower(head)
+		for _, marker := range activeContentMarkers {
+			if bytes.Contains(lower, marker) {
+				return errcode.FileTypeRejected.WithDetails(map[string]string{"file": "文本文件包含可主动执行的标记"})
+			}
+		}
+	}
+	return nil
 }
 
 // FileUploadInput is the decoded multipart payload.
@@ -104,6 +172,9 @@ func (l *Logic) UploadFile(ctx context.Context, p *authctx.Principal, in FileUpl
 	}
 	sumRaw := sha256.Sum256(in.Data)
 	sum := hex.EncodeToString(sumRaw[:])
+	if err := validateFileContent(ext, in.Data); err != nil {
+		return nil, err
+	}
 	now := Now()
 	stored := fmt.Sprintf("%d-%s%s", now.UnixNano(), sum[:12], ext)
 	rel := filepath.Join(now.Format("2006"), now.Format("01"))
@@ -116,6 +187,19 @@ func (l *Logic) UploadFile(ctx context.Context, p *authctx.Principal, in FileUpl
 		return nil, errcode.Internal.Wrap(err)
 	}
 	scanStatus, scanMsg := l.scanAttachment(ctx, path)
+	// The virus-scan hook is fail-closed: an infected payload and a scanner
+	// failure both abort the upload instead of storing the bytes.
+	if scanStatus == "infected" || scanStatus == "error" {
+		_ = os.Remove(path)
+		ev := failed(consts.ActionFileUploaded, "file", name)
+		ev.RiskLevel = consts.RiskHigh
+		ev.Detail = map[string]any{"name": name, "scan": scanStatus, "message": scanMsg, "actor": p.Username}
+		l.record(ctx, ev)
+		if scanStatus == "infected" {
+			return nil, errcode.FileTypeRejected.WithDetails(map[string]string{"file": "病毒扫描发现恶意内容，已拒绝上传"})
+		}
+		return nil, errcode.Internal.WithDetails(map[string]string{"reason": "病毒扫描不可用，已按 fail-closed 拒绝上传"})
+	}
 	mimeType := strings.TrimSpace(in.Mime)
 	if mimeType == "" || mimeType == "application/octet-stream" {
 		if detected := mime.TypeByExtension(ext); detected != "" {

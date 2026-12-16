@@ -40,11 +40,10 @@ type DBInput struct {
 }
 
 // InstallStatus is safe to expose without authentication: it never contains
-// the install token or database credentials.
+// the install token, the install identifier or database credentials.
 type InstallStatus struct {
 	Installed        bool   `json:"installed"`
 	Version          string `json:"version"`
-	InstallID        string `json:"installId,omitempty"`
 	TokenRequired    bool   `json:"tokenRequired"`
 	SourceAllowed    bool   `json:"sourceAllowed"`
 	PlaintextAllowed bool   `json:"plaintextPasswordAllowed"`
@@ -66,7 +65,9 @@ func (l *Logic) Status(sourceIP string) *InstallStatus {
 		MinimumSchema: migrations.CurrentVersion(),
 	}
 	if installed {
-		st.InstallID = l.InstallID()
+		// The installed flag is enough for the wizard; the install identifier is
+		// only returned to the authenticated installer after a successful run.
+		st.TokenRequired = false
 	}
 	return st
 }

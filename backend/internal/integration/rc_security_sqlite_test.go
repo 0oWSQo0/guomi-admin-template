@@ -122,7 +122,7 @@ func TestRCObjectScopeWrites(t *testing.T) {
 		"permissions": []string{
 			"auth:me", "auth:logout", "auth:password",
 			"system:user:list", "system:user:update", "system:user:status",
-			"system:user:reset-password", "system:user:assign-role",
+			"system:user:reset-password",
 		},
 	}, http.StatusOK)
 	h.must("PUT", fmt.Sprintf("/api/v1/roles/%d/data-scope", selfRole.ID), admin, map[string]any{

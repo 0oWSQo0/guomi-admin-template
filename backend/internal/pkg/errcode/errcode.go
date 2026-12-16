@@ -79,6 +79,7 @@ var (
 
 	AuditChainBroken = &Error{Code: "AUDIT_CHAIN_BROKEN", Message: "审计链校验失败", Status: http.StatusConflict}
 	AuditImmutable   = &Error{Code: "AUDIT_IMMUTABLE", Message: "审计记录只追加，不允许删除或修改", Status: http.StatusMethodNotAllowed}
+	AuditUnavailable = &Error{Code: "AUDIT_UNAVAILABLE", Message: "审计写入不可用，已按 fail-closed 拒绝变更操作", Status: http.StatusServiceUnavailable}
 	SodViolation     = &Error{Code: "SOD_VIOLATION", Message: "违反三员分立职责互斥规则", Status: http.StatusForbidden}
 	DefaultAccount   = &Error{Code: "BOOTSTRAP_ONLY", Message: "该操作仅允许初始化超级管理员完成", Status: http.StatusForbidden}
 

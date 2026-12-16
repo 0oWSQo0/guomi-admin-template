@@ -8,7 +8,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	_ "github.com/gogf/gf/contrib/drivers/mysql/v2"
@@ -49,6 +51,10 @@ type Env struct {
 	audit     *audit.Store
 	installed bool
 	installID string
+
+	// auditBroken trips when an audit append fails. Mutating business requests
+	// are then refused until auditing recovers (fail-closed).
+	auditBroken atomic.Bool
 
 	installMu sync.Mutex
 }
@@ -138,6 +144,9 @@ func (e *Env) Activate(db gdb.DB, installID string) {
 	e.db = db
 	e.store = dao.New(db, e.Dialect)
 	e.audit = audit.New(db, e.Crypto, e.Dialect, e.Cfg.Audit.BatchSize)
+	// Keep the signed audit head anchored outside the database so that a
+	// restored/rolled-back sys_audit_head row is detected on verification.
+	e.audit.SetHeadAnchor(filepath.Join(e.Cfg.Install.DataDir, "audit-head.anchor"))
 	e.installed = true
 	e.installID = installID
 }
@@ -154,6 +163,7 @@ func (e *Env) Deactivate() {
 	e.audit = nil
 	e.installed = false
 	e.installID = ""
+	e.auditBroken.Store(false)
 }
 
 // OpenDatabase opens a MariaDB connection for the given DSN.
@@ -274,10 +284,16 @@ func (e *Env) Record(ctx context.Context, ev audit.Event) {
 		return
 	}
 	if _, err := store.Append(ctx, ev); err != nil {
+		e.auditBroken.Store(true)
 		slog.Error("audit append failed", "action", ev.Action, "err", err, "traceId", ev.TraceID)
 		e.State.Journal("AUDIT_WRITE_FAILED", map[string]any{"action": ev.Action, "error": err.Error()})
+		return
 	}
+	e.auditBroken.Store(false)
 }
+
+// AuditDegraded reports whether the audit trail is currently unwritable.
+func (e *Env) AuditDegraded() bool { return e.auditBroken.Load() }
 
 // MustStore returns the store or an error when the system is not installed.
 func (e *Env) MustStore() (*dao.Store, error) {

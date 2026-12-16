@@ -63,6 +63,31 @@ func TestLockAndRuntime(t *testing.T) {
 	}
 }
 
+// A runtime file copied with a loose umask must be repaired on load instead of
+// being trusted with group/world readable database credentials.
+func TestLoadRuntimeRepairsPermissions(t *testing.T) {
+	dir := t.TempDir()
+	s := New(dir, time.Minute, false)
+	path := filepath.Join(dir, "install.json")
+	if err := os.WriteFile(path, []byte(`{"installId":"id-2"}`), 0o644); err != nil {
+		t.Fatalf("写入 install.json: %v", err)
+	}
+	if err := os.Chmod(path, 0o644); err != nil {
+		t.Fatalf("放宽权限: %v", err)
+	}
+	loaded, err := s.LoadRuntime()
+	if err != nil || loaded == nil || loaded.InstallID != "id-2" {
+		t.Fatalf("回读失败: %v %+v", err, loaded)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatalf("stat: %v", err)
+	}
+	if info.Mode().Perm() != 0o600 {
+		t.Fatalf("install.json 加载后权限必须收敛为 0600，实际 %o", info.Mode().Perm())
+	}
+}
+
 func TestAllowedRemote(t *testing.T) {
 	s := New(t.TempDir(), time.Minute, false)
 	if !s.AllowedRemote("127.0.0.1:5000") {

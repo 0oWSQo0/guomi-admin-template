@@ -50,6 +50,19 @@ func (s *State) tokenPath() string   { return filepath.Join(s.DataDir, "install.
 func (s *State) journalPath() string { return filepath.Join(s.DataDir, "install-audit.jsonl") }
 func (s *State) flockPath() string   { return filepath.Join(s.DataDir, ".install.flock") }
 
+// ensurePrivate re-tightens an existing sensitive file to 0600. It runs on
+// every load so a file created with a looser umask is repaired instead of being
+// trusted.
+func ensurePrivate(path string) {
+	info, err := os.Stat(path)
+	if err != nil || !info.Mode().IsRegular() {
+		return
+	}
+	if info.Mode().Perm()&0o077 != 0 {
+		_ = os.Chmod(path, 0o600)
+	}
+}
+
 func (s *State) EnsureDir() error {
 	if err := os.MkdirAll(s.DataDir, 0o700); err != nil {
 		return err
@@ -103,7 +116,9 @@ func (s *State) SaveRuntime(rt Runtime) error {
 }
 
 func (s *State) LoadRuntime() (*Runtime, error) {
-	raw, err := os.ReadFile(s.runtimePath())
+	path := s.runtimePath()
+	ensurePrivate(path)
+	raw, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil
 	}
@@ -123,6 +138,7 @@ func (s *State) LoadOrCreateToken() (string, time.Time, error) {
 	if err := s.EnsureDir(); err != nil {
 		return "", time.Time{}, err
 	}
+	ensurePrivate(s.tokenPath())
 	if raw, err := os.ReadFile(s.tokenPath()); err == nil {
 		var tf tokenFile
 		if json.Unmarshal(raw, &tf) == nil && tf.Token != "" && time.Now().Before(tf.ExpiresAt) {

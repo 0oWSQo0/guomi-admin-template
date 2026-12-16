@@ -397,6 +397,24 @@ func (l *Logic) SetUserStatus(ctx context.Context, p *authctx.Principal, id int6
 		return errcode.Internal.Wrap(err)
 	}
 	if status != consts.UserActive {
+		// Cross member deactivation is forbidden: only a holder of the same
+		// member role (or the installation super administrator) may disable an
+		// auditor or security administrator account.
+		if !hasRoleCode(p.Roles, consts.RoleSuperAdmin) {
+			for _, r := range roles {
+				for _, code := range consts.ThreeAdminRoles {
+					if r.Code == code && !hasRoleCode(p.Roles, code) {
+						ev := failed(consts.ActionAccessDenied, "user", user.Username)
+						ev.RiskLevel = consts.RiskHigh
+						ev.Detail = map[string]any{"reason": "cross_member_deactivate", "role": code, "actor": p.Username}
+						l.record(ctx, ev)
+						return errcode.SodViolation.WithDetails(map[string]string{
+							"reason": "跨三员停用账号被禁止，请由同角色管理员处理",
+						})
+					}
+				}
+			}
+		}
 		for _, r := range roles {
 			for _, code := range []string{consts.RoleSysAdmin, consts.RoleSecAdmin, consts.RoleAudAdmin} {
 				if r.Code != code {

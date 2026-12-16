@@ -133,7 +133,9 @@ func validPurpose(raw string) (cryptosvc.Purpose, error) {
 	return "", errcode.InvalidArgument.WithDetails(map[string]string{"purpose": "未知密钥用途"})
 }
 
-// RotateKey creates a new active version and retires the previous one.
+// RotateKey creates a new active version and retires the previous one. Blind
+// index and field encryption keys are re-derived over stored personal data so
+// that exact search keeps working after the rotation.
 func (l *Logic) RotateKey(ctx context.Context, purpose, actor string) (cryptosvc.KeyInfo, error) {
 	p, err := validPurpose(purpose)
 	if err != nil {
@@ -144,9 +146,21 @@ func (l *Logic) RotateKey(ctx context.Context, purpose, actor string) (cryptosvc
 		return cryptosvc.KeyInfo{}, asAPIError(err, errcode.CryptoUnavailable)
 	}
 	_ = l.SyncCryptoKeys(ctx)
+	detail := map[string]any{"purpose": purpose, "version": info.Version, "actor": actor}
+	if p == cryptosvc.PurposeIndexHMAC || p == cryptosvc.PurposeFieldEncrypt {
+		stats, err := l.BackfillUserEncryption(ctx)
+		if err != nil {
+			ev := failed(consts.ActionKeyRotated, "crypto_key", purpose)
+			ev.RiskLevel = consts.RiskCritical
+			ev.Detail = map[string]any{"purpose": purpose, "version": info.Version, "reason": "blind index rebuild failed"}
+			l.record(ctx, ev)
+			return cryptosvc.KeyInfo{}, asAPIError(err, errcode.CryptoUnavailable)
+		}
+		detail["reindexed"] = stats
+	}
 	ev := event(consts.ActionKeyRotated, "crypto_key", purpose)
 	ev.RiskLevel = consts.RiskHigh
-	ev.Detail = map[string]any{"purpose": purpose, "version": info.Version, "actor": actor}
+	ev.Detail = detail
 	l.record(ctx, ev)
 	return info, nil
 }

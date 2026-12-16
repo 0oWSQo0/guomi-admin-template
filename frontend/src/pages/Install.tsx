@@ -209,10 +209,6 @@ export function InstallPage({ status, onRefresh }: { status?: InstallStatus; onR
           <CardContent className="space-y-3">
             <div className="grid gap-2 rounded-lg border border-border bg-muted/35 p-3 text-[11px] sm:grid-cols-2">
               <div>
-                <div className="text-muted-foreground">安装 ID</div>
-                <div className="font-mono">{status.installId ?? '—'}</div>
-              </div>
-              <div>
                 <div className="text-muted-foreground">版本</div>
                 <div className="font-mono">{status.version}</div>
               </div>

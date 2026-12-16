@@ -550,6 +550,16 @@ func cryptoStatus(args []string) error {
 	return nil
 }
 
+// demoSeedAllowed decides whether demo accounts may be written. Production is
+// refused unless -force is given explicitly. The environment check uses the
+// canonical "prod" value understood by config.Validate.
+func demoSeedAllowed(cfg *config.Config, force bool) error {
+	if cfg.IsProd() && !force {
+		return errors.New("生产环境禁止写入演示账号；如确需演示请显式加 -force")
+	}
+	return nil
+}
+
 func seedDemo(args []string) error {
 	fs := flag.NewFlagSet("seed-demo", flag.ExitOnError)
 	force := fs.Bool("force", false, "允许在生产环境执行（不推荐）")
@@ -558,8 +568,8 @@ func seedDemo(args []string) error {
 		return err
 	}
 	initLogger(cfg.Log.Level)
-	if cfg.Server.Env == "production" && !*force {
-		return errors.New("生产环境禁止写入演示账号；如确需演示请显式加 -force")
+	if err := demoSeedAllowed(cfg, *force); err != nil {
+		return err
 	}
 	_, l, err := openInstalledLogic(cfg)
 	if err != nil {
@@ -575,6 +585,16 @@ func seedDemo(args []string) error {
 	return nil
 }
 
+// cliRotationAllowed refuses direct key rotation in production: rotation must
+// pass through the dual-control request/approval API so that a single operator
+// can never rotate a key alone.
+func cliRotationAllowed(cfg *config.Config) error {
+	if cfg.IsProd() {
+		return errors.New("生产环境禁止通过 CLI 直接轮换密钥，请使用双人申请/审批流程（POST /api/v1/crypto/key-rotations）")
+	}
+	return nil
+}
+
 func cryptoRotate(args []string) error {
 	fs := flag.NewFlagSet("crypto-rotate", flag.ExitOnError)
 	purpose := fs.String("purpose", "", "field_encrypt|config_secret|audit_hmac|index_hmac|audit_sign|login_transport")
@@ -585,6 +605,9 @@ func cryptoRotate(args []string) error {
 	initLogger(cfg.Log.Level)
 	if strings.TrimSpace(*purpose) == "" {
 		return errors.New("必须指定 -purpose")
+	}
+	if err := cliRotationAllowed(cfg); err != nil {
+		return err
 	}
 	_, l, err := openInstalledLogic(cfg)
 	if err != nil {

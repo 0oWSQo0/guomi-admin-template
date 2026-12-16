@@ -104,7 +104,7 @@ func (h *Handler) SetRolePermissions(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, r, err)
 		return
 	}
-	view, err := h.L.SetRolePermissions(h.ctx(r), id, body.Permissions)
+	view, err := h.L.SetRolePermissions(h.ctx(r), p, id, body.Permissions)
 	if err != nil {
 		httpx.Error(w, r, err)
 		return
