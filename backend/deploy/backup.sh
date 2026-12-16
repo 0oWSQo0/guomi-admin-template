@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 国密合规后台管理系统模板 V1.0.0-RC4 — 备份脚本
+# 国密合规后台管理系统模板 V1.0.0-RC5 — 备份脚本
 # 备份内容：MariaDB 业务库、/opt/gm_cms/data（含 data/keys 密钥库、上传文件、
 #           安装状态）、/etc/gm_cms.env、config.yaml 与版本信息。
 # 用法:

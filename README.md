@@ -1,6 +1,6 @@
 # guomi-admin-template
 
-国密合规后台管理系统模板（Monorepo），当前版本 **V1.0.0-RC4**。面向国密改造场景，
+国密合规后台管理系统模板（Monorepo），当前版本 **V1.0.0-RC5**。面向国密改造场景，
 提供统一的认证、权限、审计、数据保护与国密算法接入能力，并以可替换品牌与模块化
 方式承载后续业务域。
 
@@ -61,7 +61,7 @@ go run ./cmd/server serve
 ```bash
 cd frontend && npm ci && npm run build && cd ../backend
 MARIADB_DIR=/path/to/mariadb ./deploy/build-offline.sh
-# 输出: dist/offline/gm_cms-1.0.0-RC4-linux-{amd64,arm64}.tar.gz + SHA256SUMS
+# 输出: dist/offline/gm_cms-1.0.0-RC5-linux-{amd64,arm64}.tar.gz + SHA256SUMS
 ```
 
 离线包包含：后端二进制与 SHA256、前端 `dist`、`brand.json`、nginx 配置、
@@ -80,11 +80,11 @@ MariaDB 介质说明。
   与离线包的一致性及已知限制。
 - [可复现构建](docs/reproducible-build.md)：确定性二进制、tar 与 SBOM，
   以及两次构建哈希比对方法。
-- [发布说明 V1.0.0-RC4](docs/release-notes-V1.0.0-RC4.md)、
+- [发布说明 V1.0.0-RC5](docs/release-notes-V1.0.0-RC5.md)、
   [CHANGELOG](CHANGELOG.md)、[第三方声明](docs/third-party-notices.md)、
-  [SBOM](docs/sbom-V1.0.0-RC4.json)、
-  [依赖漏洞评估](docs/vulnerability-assessment-V1.0.0-RC4.md)、
-  [制品校验值](docs/artifacts-V1.0.0-RC4.sha256)。
+  [SBOM](docs/sbom-V1.0.0-RC5.json)、
+  [依赖漏洞评估](docs/vulnerability-assessment-V1.0.0-RC5.md)、
+  [制品校验值](docs/artifacts-V1.0.0-RC5.sha256)。
 
 ## 安全与合规要点
 
