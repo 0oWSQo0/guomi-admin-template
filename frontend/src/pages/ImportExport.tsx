@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, Download, FileSpreadsheet, Plus, RefreshCw, ShieldCheck, Upload, X } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { ForbiddenState } from '@/components/common/states'
@@ -39,11 +39,22 @@ const EXPORT_STATUS: Record<ExportStatus, { label: string; variant: BadgeVariant
 }
 
 const IMPORT_STATUS: Record<string, { label: string; variant: BadgeVariant }> = {
+  queued: { label: '排队中', variant: 'outline' },
+  running: { label: '处理中', variant: 'warning' },
   validating: { label: '校验中', variant: 'warning' },
   completed: { label: '已完成', variant: 'success' },
   partial: { label: '部分失败', variant: 'warning' },
   failed: { label: '失败', variant: 'destructive' },
 }
+
+const IMPORT_TERMINAL = new Set(['completed', 'partial', 'failed'])
+
+function isImportTerminal(status?: string) {
+  return Boolean(status && IMPORT_TERMINAL.has(status))
+}
+
+/** D-02：POST /imports 返回 202+jobId，任务详情需轮询 */
+const IMPORT_POLL_MS = 1000
 
 const IMPORT_RESOURCES = [
   { value: 'users', label: '用户' },
@@ -99,7 +110,8 @@ export function ImportExportPage() {
   const [importResource, setImportResource] = useState('users')
   const [importDictId, setImportDictId] = useState('')
   const [importFile, setImportFile] = useState<File | null>(null)
-  const [importResult, setImportResult] = useState<ImportJob | null>(null)
+  const [activeJobId, setActiveJobId] = useState<number | null>(null)
+  const notifiedJobRef = useRef<number | null>(null)
   const [errorJob, setErrorJob] = useState<ImportJob | null>(null)
 
   const templates = useQuery({
@@ -218,14 +230,43 @@ export function ImportExportPage() {
         importResource === 'dictionary_items' ? Number(importDictId) : undefined,
       ),
     onSuccess: (job) => {
-      setImportResult(job)
-      toast.success(job.failedRows > 0 ? `已导入，${job.failedRows} 行失败` : '导入完成')
+      notifiedJobRef.current = null
+      setActiveJobId(job.id)
+      toast.info('导入任务已提交，正在后台处理', { description: `任务 #${job.id} · 每 ${IMPORT_POLL_MS / 1000} 秒轮询进度` })
       void queryClient.invalidateQueries({ queryKey: ['imports'] })
-      void queryClient.invalidateQueries({ queryKey: ['dictionaries'] })
-      void queryClient.invalidateQueries({ queryKey: ['audit'] })
     },
     onError: (error: Error) => toast.error(error.message),
   })
+
+  const activeJob = useQuery({
+    queryKey: ['import-job', activeJobId],
+    queryFn: () => api.imports.get(activeJobId!),
+    enabled: Boolean(activeJobId),
+    refetchInterval: (query) =>
+      isImportTerminal(query.state.data?.status) ? false : IMPORT_POLL_MS,
+  })
+
+  const activeErrors = useQuery({
+    queryKey: ['import-errors', activeJobId],
+    queryFn: () => api.imports.errors(activeJobId!, { page: 1, pageSize: 200 }),
+    enabled: Boolean(activeJobId) && isImportTerminal(activeJob.data?.status),
+  })
+
+  useEffect(() => {
+    const job = activeJob.data
+    if (!job || !isImportTerminal(job.status) || notifiedJobRef.current === job.id) return
+    notifiedJobRef.current = job.id
+    void queryClient.invalidateQueries({ queryKey: ['imports'] })
+    void queryClient.invalidateQueries({ queryKey: ['dictionaries'] })
+    void queryClient.invalidateQueries({ queryKey: ['audit'] })
+    if (job.status === 'failed') {
+      toast.error('导入任务失败', { description: job.summary || `任务 #${job.id}` })
+    } else if (job.failedRows > 0) {
+      toast.warning(`导入完成，${job.failedRows} 行失败`, { description: job.summary || `任务 #${job.id}` })
+    } else {
+      toast.success('导入完成', { description: `成功 ${job.successRows} 行` })
+    }
+  }, [activeJob.data, queryClient])
 
   const errorsQuery = useQuery({
     queryKey: ['import-errors', errorJob?.id],
@@ -238,6 +279,12 @@ export function ImportExportPage() {
   }
 
   const rows = exportsQuery.data?.items ?? []
+
+  const activeJobRow = activeJob.data
+  const activeJobProgress =
+    activeJobRow && activeJobRow.totalRows > 0
+      ? percent(activeJobRow.successRows + activeJobRow.failedRows, activeJobRow.totalRows)
+      : 0
 
   const statusFilters: FilterDef[] = [
     {
@@ -784,7 +831,7 @@ export function ImportExportPage() {
           setImportOpen(open)
           if (!open) {
             setImportFile(null)
-            setImportResult(null)
+            setActiveJobId(null)
             setImportDictId('')
           }
         }}
@@ -795,7 +842,7 @@ export function ImportExportPage() {
             <DialogDescription>上传 CSV，服务端逐行校验并给出失败清单。</DialogDescription>
           </DialogHeader>
 
-          {!importResult ? (
+          {!activeJobId ? (
             <div className="space-y-3">
               <div className="space-y-1.5">
                 <Label className="text-[11px] text-muted-foreground">导入资源</Label>
@@ -857,34 +904,102 @@ export function ImportExportPage() {
             </div>
           ) : (
             <div className="space-y-3">
-              <div className="flex items-center gap-2">
-                <Badge variant={(IMPORT_STATUS[importResult.status] ?? IMPORT_STATUS.completed).variant}>
-                  {(IMPORT_STATUS[importResult.status] ?? { label: importResult.status }).label}
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge
+                  variant={
+                    isImportTerminal(activeJobRow?.status)
+                      ? (IMPORT_STATUS[activeJobRow?.status ?? 'completed']?.variant ?? 'secondary')
+                      : 'warning'
+                  }
+                  className="font-normal"
+                >
+                  {IMPORT_STATUS[activeJobRow?.status ?? 'queued']?.label ?? '排队中'}
                 </Badge>
-                <span className="font-mono text-[11px] text-muted-foreground">{importResult.fileName}</span>
+                <span className="font-mono text-[11px] text-muted-foreground">
+                  {activeJobRow?.fileName || `任务 #${activeJobId}`}
+                </span>
+                <span className="ml-auto text-[10px] text-muted-foreground">
+                  {isImportTerminal(activeJobRow?.status)
+                    ? '任务已结束'
+                    : `每 ${IMPORT_POLL_MS / 1000}s 轮询 GET /imports/${activeJobId}`}
+                </span>
               </div>
-              <div className="grid grid-cols-3 gap-2 text-center">
-                {[
-                  ['总行数', importResult.totalRows],
-                  ['成功', importResult.successRows],
-                  ['失败', importResult.failedRows],
-                ].map(([label, value]) => (
-                  <div key={String(label)} className="rounded-lg border border-border py-2">
-                    <div className="text-[10px] text-muted-foreground">{label}</div>
-                    <div className="font-mono text-[15px] font-medium tabular">{value}</div>
+
+              {!activeJobRow ? (
+                <div className="px-1 py-6 text-center text-[12px] text-muted-foreground">正在获取任务状态…</div>
+              ) : (
+                <>
+                  <div className="space-y-1">
+                    <div className="h-1.5 overflow-hidden rounded bg-muted">
+                      <div
+                        className="h-full rounded bg-primary transition-[width] duration-500"
+                        style={{ width: `${activeJobProgress}%` }}
+                      />
+                    </div>
+                    <div className="flex items-center justify-between text-[10px] text-muted-foreground">
+                      <span>{isImportTerminal(activeJobRow.status) ? '已校验并回写' : '后台处理中'}</span>
+                      <span className="tabular">{activeJobProgress}%</span>
+                    </div>
                   </div>
-                ))}
-              </div>
-              {importResult.summary && (
-                <div className="rounded-lg border border-border px-3 py-2 text-[11px] text-muted-foreground">
-                  {importResult.summary}
-                </div>
+
+                  <div className="grid grid-cols-3 gap-2 text-center">
+                    {[
+                      ['总行数', activeJobRow.totalRows],
+                      ['成功', activeJobRow.successRows],
+                      ['失败', activeJobRow.failedRows],
+                    ].map(([label, value]) => (
+                      <div key={String(label)} className="rounded-lg border border-border py-2">
+                        <div className="text-[10px] text-muted-foreground">{label}</div>
+                        <div className="font-mono text-[15px] font-medium tabular">{value}</div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {activeJobRow.summary && (
+                    <div className="rounded-lg border border-border px-3 py-2 text-[11px] text-muted-foreground">
+                      {activeJobRow.summary}
+                    </div>
+                  )}
+
+                  {isImportTerminal(activeJobRow.status) && activeJobRow.failedRows > 0 && (
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] text-destructive">失败 {activeJobRow.failedRows} 行</span>
+                        <Button variant="outline" size="sm" onClick={() => setErrorJob(activeJobRow)}>
+                          查看失败清单
+                        </Button>
+                      </div>
+                      <div className="max-h-32 overflow-y-auto rounded-lg border border-border">
+                        <table className="w-full text-[11px]">
+                          <tbody>
+                            {(activeErrors.data?.items ?? []).slice(0, 20).map((error) => (
+                              <tr key={`${error.rowNo}-${error.column}`} className="border-t border-border first:border-t-0">
+                                <td className="w-12 px-2 py-1 font-mono text-muted-foreground">{error.rowNo}</td>
+                                <td className="w-20 px-2 py-1 text-muted-foreground">{error.column || '—'}</td>
+                                <td className="px-2 py-1 text-destructive">{error.message}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                        {activeErrors.isPending && (
+                          <div className="px-3 py-4 text-center text-[11px] text-muted-foreground">加载失败清单…</div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {activeJob.isError && (
+                    <div className="text-[11px] text-destructive">
+                      任务查询失败：{activeJob.error.message}
+                    </div>
+                  )}
+                </>
               )}
             </div>
           )}
 
           <DialogFooter>
-            {!importResult ? (
+            {!activeJobId ? (
               <>
                 <Button variant="outline" size="sm" onClick={() => setImportOpen(false)}>
                   取消
@@ -903,9 +1018,23 @@ export function ImportExportPage() {
                 </Button>
               </>
             ) : (
-              <Button size="sm" onClick={() => setImportOpen(false)}>
-                完成
-              </Button>
+              <>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={!isImportTerminal(activeJob.data?.status)}
+                  onClick={() => {
+                    setActiveJobId(null)
+                    setImportFile(null)
+                    setImportDictId('')
+                  }}
+                >
+                  再导入一批
+                </Button>
+                <Button size="sm" onClick={() => setImportOpen(false)}>
+                  完成
+                </Button>
+              </>
             )}
           </DialogFooter>
         </DialogContent>

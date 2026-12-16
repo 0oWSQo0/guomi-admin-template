@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { ApiError, errorHint } from '@/lib/api/client'
+import { CONTRACT_VERSION } from '@/lib/api/contract.generated'
 import { useAuthStore } from '@/stores/auth'
 
 const schema = z.object({
@@ -210,7 +211,7 @@ export function LoginPage({ allowPlaintext }: { allowPlaintext: boolean }) {
               <ShieldCheck className="size-3" />
               SM2 传输加密已启用
             </span>
-            <span className="font-mono">V1.0.0-RC1</span>
+            <span className="font-mono">{CONTRACT_VERSION}</span>
           </div>
 
           {import.meta.env.DEV && (

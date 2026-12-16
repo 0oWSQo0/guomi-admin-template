@@ -782,6 +782,13 @@ export type ComplianceItem = {
   weight: number
   baselineVersion: string
   sort: number
+  /** COMP-02 四方映射：等保条款 / 密评条款 / 配置项 / 实现位置 / 证据接口 */
+  dengbaoControls?: string[]
+  mipingControls?: string[]
+  configItems?: string[]
+  implementations?: string[]
+  evidenceRefs?: string[]
+  mappingComplete?: boolean
 }
 
 export type AssessmentItem = ComplianceItem & {
@@ -1040,7 +1047,8 @@ export type FileList = {
   items: FileObject[]
 }
 
-export type ImportJobStatus = 'validating' | 'completed' | 'partial' | 'failed'
+/** D-02：POST /imports 返回 202+jobId，任务依次经历 queued → running → completed/partial/failed */
+export type ImportJobStatus = 'queued' | 'running' | 'validating' | 'completed' | 'partial' | 'failed'
 
 export type ImportError = {
   rowNo: number

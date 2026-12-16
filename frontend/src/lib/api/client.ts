@@ -1,3 +1,4 @@
+import { API_ROUTES } from './contract.generated'
 import type { ApiErrorBody, Envelope } from './types'
 
 export const TOKEN_KEY = 'gm.auth.token.v1'
@@ -5,6 +6,21 @@ export const TOKEN_KEY = 'gm.auth.token.v1'
 export const SESSION_EXPIRED_EVENT = 'gm:session-expired'
 /** OPS-03：业务初始化未完成，业务接口被服务端拒绝 */
 export const BUSINESS_INIT_REQUIRED_EVENT = 'gm:business-init-required'
+
+/**
+ * BL-005：路径以 contract.generated.ts（后端 OpenAPI 生成）为准。
+ * 开发期发现手写路径漂移时告警；契约变更后执行 `npm run sync:api` 重新生成。
+ */
+const CONTRACT_PATHS = new Set<string>(API_ROUTES.map((route) => route.slice(route.indexOf(' ') + 1)))
+const warnedPaths = new Set<string>()
+
+function assertContractPath(path: string) {
+  if (!import.meta.env.DEV || CONTRACT_PATHS.has(path) || warnedPaths.has(path)) return
+  warnedPaths.add(path)
+  console.warn(
+    `[contract] 路径未包含在 contract.generated.ts：${path}；更新后端 OpenAPI 后执行 npm run sync:api`,
+  )
+}
 
 export type RequestOptions = {
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE'
@@ -135,6 +151,7 @@ export function setToken(token: string | null) {
 }
 
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  assertContractPath(path)
   const { method = 'GET', body, query, signal, silentAuth } = options
   const headers: Record<string, string> = { Accept: 'application/json' }
   if (body !== undefined) headers['Content-Type'] = 'application/json'
@@ -239,6 +256,7 @@ export async function requestConditional<T>(
 
 /** multipart 上传（文件附件与 CSV 导入） */
 export async function upload<T>(path: string, form: FormData): Promise<T> {
+  assertContractPath(path)
   const headers: Record<string, string> = { Accept: 'application/json' }
   const token = getToken()
   if (token) headers.Authorization = `Bearer ${token}`
@@ -273,6 +291,7 @@ export async function upload<T>(path: string, form: FormData): Promise<T> {
 }
 
 export async function download(path: string, query?: RequestOptions['query']) {
+  assertContractPath(path)
   const headers: Record<string, string> = {}
   const token = getToken()
   if (token) headers.Authorization = `Bearer ${token}`

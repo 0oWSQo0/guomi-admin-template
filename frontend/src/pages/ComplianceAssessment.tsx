@@ -285,6 +285,30 @@ export function ComplianceAssessmentPage() {
       },
     },
     {
+      id: 'mapping',
+      header: '四方映射',
+      cell: (item) => {
+        const lines = [
+          ...(item.dengbaoControls ?? []).map((value) => `等保：${value}`),
+          ...(item.mipingControls ?? []).map((value) => `密评：${value}`),
+          ...(item.configItems ?? []).map((value) => `配置：${value}`),
+          ...(item.implementations ?? []).map((value) => `实现：${value}`),
+          ...(item.evidenceRefs ?? []).map((value) => `证据：${value}`),
+        ]
+        return (
+          <div className="space-y-1" title={lines.join('\n')}>
+            <Badge variant={item.mappingComplete ? 'success' : 'warning'} className="font-normal">
+              {item.mappingComplete ? '四方齐全' : '待补齐'}
+            </Badge>
+            <div className="text-[10px] text-muted-foreground">
+              等保 {item.dengbaoControls?.length ?? 0} · 密评 {item.mipingControls?.length ?? 0} · 配置{' '}
+              {item.configItems?.length ?? 0} · 证据 {item.evidenceRefs?.length ?? 0}
+            </div>
+          </div>
+        )
+      },
+    },
+    {
       id: 'note',
       header: '备注 / 证据',
       cell: (item) => (
