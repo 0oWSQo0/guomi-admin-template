@@ -1,0 +1,134 @@
+[
+ {
+  "id": "d12_testdb_dml",
+  "name": "test-db 对 DML 运行账号返回 200 且不做 DDL 探测",
+  "ok": true,
+  "detail": "st=200 code=OK data={\"serverVersion\": \"11.4.14-MariaDB\", \"charset\": \"utf8mb4\", \"database\": \"gm_cms_rc4_114\", \"privilegesOk\": true, \"schemaVersion\": \"0009\", \"ddlProbe\": false, \"notice\": \"结构已是最新，仅校验连接、版本与 DML 权限，未执行 DDL\"}"
+ },
+ {
+  "id": "d13_real_reason_auth",
+  "name": "认证失败返回驱动真实原因",
+  "ok": true,
+  "detail": "st=400 reason=连接失败，请检查地址、账号与授权：master.Ping failed: Error 1045 (28000): Access denied for user 'gm_app'@'127.0.0.1' (using password: YES)"
+ },
+ {
+  "id": "d13_real_reason_grant",
+  "name": "缺少 DML 权限时指出具体权限与授权内容",
+  "ok": true,
+  "detail": "st=400 reason=运行账号缺少必要 DML 权限（需要 SELECT/INSERT/UPDATE/DELETE），当前授权: GRANT USAGE ON *.* TO `gm_ro`@`127.0.0.1` IDENTIFIED BY PASSWORD '*4F8A57357A4BB21267BEED4904397388912DEC0C'\nGRANT SELECT, INSERT, UPDATE ON `gm_cms_rc4_114`.* TO `gm_ro`@`127.0.0.1`"
+ },
+ {
+  "id": "d12_testdb_migrator",
+  "name": "结构最新时迁移账号同样不触发 DDL 探测",
+  "ok": true,
+  "detail": "st=200 ddlProbe=False"
+ },
+ {
+  "id": "d12_install_run",
+  "name": "迁移账号执行 /install/run 成功（201 installed）",
+  "ok": true,
+  "detail": "st=201 code=OK data={\"installed\": true, \"installId\": \"5acc98fa13a1b375f2d42d9034052f27\", \"version\": \"1.0.0-RC5\", \"installedAt\": \"2026-12-16T07:25:32.478Z\", \"adminUser\": \"admin\", \"bootstrapRequired\": true}"
+ },
+ {
+  "id": "d12_runtime_dsn_persisted",
+  "name": "install.json 只保存运行账号 DSN（非迁移账号）",
+  "ok": true,
+  "detail": "dsn=gm_app:GmTest2026Db@tcp(127.0.0.1:3314)/gm_cms_rc4_114?charset=utf8mb4&parseTime=true&loc="
+ },
+ {
+  "id": "d12_runtime_conn_user",
+  "name": "安装后服务即时切换为运行账号连接",
+  "ok": true,
+  "detail": "processlist users=root\ngm_app"
+ },
+ {
+  "id": "d12_journal",
+  "name": "安装日志记录运行配置取自环境变量",
+  "ok": true,
+  "detail": "journal_has_marker=True"
+ },
+ {
+  "id": "d12_login",
+  "name": "安装后初始管理员登录成功并要求改密",
+  "ok": true,
+  "detail": "st=200 must=True"
+ },
+ {
+  "id": "d12_relogin",
+  "name": "改密后登录且业务接口可用",
+  "ok": true,
+  "detail": "st=200"
+ },
+ {
+  "id": "d12_business",
+  "name": "改密后 /users 200",
+  "ok": true,
+  "detail": "st=200"
+ },
+ {
+  "id": "d12_seed_demo",
+  "name": "三员账号种子可执行",
+  "ok": true,
+  "detail": "rc=0"
+ },
+ {
+  "id": "d12_bootstrap",
+  "name": "三员就绪后完成引导",
+  "ok": true,
+  "detail": "st=200 code=OK"
+ },
+ {
+  "id": "d12_business_init",
+  "name": "业务初始化完成",
+  "ok": true,
+  "detail": "st=200"
+ },
+ {
+  "id": "d16_cert",
+  "name": "导入 9 天有效期证书",
+  "ok": true,
+  "detail": "st=201 code=OK"
+ },
+ {
+  "id": "d16_before_detect",
+  "name": "检测前无到期告警（无需重启即可验证）",
+  "ok": true,
+  "detail": "open=0"
+ },
+ {
+  "id": "d16_detect",
+  "name": "POST /crypto/alerts/detect 立即生成告警",
+  "ok": true,
+  "detail": "st=200 created=1 checked=1 alerts=1"
+ },
+ {
+  "id": "d16_detect_idempotent",
+  "name": "重复检测幂等（created=0）",
+  "ok": true,
+  "detail": "created=0"
+ },
+ {
+  "id": "d16_list",
+  "name": "告警箱可见新告警",
+  "ok": true,
+  "detail": "alerts=[('cert_expiring', 'medium', 'open')]"
+ },
+ {
+  "id": "d16_ack_close",
+  "name": "告警确认/关闭状态流转",
+  "ok": true,
+  "detail": "OK/OK"
+ },
+ {
+  "id": "d16_audit",
+  "name": "手动检测写入审计",
+  "ok": true,
+  "detail": "count=2"
+ },
+ {
+  "id": "d12_restart_runtime",
+  "name": "重启后仍以环境变量运行账号连接（install.json 不覆盖）",
+  "ok": true,
+  "detail": "ready=True users=root\ngm_app"
+ }
+]

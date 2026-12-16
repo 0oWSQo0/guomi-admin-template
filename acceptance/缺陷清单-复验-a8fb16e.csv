@@ -1,0 +1,7 @@
+﻿编号,严重级别,关联项,标题,复现步骤,日志/证据,影响,建议
+D-17,已修复（关闭）,BL-024,SHOW GRANTS 只取首行导致 DML 权限误判,1) install.sh 建库（gm_app 仅 DML）；2) /install/test-db,修复后：a8fb16e 使用 GetAll 汇总全部授权行（grantText），test-db 返回 200 privilegesOk=true ddlProbe=false schemaVersion=0009；迁移账号同样 200；仅 USAGE 的账号仍正确返回 400 并指出缺失 SELECT/INSERT/UPDATE/DELETE,RC5 安装向导第 2 步已可正常通过,关闭（建议补多行 SHOW GRANTS 集成用例防回归）
+D-12,已修复（关闭）,BL-024/BL-011,安装向导链路与最小权限账号冲突,1) install.sh 双账号 → test-db → install/run → 登录改密 → 重启复检,22/22 断言通过：test-db 200/ddlProbe=false、install/run 201、install.json 仅存 gm_app DSN、processlist 安装后与重启后均为 gm_app、journal INSTALL_RUNTIME_DSN_FROM_CONFIG、登录 mustChangePassword=true 改密后 200,GUI 与 API 两条安装路径均可用,关闭
+D-13,已修复（关闭）,BL-024,测试连接失败提示返回驱动真实原因,错误口令 / 缺 DELETE 权限两组调用,"错误口令：master.Ping failed: Error 1045 (28000): Access denied for user 'gm_app'@'127.0.0.1' (using password: YES)；缺权限：运行账号缺少必要 DML 权限（需要 SELECT/INSERT/UPDATE/DELETE），当前授权: GRANT USAGE … + GRANT SELECT, INSERT, UPDATE …",提示可直接指导运维授权,关闭
+D-16,已修复（关闭）,D-08/BL-029,密码告警支持手动检测,导入 9 天证书 → POST /crypto/alerts/detect,detect 前 open=0；detect 200 created=1 checked=1 providerHealthy=true；重复 detect created=0；告警箱 cert_expiring(medium/open)；ack/close 正常；审计 2 条,告警不再依赖重启,关闭
+D-10,中（未修复，非阻塞）,BL-024,安装向导前端仍为 5 步，PRD 要求六步,打开 /install 观察步骤条,frontend/src/pages/Install.tsx 仍为 5 步；a8fb16e 未改动该文件,界面口径与 PRD 不一致，不影响安装能力,GA 前补齐六步或更新 PRD 口径
+D-15,低（未修复，非阻塞）,BL-005/BL-068,契约 schema 覆盖 27 个，仍有手写 DTO,统计 openapi components.schemas 与 types.ts 手写类型,a8fb16e：contract.generated.ts 169 条路由 + 27 个 DTO；types.ts 仍有手写类型,契约同步覆盖不足，后续变更可能漂移,逐步补齐设备/证书/密钥/导出/导入 DTO
