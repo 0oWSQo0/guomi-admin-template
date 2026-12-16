@@ -1,0 +1,152 @@
+[
+ {
+  "name": "INSTALL-STATUS",
+  "ok": true,
+  "detail": [
+   200,
+   {
+    "code": "OK",
+    "message": "成功",
+    "traceId": "0828a314c59a125a",
+    "data": {
+     "installed": false,
+     "version": "1.0.0-RC1",
+     "tokenRequired": true,
+     "sourceAllowed": true,
+     "plaintextPasswordAllowed": true,
+     "sm2PublicKey": "BM2hSBi0w++GXlYGU4+fBjl8KAAUW6Uwb2lNsb1DRKlUcf1ipH3C4DSHUKeRc9JT15wfQkqIf3vPsBwVsXVnYU4=",
+     "requiredDatabase": "MariaDB 11.4（最低 10.11）",
+     "requiredOs": "麒麟 V10 SP3 x86_64 / aarch64",
+     "minimumSchema": "0008"
+    }
+   }
+  ],
+  "extra": null
+ },
+ {
+  "name": "INSTALL-TESTDB",
+  "ok": true,
+  "detail": [
+   200,
+   {
+    "code": "OK",
+    "message": "成功",
+    "traceId": "03fae06cbb24e5e9",
+    "data": {
+     "serverVersion": "10.11.20-MariaDB",
+     "charset": "utf8mb4",
+     "database": "gm_cms_accept1011",
+     "privilegesOk": true
+    }
+   }
+  ],
+  "extra": null
+ },
+ {
+  "name": "INSTALL-RUN",
+  "ok": true,
+  "detail": [
+   201,
+   {
+    "code": "OK",
+    "message": "成功",
+    "traceId": "88e6725c7bb2297d",
+    "data": {
+     "installed": true,
+     "installId": "c4f49a106b5756d14e9d6c5af8d88801",
+     "version": "1.0.0-RC1",
+     "installedAt": "2026-12-16T05:21:52.636Z",
+     "adminUser": "admin",
+     "bootstrapRequired": true
+    }
+   }
+  ],
+  "extra": null
+ },
+ {
+  "name": "D01-DB-MUSTCHANGE",
+  "ok": true,
+  "detail": "must_change_password=1",
+  "extra": null
+ },
+ {
+  "name": "D01-LOGIN-FLAG",
+  "ok": true,
+  "detail": [
+   200,
+   true
+  ],
+  "extra": null
+ },
+ {
+  "name": "D01-BIZ-BLOCKED",
+  "ok": true,
+  "detail": [
+   403,
+   {
+    "code": "PASSWORD_CHANGE_REQUIRED",
+    "message": "首次登录或口令重置后必须修改口令",
+    "traceId": "a26ddb45ce632fc0"
+   }
+  ],
+  "extra": null
+ },
+ {
+  "name": "D01-ME-ALLOWED",
+  "ok": true,
+  "detail": 200,
+  "extra": null
+ },
+ {
+  "name": "D01-DUP-INSTALL-REJECT",
+  "ok": true,
+  "detail": 200,
+  "extra": null
+ },
+ {
+  "name": "D01-CHANGE-PASSWORD",
+  "ok": true,
+  "detail": [
+   200,
+   {
+    "code": "OK",
+    "message": "成功",
+    "traceId": "474efaec9b3faa21",
+    "data": {
+     "changed": true
+    }
+   }
+  ],
+  "extra": null
+ },
+ {
+  "name": "D01-RELOGIN-FLAG",
+  "ok": true,
+  "detail": [
+   200,
+   false
+  ],
+  "extra": null
+ },
+ {
+  "name": "D01-BIZ-ALLOWED",
+  "ok": true,
+  "detail": 200,
+  "extra": null
+ },
+ {
+  "name": "D01-REINSTALL-REJECT",
+  "ok": true,
+  "detail": [
+   410,
+   "INSTALL_CLOSED"
+  ],
+  "extra": null
+ },
+ {
+  "name": "BL024-BAD-TOKEN",
+  "ok": true,
+  "detail": 410,
+  "extra": null
+ }
+]

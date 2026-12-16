@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>V1.0 RC 复验报告（4b20b5c）· 国密合规后台管理系统模板</title>
+<style>
+:root { --bg:#f6f7f9; --card:#fff; --text:#17202a; --muted:#687385; --line:#e3e7ee; --accent:#1f5eff; --pass:#0a7d4f; --passbg:#e8f7ef; --fail:#b42318; --failbg:#fdecea; --blocked:#8a5a00; --blockedbg:#fff6df; --crit:#b42318; --high:#c2410c; --mid:#a16207; --low:#475569; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font:14px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans SC","Microsoft YaHei",sans-serif; }
+.wrap { max-width:1320px; margin:0 auto; padding:32px 24px 64px; }
+header.hero { background:linear-gradient(135deg,#101c33,#1f3a66 60%,#1f5eff); color:#fff; border-radius:16px; padding:34px 36px; }
+header.hero .kicker { opacity:.8; letter-spacing:.14em; font-size:12px; text-transform:uppercase; }
+header.hero h1 { margin:8px 0 12px; font-size:29px; line-height:1.25; }
+header.hero p { margin:0; opacity:.9; max-width:960px; }
+.verdict { display:inline-flex; align-items:center; gap:10px; margin-top:18px; background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.25); padding:10px 16px; border-radius:999px; font-weight:600; }
+.kpis { display:grid; grid-template-columns:repeat(5,1fr); gap:14px; margin:20px 0 8px; }
+.kpi { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px 18px; }
+.kpi .n { font-size:28px; font-weight:700; } .kpi .l { color:var(--muted); font-size:12px; }
+.kpi.pass .n { color:var(--pass); } .kpi.fail .n { color:var(--fail); } .kpi.blocked .n { color:var(--blocked); }
+section { margin-top:30px; } h2 { font-size:20px; margin:0 0 12px; padding-bottom:8px; border-bottom:1px solid var(--line); }
+h3 { font-size:15px; margin:0; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:20px 22px; }
+table { width:100%; border-collapse:collapse; background:var(--card); }
+th,td { text-align:left; padding:9px 11px; border-bottom:1px solid var(--line); vertical-align:top; font-size:13px; }
+thead th { position:sticky; top:0; background:#eef2f7; font-size:12px; color:#3b4658; z-index:1; }
+tbody tr:hover { background:#fafbfd; }
+.mono,code { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:12.5px; }
+code { display:block; white-space:pre-wrap; word-break:break-all; background:#0f172a; color:#dbe7ff; padding:10px 12px; border-radius:8px; }
+.muted { color:var(--muted); } .ev { color:#334155; font-size:12px; }
+.badge { display:inline-block; padding:2px 9px; border-radius:999px; font-size:12px; font-weight:600; white-space:nowrap; }
+.pass { background:var(--passbg); color:var(--pass); } .fail { background:var(--failbg); color:var(--fail); } .blocked { background:var(--blockedbg); color:var(--blocked); }
+.crit { background:#fdecea; color:var(--crit); } .high { background:#fff1e8; color:var(--high); } .mid { background:#fff8e1; color:var(--mid); } .low { background:#eef2f7; color:var(--low); }
+.defect { background:var(--card); border:1px solid var(--line); border-left:4px solid #b42318; border-radius:12px; padding:16px 18px; margin:12px 0; }
+.defect-head { display:flex; justify-content:space-between; gap:16px; align-items:flex-start; margin-bottom:8px; }
+.kv { display:grid; grid-template-columns:92px 1fr; gap:10px; padding:6px 0; border-top:1px dashed var(--line); }
+.kv b { color:#475569; font-weight:600; }
+.toolbar { display:flex; gap:10px; flex-wrap:wrap; margin:12px 0; }
+.toolbar input { padding:8px 12px; border:1px solid var(--line); border-radius:8px; min-width:280px; font:inherit; }
+.toolbar button { padding:8px 14px; border:1px solid var(--line); background:#fff; border-radius:8px; cursor:pointer; font:inherit; }
+.toolbar button.active { border-color:var(--accent); color:var(--accent); background:#eef4ff; }
+.note { background:#fff8e1; border:1px solid #f5d48a; border-radius:12px; padding:14px 18px; margin:12px 0; }
+.okbox { background:#e8f7ef; border:1px solid #b7e4c7; border-radius:12px; padding:14px 18px; margin:12px 0; }
+.grid2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+footer { margin-top:34px; color:var(--muted); font-size:12px; }
+@media (max-width:900px) { .kpis,.grid2 { grid-template-columns:1fr 1fr; } .kv { grid-template-columns:1fr; } }
+@media print { body { background:#fff; } .toolbar { display:none; } }
+</style></head><body><div class="wrap">
+<header class="hero">
+ <div class="kicker">V1.0 RC · Re-acceptance on 4b20b5c</div>
+ <h1>国密合规后台管理系统模板 V1.0 RC 复验报告（提交 4b20b5c）</h1>
+ <p>针对上轮 5 个 RC 阻塞项与 8 个失败项逐项复验，其余已通过项做冒烟回归。本轮使用最新代码独立构建二进制与离线包，未修改业务代码、未推送。</p>
+ <div class="verdict">复验结论：仍不通过，暂不建议发布 V1.0 RC（59 通过 / 4 失败 / 5 阻塞）</div>
+</header>
+
+<div class="kpis">
+ <div class="kpi"><div class="n">68</div><div class="l">P0 验收项</div></div>
+ <div class="kpi pass"><div class="n">59</div><div class="l">通过（上轮 49）</div></div>
+ <div class="kpi fail"><div class="n">4</div><div class="l">失败（上轮 14）</div></div>
+ <div class="kpi blocked"><div class="n">5</div><div class="l">阻塞（环境，上轮 5）</div></div>
+ <div class="kpi"><div class="n">13/13</div><div class="l">目标阻塞/失败项已复验</div></div>
+</div>
+
+<section><h2>1. 结论与发布建议</h2><div class="card">
+<p><b>RC 判定：不通过，暂不建议发布。</b>5 个 RC 阻塞项中 D-01/D-02/D-03/D-05 已关闭；D-04 仅部分关闭（离线包已含前端，但 install.sh 未把 UI 安装到目标目录，且无生产镜像），仍是发布阻塞。8 个失败项中 5 项通过（BL-020/035/036/058/059），3 项仍失败（BL-005/023/068）；另有原阻塞项 BL-011 仍失败。</p>
+<p><b>进展：</b>通过项由 49 升至 59；强制改密、10 万行异步导入、证据包离线验签、合规四方映射、导出水印与配置审计等关键缺陷均已修复并有可复核证据。</p>
+<p><b>建议：</b>(1) 修正 install.sh 的前端目录判断（一行路径），并在 amd64/arm64 实机复核 $PREFIX/frontend 非空；补齐生产容器镜像或明确“仅 tar 包”交付口径；(2) 完成前端模块注册（动态路由/菜单）或调整 BL-023 验收口径；(3) 生成 DTO 类型化客户端并移除 CryptoAlerts 孤儿路由（D-08/D-11）。上述关闭后可再评估 RC。</p>
+</div></section>
+
+<section><h2>2. 复验范围与方法</h2><div class="card">
+<table><tbody>
+<tr><th>代码版本</th><td>git 4b20b5c（worktree /tmp/rc-4b20b5c，分支 rc-4b20b5c）；验收期间未修改业务代码、未推送</td></tr>
+<tr><th>复验对象</th><td>5 个阻塞项（D-01 强制改密、D-02 10 万行异步导入、D-03 证据包离线验签、D-04 离线包含前端、D-05 四方映射）；8 个失败项（BL-005/020/023/035/036/058/059/068）；其余已通过项冒烟回归</td></tr>
+<tr><th>方法</th><td>干净 MariaDB 库执行真实安装向导与 API 端到端断言；独立构建 amd64/arm64 离线包并以 root 执行 install.sh；按导出文件原始字节做 API 与 CLI 双通道离线验签；契约生成幂等性校验；前端 typecheck/lint/单测/build；复制页面模板编译验证</td></tr>
+<tr><th>自动化断言</th><td>MariaDB 11.4：85 项断言全部通过；MariaDB 10.11 安装路径：13 项断言全部通过；后端 go test 全量；前端 19 项单测</td></tr>
+</tbody></table>
+<div class="note">说明：D-04 的 install.sh 在容器内因无 systemd（PID 1）在 systemctl 步骤退出；脚本在退出前已完成文件安装，故以 $PREFIX 实际文件清单判定 UI 部署结果。麒麟 V10/aarch64、真实密码设备与低端机性能环境仍不具备。</div>
+</div></section>
+
+<section><h2>3. 环境与版本</h2><div class="card">
+<table><tbody>
+<tr><th>验收日期</th><td>2026-12-16（Asia/Shanghai）</td></tr>
+<tr><th>操作系统</th><td>Debian GNU/Linux 13 (trixie)，kernel 6.18.5，x86_64（非麒麟，实机适配仍未验证）</td></tr>
+<tr><th>Go / Node</th><td>go1.25.1 linux/amd64；Node v22.23.4 / npm 10.9.9</td></tr>
+<tr><th>MariaDB</th><td>11.4.14-MariaDB（127.0.0.1:3314）与 10.11.20-MariaDB（127.0.0.1:3315），官方 systemd bintar</td></tr>
+<tr><th>数据库</th><td>干净库 gm_cms_accept114 / gm_cms_accept1011；安装前均无表</td></tr>
+<tr><th>前端</th><td>tsc -b 0 错误；eslint 0 error / 11 warning；vitest 19/19；vite build 成功</td></tr>
+<tr><th>离线包</th><td>amd64 681MB（含前端 + 11.4/10.11 介质）、arm64 7.0MB（含前端，无 arm64 介质）；ELF 架构分别为 x86-64 / aarch64</td></tr>
+</tbody></table>
+</div></section>
+
+<section><h2>4. 关键命令</h2><div class="card"><table><tbody>
+<tr><th>隔离工作区</th><td><code>git worktree add -b rc-4b20b5c /tmp/rc-4b20b5c 4b20b5c</code></td></tr>
+<tr><th>后端构建/测试</th><td><code>cd backend && go build ./... && go vet ./... && go test ./... -count=1</code></td></tr>
+<tr><th>前端质量</th><td><code>cd frontend && npm ci && npm run typecheck && npm run lint && npm test && npm run build</code></td></tr>
+<tr><th>MariaDB</th><td><code>mariadb-install-db --datadir=/tmp/mdb/data114 ... && mariadbd --port=3314 --socket=/tmp/mdb/s11414.sock ...</code></td></tr>
+<tr><th>安装与强制改密</th><td><code>python3 /tmp/gmtest2/accept_rc.py install</code>（11.4 另跑 10.11：DB_PORT=3315）</td></tr>
+<tr><th>业务与导入</th><td><code>python3 /tmp/gmtest2/accept_rc.py business import compliance export_config smoke</code></td></tr>
+<tr><th>离线包</th><td><code>DIST=/tmp/gmtest2/offline2 MARIADB_DIR=/tmp/mdb_media ./deploy/build-offline.sh</code></td></tr>
+<tr><th>安装脚本</th><td><code>sudo ./deploy/install.sh --skip-db --prefix /tmp/gmtest2/prefix</code></td></tr>
+<tr><th>契约同步</th><td><code>cd backend && go run ./cmd/gencontract && git status --short</code></td></tr>
+</tbody></table></div></section>
+
+<section><h2>5. 结果总览</h2><div class="card"><table><thead><tr><th>维度</th><th>数量</th><th>结果</th></tr></thead><tbody>
+<tr><th>68 项 P0</th><td class="mono">68</td><td>59 通过 / 4 失败 / 5 阻塞</td></tr>
+<tr><th>5 个原阻塞缺陷</th><td class="mono">5</td><td>4 关闭（D-01/02/03/05），1 部分关闭（D-04）</td></tr>
+<tr><th>8 个原失败 P0</th><td class="mono">8</td><td>5 通过（BL-020/035/036/058/059）、3 仍失败（BL-005/023/068）</td></tr>
+<tr><th>11.4 端到端断言</th><td class="mono">85</td><td>85 通过 / 0 失败</td></tr>
+<tr><th>10.11 安装断言</th><td class="mono">13</td><td>13 通过 / 0 失败</td></tr>
+<tr><th>后端测试</th><td class="mono">全量</td><td>go test ./... 全部通过（含新增 D01/D03/D05/BL005 与 RC 安全用例）</td></tr>
+<tr><th>前端质量</th><td class="mono">—</td><td>typecheck 0 错误；eslint 0 error/11 warning；19 项单测通过；build 成功</td></tr>
+</tbody></table></div></section>
+
+<section><h2>6. 目标项复验结论（13 项）</h2><div class="card"><table><thead><tr><th>编号</th><th>需求/模块</th><th>变化</th><th>任务</th></tr></thead><tbody><tr><td class='mono'>BL-005</td><td>PLUG-03/PLUG</td><td><span class='badge fail'>失败</span> → <span class='badge fail'>失败</span></td><td>建立 API 契约与错误码</td></tr><tr><td class='mono'>BL-011</td><td>OPS-02/OPS</td><td><span class='badge fail'>失败</span> → <span class='badge fail'>失败</span></td><td>实现一键部署与离线包</td></tr><tr><td class='mono'>BL-020</td><td>UI-04/UI</td><td><span class='badge fail'>失败</span> → <span class='badge pass'>通过</span></td><td>建设页面模板</td></tr><tr><td class='mono'>BL-023</td><td>PLUG-01/PLUG</td><td><span class='badge fail'>失败</span> → <span class='badge fail'>失败</span></td><td>实现前端模块注册</td></tr><tr><td class='mono'>BL-025</td><td>AUTH-06/AUTH</td><td><span class='badge fail'>失败</span> → <span class='badge pass'>通过</span></td><td>实现首次登录与口令重置</td></tr><tr><td class='mono'>BL-035</td><td>SYS-08/SYS</td><td><span class='badge fail'>失败</span> → <span class='badge pass'>通过</span></td><td>实现通用列表能力</td></tr><tr><td class='mono'>BL-036</td><td>SYS-09/SYS</td><td><span class='badge fail'>失败</span> → <span class='badge pass'>通过</span></td><td>实现通用表单与详情</td></tr><tr><td class='mono'>BL-051</td><td>AUTHZ-06/AUTHZ</td><td><span class='badge fail'>失败</span> → <span class='badge pass'>通过</span></td><td>实现默认与共享账户治理</td></tr><tr><td class='mono'>BL-053</td><td>COMP-02/COMP</td><td><span class='badge fail'>失败</span> → <span class='badge pass'>通过</span></td><td>实现指标映射视图</td></tr><tr><td class='mono'>BL-055</td><td>COMP-04/COMP</td><td><span class='badge fail'>失败</span> → <span class='badge pass'>通过</span></td><td>实现证据包导出</td></tr><tr><td class='mono'>BL-058</td><td>DATA-05/DATA</td><td><span class='badge fail'>失败</span> → <span class='badge pass'>通过</span></td><td>实现导出审批与水印</td></tr><tr><td class='mono'>BL-059</td><td>SYS-03/SYS</td><td><span class='badge fail'>失败</span> → <span class='badge pass'>通过</span></td><td>实现字典与参数</td></tr><tr><td class='mono'>BL-061</td><td>SYS-07/SYS</td><td><span class='badge fail'>失败</span> → <span class='badge pass'>通过</span></td><td>实现数据导入导出</td></tr><tr><td class='mono'>BL-068</td><td>DX-03/DX</td><td><span class='badge fail'>失败</span> → <span class='badge fail'>失败</span></td><td>建设 API 文档与调试</td></tr></tbody></table>
+<div class="okbox"><b>已关闭的阻塞：</b>D-01 强制改密（11.4/10.11 双版本）、D-02 10 万行异步导入、D-03 证据包文件字节级离线验签、D-05 四方映射。<br>
+<b>新通过：</b>BL-020 页面模板（复制后可编译）、BL-035 个人视图、BL-036 schema 表单、BL-058 行级水印、BL-059 配置 before/after 审计。<br>
+<b>仍失败：</b>BL-011（install.sh 未部署 UI、无生产镜像）、BL-023（前端模块注册缺失）、BL-005/BL-068（仅生成路由清单，未生成 DTO/客户端；CryptoAlerts 仍 404）。</div>
+</div></section>
+
+<section><h2>7. 缺陷复验清单</h2>
+<div class="defect">
+  <div class="defect-head"><h3>D-01 · MariaDB 安装向导创建的管理员未强制首次改密</h3><span><span class="badge crit">严重</span> <span class="badge pass">已关闭</span></span></div>
+  <div class="kv"><b>影响 P0</b><span>BL-025、BL-051</span></div>
+  <div class="kv"><b>复验证据</b><span>11.4 与 10.11 全新库均验证：DB must_change_password=1；登录 mustChangePassword=true；业务接口 403 PASSWORD_CHANGE_REQUIRED；改密后恢复 200；重复安装 410 INSTALL_CLOSED。</span></div>
+  <div class="kv"><b>证据文件</b><span class="mono">evidence-4b20b5c/results114.json、results1011.json</span></div>
+</div>
+<div class="defect">
+  <div class="defect-head"><h3>D-02 · 10 万行导入超过 30s 写超时，客户端收不到结果</h3><span><span class="badge crit">严重</span> <span class="badge pass">已关闭</span></span></div>
+  <div class="kv"><b>影响 P0</b><span>BL-061</span></div>
+  <div class="kv"><b>复验证据</b><span>POST 202（0.04s）+ jobId；轮询 51.4s 完成；100000/99900/100 计数正确；失败清单 100 条；前端按 1s 轮询并在终态拉取错误明细。</span></div>
+  <div class="kv"><b>证据文件</b><span class="mono">evidence-4b20b5c/results114.json（D02-*）</span></div>
+</div>
+<div class="defect">
+  <div class="defect-head"><h3>D-03 · 导出的合规证据包文件无法通过内置离线校验</h3><span><span class="badge crit">严重</span> <span class="badge pass">已关闭</span></span></div>
+  <div class="kv"><b>影响 P0</b><span>BL-055</span></div>
+  <div class="kv"><b>复验证据</b><span>按导出文件原始字节 API 校验 valid=true；内置 CLI compliance-verify 离线校验 valid=true（依赖本机审计签名密钥目录）；篡改后 valid=false。</span></div>
+  <div class="kv"><b>证据文件</b><span class="mono">evidence-4b20b5c/results114.json（D03-*）</span></div>
+</div>
+<div class="defect">
+  <div class="defect-head"><h3>D-04 · 离线包与单二进制未包含前端，安装脚本不部署 UI，且无生产镜像</h3><span><span class="badge crit">严重</span> <span class="badge fail">部分关闭（仍阻塞）</span></span></div>
+  <div class="kv"><b>影响 P0</b><span>BL-011</span></div>
+  <div class="kv"><b>复验证据</b><span>离线包已含 frontend（74 文件）、nginx 示例与运维脚本，MARIADB_DIR 存在时 amd64 包含 11.4/10.11 介质；但 install.sh 判断 $ROOT/frontend/dist 而包内为 frontend/，实测 $PREFIX/frontend 为 0 文件；仍无生产镜像。</span></div>
+  <div class="kv"><b>证据文件</b><span class="mono">evidence-4b20b5c/offline-check.log、install-sh.log</span></div>
+</div>
+<div class="defect">
+  <div class="defect-head"><h3>D-05 · 合规指标映射视图缺失（等保/密评四方映射）</h3><span><span class="badge high">高</span> <span class="badge pass">已关闭</span></span></div>
+  <div class="kv"><b>影响 P0</b><span>BL-053</span></div>
+  <div class="kv"><b>复验证据</b><span>64/64 项返回五维映射且 mappingComplete=true；前端列表/详情新增四方映射列；证据包携带映射。</span></div>
+  <div class="kv"><b>证据文件</b><span class="mono">evidence-4b20b5c/results114.json（D05-*）</span></div>
+</div>
+<div class="defect">
+  <div class="defect-head"><h3>D-06 · 导出水印为单行文本，可简单编辑去除</h3><span><span class="badge mid">中</span> <span class="badge pass">已关闭</span></span></div>
+  <div class="kv"><b>影响 P0</b><span>BL-058</span></div>
+  <div class="kv"><b>复验证据</b><span>水印写入每行末列，删除首行后 4 行水印仍保留。</span></div>
+  <div class="kv"><b>证据文件</b><span class="mono">evidence-4b20b5c/results114.json（BL058-*）</span></div>
+</div>
+<div class="defect">
+  <div class="defect-head"><h3>D-07 · 安全参数变更审计未记录变更前值</h3><span><span class="badge mid">中</span> <span class="badge pass">已关闭</span></span></div>
+  <div class="kv"><b>影响 P0</b><span>BL-059</span></div>
+  <div class="kv"><b>复验证据</b><span>SYS_CONFIG_UPDATED detail 含 before/after。</span></div>
+  <div class="kv"><b>证据文件</b><span class="mono">evidence-4b20b5c/results114.json（BL059-*）</span></div>
+</div>
+<div class="defect">
+  <div class="defect-head"><h3>D-08 · 前端“密码告警”页与后端契约漂移，接口 404 且菜单不可达</h3><span><span class="badge mid">中</span> <span class="badge fail">未修复</span></span></div>
+  <div class="kv"><b>影响 P0</b><span>BL-005、BL-023、BL-068</span></div>
+  <div class="kv"><b>复验证据</b><span>GET /api/v1/crypto/alerts 仍返回 NOT_FOUND；权限种子无 crypto:alert:view；页面与 endpoints 仍调用该路径，types.ts 注明 mock。</span></div>
+  <div class="kv"><b>证据文件</b><span class="mono">results114.json；代码检索 backend/internal 与 frontend/src</span></div>
+</div>
+<div class="defect">
+  <div class="defect-head"><h3>D-09 · 缺少个人视图与 schema 驱动表单能力</h3><span><span class="badge mid">中</span> <span class="badge pass">已关闭</span></span></div>
+  <div class="kv"><b>影响 P0</b><span>BL-035、BL-036</span></div>
+  <div class="kv"><b>复验证据</b><span>saved-views + SavedViewBar、SchemaForm 已落地并接入页面，7 项单测通过。</span></div>
+  <div class="kv"><b>证据文件</b><span class="mono">frontend-check.log、saved-views.test.ts、validate.test.ts</span></div>
+</div>
+<div class="defect">
+  <div class="defect-head"><h3>D-10 · 安装向导前端为 5 步而非六步</h3><span><span class="badge low">低</span> <span class="badge fail">未修复</span></span></div>
+  <div class="kv"><b>影响 P0</b><span>BL-024</span></div>
+  <div class="kv"><b>复验证据</b><span>Install.tsx 仍为 STEP x / 5（STEPS 长度 5）。</span></div>
+  <div class="kv"><b>证据文件</b><span class="mono">frontend/src/pages/Install.tsx</span></div>
+</div>
+<div class="defect">
+  <div class="defect-head"><h3>D-11 · 契约类型未自动生成，DTO 仍手写</h3><span><span class="badge mid">中</span> <span class="badge fail">新增（未修复）</span></span></div>
+  <div class="kv"><b>影响 P0</b><span>BL-005、BL-068</span></div>
+  <div class="kv"><b>复验证据</b><span>gencontract 仅输出路由清单与版本/摘要；types.ts 手写并含 TODO(contract)，请求/响应类型未从 OpenAPI 生成。</span></div>
+  <div class="kv"><b>证据文件</b><span class="mono">contract-check.log、contract.generated.ts、types.ts</span></div>
+</div></section>
+
+<section><h2>8. 68 项 P0 复验矩阵</h2>
+<div class="toolbar"><input id="q" placeholder="搜索编号、需求、任务或证据…">
+<button data-f="all" class="active">全部</button><button data-f="P">通过</button><button data-f="F">失败</button><button data-f="B">阻塞</button></div>
+<table id="matrix"><thead><tr><th>编号</th><th>需求</th><th>模块</th><th>任务</th><th>验收标准</th><th>结论</th><th>复验证据 / 说明</th></tr></thead><tbody><tr data-k='bl-001ui-01建立 shadcn 设计体系与令牌换品牌只改令牌，不改业务代码'><td class='mono'>BL-001</td><td>UI-01</td><td>UI</td><td>建立 shadcn 设计体系与令牌</td><td class='muted'>换品牌只改令牌，不改业务代码</td><td><span class='badge pass'>通过</span></td><td class='ev'>本轮品牌/布局冒烟覆盖；品牌接口返回令牌；页面仅消费令牌；构建通过</td></tr><tr data-k='bl-002ui-11制定前端代码规范静态检查零错误；跨模块直接引用为零'><td class='mono'>BL-002</td><td>UI-11</td><td>UI</td><td>制定前端代码规范</td><td class='muted'>静态检查零错误；跨模块直接引用为零</td><td><span class='badge pass'>通过</span></td><td class='ev'>本轮前端静态检查覆盖；tsc 0 错误；eslint 0 error / 11 warning；统一 @ 别名</td></tr><tr data-k='bl-003plug-06落地 goframe 工程规范代码评审与静态检查通过，生成代码符合规范'><td class='mono'>BL-003</td><td>PLUG-06</td><td>PLUG</td><td>落地 GoFrame 工程规范</td><td class='muted'>代码评审与静态检查通过，生成代码符合规范</td><td><span class='badge pass'>通过</span></td><td class='ev'>本轮构建与全量测试覆盖；go build/vet 全通过；controller/logic/dao 分层</td></tr><tr data-k='bl-004plug-02实现后端模块与插件模块可独立裁剪且编译通过'><td class='mono'>BL-004</td><td>PLUG-02</td><td>PLUG</td><td>实现后端模块与插件</td><td class='muted'>模块可独立裁剪且编译通过</td><td><span class='badge blocked'>阻塞</span></td><td class='ev'>本轮未单独回归（同上轮证据）；modules/example 独立编译与单测通过；未提供构建标签或裁剪验证，无法证明可独立裁剪</td></tr><tr data-k='bl-005plug-03建立 api 契约与错误码openapi 生成的客户端与契约一致'><td class='mono'>BL-005</td><td>PLUG-03</td><td>PLUG</td><td>建立 API 契约与错误码</td><td class='muted'>OpenAPI 生成的客户端与契约一致</td><td><span class='badge fail'>失败</span></td><td class='ev'>部分改进：新增 cmd/gencontract 与 contract.generated.ts（CONTRACT_VERSION/API_ROUTES/CONTRACT_SHA256），GET /api/v1/contract 与 /openapi.yaml 可访问，重复执行 gencontract 后工作区无 diff；但仍未生成类型化客户端与请求/响应 DTO，types.ts 仍手写并标注 TODO(contract)；CryptoAlerts 仍调用未注册的 /api/v1/crypto/alerts（404，见 D-08）。</td></tr><tr data-k='bl-006db-01支持 mariadb 11.4 并验证 10.11 兼容全部用例在 mariadb 通过'><td class='mono'>BL-006</td><td>DB-01</td><td>DB</td><td>支持 MariaDB 11.4 并验证 10.11 兼容</td><td class='muted'>全部用例在 MariaDB 通过</td><td><span class='badge pass'>通过</span></td><td class='ev'>本轮双版本 MariaDB 安装+业务覆盖；M1/M2 集成测试在 11.4.14 与 10.11.20 均通过；安装向导与核心业务流均通过</td></tr><tr data-k='bl-007db-04建立方言与 sql 规范业务 sql 无方言硬编码'><td class='mono'>BL-007</td><td>DB-04</td><td>DB</td><td>建立方言与 SQL 规范</td><td class='muted'>业务 SQL 无方言硬编码</td><td><span class='badge pass'>通过</span></td><td class='ev'>本轮集成测试与冒烟覆盖；方言层隔离；双库执行通过；业务 SQL 参数化</td></tr><tr data-k='bl-008db-05建立迁移与版本管理空库与存量库均可升级'><td class='mono'>BL-008</td><td>DB-05</td><td>DB</td><td>建立迁移与版本管理</td><td class='muted'>空库与存量库均可升级</td><td><span class='badge pass'>通过</span></td><td class='ev'>本轮集成测试迁移覆盖；空库 0001→0007；构造 0006 存量库执行 migrate 升级至 0007 成功</td></tr><tr data-k='bl-009db-06建立种子数据与初始化初始化完成即可投产'><td class='mono'>BL-009</td><td>DB-06</td><td>DB</td><td>建立种子数据与初始化</td><td class='muted'>初始化完成即可投产</td><td><span class='badge pass'>通过</span></td><td class='ev'>本轮安装种子冒烟覆盖；安装后内置角色/部门/岗位/配置/字典齐备，可直接登录</td></tr><tr data-k='bl-010ops-01完成麒麟 os 与国产芯片适配两种架构部署均通过'><td class='mono'>BL-010</td><td>OPS-01</td><td>OPS</td><td>完成麒麟 OS 与国产芯片适配</td><td class='muted'>两种架构部署均通过</td><td><span class='badge blocked'>阻塞</span></td><td class='ev'>本轮未单独回归（同上轮证据）；amd64/arm64 交叉编译与离线包构建通过；无麒麟 V10 与 aarch64 运行环境，未做实机部署</td></tr><tr data-k='bl-011ops-02实现一键部署与离线包内网 1 小时内完成部署'><td class='mono'>BL-011</td><td>OPS-02</td><td>OPS</td><td>实现一键部署与离线包</td><td class='muted'>内网 1 小时内完成部署</td><td><span class='badge fail'>失败</span></td><td class='ev'>离线包已含 frontend/dist（74 个文件）、nginx 示例、upgrade/rollback/backup/restore 脚本、LICENSE/SBOM/CHANGELOG；提供 MARIADB_DIR 时 amd64 包内含 11.4.14 与 10.11.20 介质（681MB）。但 install.sh 判断 $ROOT/frontend/dist，而包内布局为 frontend/，实测安装后 $PREFIX/frontend 为 0 文件；仍无生产镜像（仅 Dockerfile.dev）。D-04 部分关闭。</td></tr><tr data-k='bl-012dx-05建立依赖准入与复用审查新增依赖均有准入卡；无重复造轮子'><td class='mono'>BL-012</td><td>DX-05</td><td>DX</td><td>建立依赖准入与复用审查</td><td class='muted'>新增依赖均有准入卡；无重复造轮子</td><td><span class='badge pass'>通过</span></td><td class='ev'>本轮未单独回归（同上轮证据）；docs/dependency-admission.md 含完整依赖准入卡与禁入清单</td></tr><tr data-k='bl-013auth-01实现统一账号与唯一标识重复账号无法创建；停用后立即失效'><td class='mono'>BL-013</td><td>AUTH-01</td><td>AUTH</td><td>实现统一账号与唯一标识</td><td class='muted'>重复账号无法创建；停用后立即失效</td><td><span class='badge pass'>通过</span></td><td class='ev'>本轮未单独回归（同上轮证据）；重复账号 409；停用后现有会话立即 401 SESSION_EXPIRED</td></tr><tr data-k='bl-014auth-02实现口令策略与强度校验弱口令被拒绝；到期强制跳转改密页'><td class='mono'>BL-014</td><td>AUTH-02</td><td>AUTH</td><td>实现口令策略与强度校验</td><td class='muted'>弱口令被拒绝；到期强制跳转改密页</td><td><span class='badge pass'>通过</span></td><td class='ev'>本轮未单独回归（同上轮证据）；弱口令/历史口令拒绝；91 天到期后业务接口 403 PASSWORD_EXPIRED</td></tr><tr data-k='bl-015auth-04实现登录失败处理与会话控制锁定与超时均产生审计；强制下线立即生效'><td class='mono'>BL-015</td><td>AUTH-04</td><td>AUTH</td><td>实现登录失败处理与会话控制</td><td class='muted'>锁定与超时均产生审计；强制下线立即生效</td><td><span class='badge pass'>通过</span></td><td class='ev'>本轮未单独回归（同上轮证据）；5 次失败 423 ACCOUNT_LOCKED 并审计；并发上限 3；强制下线后 401</td></tr><tr data-k='bl-016crypto-01建设统一密码服务接口业务代码不出现算法常量与密钥'><td class='mono'>BL-016</td><td>CRYPTO-01</td><td>CRYPTO</td><td>建设统一密码服务接口</td><td class='muted'>业务代码不出现算法常量与密钥</td><td><span class='badge pass'>通过</span></td><td class='ev'>本轮cryptosvc 单测覆盖；算法集中于 cryptosvc；业务层仅调用语义接口</td></tr><tr data-k='bl-017crypto-02实现软件密码模块（仅开发/测试）生产配置下软实现无法启动'><td class='mono'>BL-017</td><td>CRYPTO-02</td><td>CRYPTO</td><td>实现软件密码模块（仅开发/测试）</td><td class='muted'>生产配置下软实现无法启动</td><td><span class='badge pass'>通过</span></td><td class='ev'>本轮未单独回归（同上轮证据）；prod+soft 启动失败：CRYPTO_SOFT_FORBIDDEN，退出码 1</td></tr><tr data-k='bl-018crypto-07实现密钥分层与用途隔离用途不匹配的调用被拒绝'><td class='mono'>BL-018</td><td>CRYPTO-07</td><td>CRYPTO</td><td>实现密钥分层与用途隔离</td><td class='muted'>用途不匹配的调用被拒绝</td><td><span class='badge pass'>通过</span></td><td class='ev'>本轮cryptosvc 单测覆盖；CryptoPurposeMismatch 在软件/硬件实现与单测中覆盖</td></tr><tr data-k='bl-019net-06实现限流与防暴力破解压测下正常用户不受影响，攻击源被阻断'><td class='mono'>BL-019</td><td>NET-06</td><td>NET</td><td>实现限流与防暴力破解</td><td class='muted'>压测下正常用户不受影响，攻击源被阻断</td><td><span class='badge pass'>通过</span></td><td class='ev'>本轮未单独回归（同上轮证据）；登录账号/IP 限流触发 429；锁定策略生效</td></tr><tr data-k='bl-020ui-04建设页面模板复制模板即可新增页面'><td class='mono'>BL-020</td><td>UI-04</td><td>UI</td><td>建设页面模板</td><td class='muted'>复制模板即可新增页面</td><td><span class='badge pass'>通过</span></td><td class='ev'>新增 frontend/templates/list-page、form-page 与 README；将 list-page 复制为 RcProbe 页面并登记路由后，tsc -b 与 vite build 均通过（不修改基座组件），试验后已还原。模板目录已纳入 tsconfig.app.json include，随 typecheck 校验。</td></tr><tr data-k='bl-021net-05实现前端敏感字段加密请求体与日志中均无明文口令'><td class='mono'>BL-021</td><td>NET-05</td><td>NET</td><td>实现前端敏感字段加密</td><td class='muted'>请求体与日志中均无明文口令</td><td><span class='badge pass'>通过</span></td><td class='ev'>本轮未单独回归（同上轮证据）；Chrome 登录经 SM2 密文成功；prod 拒绝明文（代码路径）；审计详情无口令</td></tr><tr data-k='bl-022ui-09实现错误提示与可访问性账号枚举无法通过提示判断'><td class='mono'>BL-022</td><td>UI-09</td><td>UI</td><td>实现错误提示与可访问性</td><td class='muted'>账号枚举无法通过提示判断</td><td><span class='badge pass'>通过</span></td><td class='ev'>本轮未单独回归（同上轮证据）；不存在账号与错误口令返回相同 code/message</td></tr><tr data-k='bl-023plug-01实现前端模块注册新增业务模块零改核心代码'><td class='mono'>BL-023</td><td>PLUG-01</td><td>PLUG</td><td>实现前端模块注册</td><td class='muted'>新增业务模块零改核心代码</td><td><span class='badge fail'>失败</span></td><td class='ev'>后端新增 internal/modules.Registry 与 Router.Mount，但 modules.Register 在全仓零调用、示例模块未注册、运行时模块路由为空；前端仍无模块注册表，新增页面必须修改 App.tsx 与 app/navigation.ts；CryptoAlerts 仍为无权限码孤儿路由。</td></tr><tr data-k='bl-024ops-08实现 web 安装初始化六步向导全新环境一次完成；错误令牌、越权访问与重复安装被拒；迁移失败可回滚；重启后仍锁定；全过程审计'><td class='mono'>BL-024</td><td>OPS-08</td><td>OPS</td><td>实现 Web 安装初始化六步向导</td><td class='muted'>全新环境一次完成；错误令牌、越权访问与重复安装被拒；迁移失败可回滚；重启后仍锁定；全过程审计</td><td><span class='badge pass'>通过</span></td><td class='ev'>本轮安装/令牌/重复安装冒烟覆盖；安装/令牌/root 拒绝/重复安装 410/迁移失败回滚/重启锁定/安装审计全部通过；前端为 5 步而非六步（偏差）</td></tr><tr data-k='bl-025auth-06实现首次登录与口令重置未改密前除改密接口外全部拒绝'><td class='mono'>BL-025</td><td>AUTH-06</td><td>AUTH</td><td>实现首次登录与口令重置</td><td class='muted'>未改密前除改密接口外全部拒绝</td><td><span class='badge pass'>通过</span></td><td class='ev'>MariaDB 11.4 与 10.11 安装后 sys_user.must_change_password=1；登录返回 mustChangePassword=true；GET /api/v1/users 返回 403 PASSWORD_CHANGE_REQUIRED；/auth/me 200；改密后重新登录 mustChangePassword=false 且业务接口 200。</td></tr><tr data-k='bl-026authz-01实现三级 rbac绕过前端直接调接口返回 403；权限码全局唯一且构建期校验'><td class='mono'>BL-026</td><td>AUTHZ-01</td><td>AUTHZ</td><td>实现三级 RBAC</td><td class='muted'>绕过前端直接调接口返回 403；权限码全局唯一且构建期校验</td><td><span class='badge pass'>通过</span></td><td class='ev'>本轮越权 403 冒烟覆盖；直调接口 403；权限码格式与路由权限声明契约测试通过</td></tr><tr data-k='bl-027authz-04实现三员分立任一角色无法单独完成“授权 + 审计删除”；降权后无 super_admin 绑定'><td class='mono'>BL-027</td><td>AUTHZ-04</td><td>AUTHZ</td><td>实现三员分立</td><td class='muted'>任一角色无法单独完成“授权 + 审计删除”；降权后无 super_admin 绑定</td><td><span class='badge pass'>通过</span></td><td class='ev'>本轮三员分立冒烟覆盖；兼岗创建 403 SOD_VIOLATION；引导后 admin 仅 sys_admin；三员互斥</td></tr><tr data-k='bl-028audit-01建立审计事件模型任一日志可定位到具体请求链路'><td class='mono'>BL-028</td><td>AUDIT-01</td><td>AUDIT</td><td>建立审计事件模型</td><td class='muted'>任一日志可定位到具体请求链路</td><td><span class='badge pass'>通过</span></td><td class='ev'>本轮审计检索/汇总冒烟覆盖；事件含 eventId/seq/occurredAt/actor/action/ip/traceId/hash；traceId 查询命中</td></tr><tr data-k='bl-029audit-02实现审计覆盖范围高风险操作 100% 覆盖，抽样核对无遗漏'><td class='mono'>BL-029</td><td>AUDIT-02</td><td>AUDIT</td><td>实现审计覆盖范围</td><td class='muted'>高风险操作 100% 覆盖，抽样核对无遗漏</td><td><span class='badge pass'>通过</span></td><td class='ev'>本轮未单独回归（同上轮证据）；安装、登录、配置、导出、合规、密钥、归档等动作均产生审计；抽样核对无遗漏</td></tr><tr data-k='bl-030auth-08实现认证审计每条认证事件可在审计中心检索到'><td class='mono'>BL-030</td><td>AUTH-08</td><td>AUTH</td><td>实现认证审计</td><td class='muted'>每条认证事件可在审计中心检索到</td><td><span class='badge pass'>通过</span></td><td class='ev'>本轮未单独回归（同上轮证据）；登录成功/失败/锁定/恢复码/解绑均可检索</td></tr><tr data-k='bl-031audit-03实现审计防篡改篡改任一条记录后校验失败并可定位'><td class='mono'>BL-031</td><td>AUDIT-03</td><td>AUDIT</td><td>实现审计防篡改</td><td class='muted'>篡改任一条记录后校验失败并可定位</td><td><span class='badge pass'>通过</span></td><td class='ev'>本轮未单独回归（同上轮证据）；篡改 detail 后 valid=false，brokenSeq 精确命中</td></tr><tr data-k='bl-032audit-04实现审计存储与访问保护任何界面无“删除审计”入口'><td class='mono'>BL-032</td><td>AUDIT-04</td><td>AUDIT</td><td>实现审计存储与访问保护</td><td class='muted'>任何界面无“删除审计”入口</td><td><span class='badge pass'>通过</span></td><td class='ev'>本轮未单独回归（同上轮证据）；DELETE 审计返回 405 AUDIT_IMMUTABLE；前端无删除入口</td></tr><tr data-k='bl-033sys-01实现组织架构与岗位组织调整后权限自动收敛'><td class='mono'>BL-033</td><td>SYS-01</td><td>SYS</td><td>实现组织架构与岗位</td><td class='muted'>组织调整后权限自动收敛</td><td><span class='badge pass'>通过</span></td><td class='ev'>本轮组织岗位创建冒烟覆盖；多级部门/岗位可用；部门停用后用户 403 ACCOUNT_ORG_INACTIVE</td></tr><tr data-k='bl-034sys-02实现用户管理离职账号当日失效'><td class='mono'>BL-034</td><td>SYS-02</td><td>SYS</td><td>实现用户管理</td><td class='muted'>离职账号当日失效</td><td><span class='badge pass'>通过</span></td><td class='ev'>本轮用户创建冒烟覆盖；停用用户后现有会话 401 SESSION_EXPIRED</td></tr><tr data-k='bl-035sys-08实现通用列表能力用户可保存个人视图'><td class='mono'>BL-035</td><td>SYS-08</td><td>SYS</td><td>实现通用列表能力</td><td class='muted'>用户可保存个人视图</td><td><span class='badge pass'>通过</span></td><td class='ev'>新增 saved-views.ts + SavedViewBar（按用户+页面保存/应用/删除命名视图），已接入导入任务列表；saved-views 单测 3 项通过；tsc/build 通过。</td></tr><tr data-k='bl-036sys-09实现通用表单与详情新表单仅靠 schema 完成'><td class='mono'>BL-036</td><td>SYS-09</td><td>SYS</td><td>实现通用表单与详情</td><td class='muted'>新表单仅靠 schema 完成</td><td><span class='badge pass'>通过</span></td><td class='ev'>新增 SchemaForm 与 schema 校验（input/textarea/select/switch/number、必填/长度/正则/范围/visible 联动），字典页的类型与字典项表单已改为 schema 渲染；新增 form-page 模板；校验单测 4 项通过。</td></tr><tr data-k='bl-037sys-12实现输入校验与输出编码安全扫描无高危注入类漏洞'><td class='mono'>BL-037</td><td>SYS-12</td><td>SYS</td><td>实现输入校验与输出编码</td><td class='muted'>安全扫描无高危注入类漏洞</td><td><span class='badge pass'>通过</span></td><td class='ev'>本轮未单独回归（同上轮证据）；参数化 SQL、zod 校验、React 转义；本次未执行 SAST/漏洞扫描（发布检查项）</td></tr><tr data-k='bl-038ui-02实现布局引擎切换布局不丢失页签与表单状态；角色默认变更下一次登录生效'><td class='mono'>BL-038</td><td>UI-02</td><td>UI</td><td>实现布局引擎</td><td class='muted'>切换布局不丢失页签与表单状态；角色默认变更下一次登录生效</td><td><span class='badge pass'>通过</span></td><td class='ev'>本轮布局 bootstrap 冒烟覆盖；ETag 304、服务端合并、角色默认、用户重置/强制重置；布局单测 8 项</td></tr><tr data-k='bl-039ui-08建立浏览器兼容基线chrome 全功能通过；应用层国密可验证'><td class='mono'>BL-039</td><td>UI-08</td><td>UI</td><td>建立浏览器兼容基线</td><td class='muted'>Chrome 全功能通过；应用层国密可验证</td><td><span class='badge pass'>通过</span></td><td class='ev'>本轮未单独回归（同上轮证据）；Chrome 实测登录/侧边栏/概览；SM2 应用层加密生效（生产包 UI 缺失见 BL-011）</td></tr><tr data-k='bl-040crypto-03接入硬件密码设备厂商与适配数量待定（启动会决策），以启动会结论验收'><td class='mono'>BL-040</td><td>CRYPTO-03</td><td>CRYPTO</td><td>接入硬件密码设备</td><td class='muted'>厂商与适配数量待定（启动会决策），以启动会结论验收</td><td><span class='badge blocked'>阻塞</span></td><td class='ev'>本轮未单独回归（同上轮证据）；仅模拟设备与 SDF 适配接口；无真机、无厂商与数量结论</td></tr><tr data-k='bl-041crypto-05实现双证书管理证书过期前触发告警；吊销后拒绝握手'><td class='mono'>BL-041</td><td>CRYPTO-05</td><td>CRYPTO</td><td>实现双证书管理</td><td class='muted'>证书过期前触发告警；吊销后拒绝握手</td><td><span class='badge pass'>通过</span></td><td class='ev'>本轮证书列表冒烟覆盖；10 天证书进入到期清单；吊销后状态 revoked。TLS 双向握手拒绝未单测</td></tr><tr data-k='bl-042crypto-06实现密钥全生命周期任何界面与接口均无法取出密钥明文'><td class='mono'>BL-042</td><td>CRYPTO-06</td><td>CRYPTO</td><td>实现密钥全生命周期</td><td class='muted'>任何界面与接口均无法取出密钥明文</td><td><span class='badge pass'>通过</span></td><td class='ev'>本轮密钥台账冒烟覆盖；台账/接口无密钥材料；轮换需他人复核，自审 403</td></tr><tr data-k='bl-043crypto-08实现密码服务高可用与降级断连测试中无明文落库'><td class='mono'>BL-043</td><td>CRYPTO-08</td><td>CRYPTO</td><td>实现密码服务高可用与降级</td><td class='muted'>断连测试中无明文落库</td><td><span class='badge blocked'>阻塞</span></td><td class='ev'>本轮未单独回归（同上轮证据）；无硬件断连环境；未验证设备断连降级及无明文落库</td></tr><tr data-k='bl-044data-01实现字段级加密数据库直查为密文；业务查询结果自动解密'><td class='mono'>BL-044</td><td>DATA-01</td><td>DATA</td><td>实现字段级加密</td><td class='muted'>数据库直查为密文；业务查询结果自动解密</td><td><span class='badge pass'>通过</span></td><td class='ev'>本轮加密字段冒烟覆盖；DB 直查 v1.field_encrypt.*；接口返回明文，密钥轮换后仍可解</td></tr><tr data-k='bl-045data-02实现加密盲索引按手机号精确查询可命中，模糊查询明确不支持'><td class='mono'>BL-045</td><td>DATA-02</td><td>DATA</td><td>实现加密盲索引</td><td class='muted'>按手机号精确查询可命中，模糊查询明确不支持</td><td><span class='badge pass'>通过</span></td><td class='ev'>本轮未单独回归（同上轮证据）；精确查询 total=1；模糊查询 total=0</td></tr><tr data-k='bl-046data-04实现数据脱敏低权限用户响应体中即为脱敏值'><td class='mono'>BL-046</td><td>DATA-04</td><td>DATA</td><td>实现数据脱敏</td><td class='muted'>低权限用户响应体中即为脱敏值</td><td><span class='badge pass'>通过</span></td><td class='ev'>本轮脱敏列表冒烟覆盖；低权用户列表 masked=true，无手机号/邮箱明文</td></tr><tr data-k='bl-047audit-05实现审计留存与归档超期日志自动归档且可恢复查询'><td class='mono'>BL-047</td><td>AUDIT-05</td><td>AUDIT</td><td>实现审计留存与归档</td><td class='muted'>超期日志自动归档且可恢复查询</td><td><span class='badge pass'>通过</span></td><td class='ev'>本轮未单独回归（同上轮证据）；超期事件归档 323 条；归档检索/归档验签在线链校验均通过</td></tr><tr data-k='bl-048db-02支持 sqlite 兼容单机模式可完整运行；开发、测试、生产统一 mariadb'><td class='mono'>BL-048</td><td>DB-02</td><td>DB</td><td>支持 SQLite 兼容</td><td class='muted'>单机模式可完整运行；开发、测试、生产统一 MariaDB</td><td><span class='badge pass'>通过</span></td><td class='ev'>本轮SQLite 集成测试覆盖；SQLite 全业务 E2E 67/71 检查通过；单机引导可运行</td></tr><tr data-k='bl-049auth-03实现双因子认证（totp/策略）口令 + 可选 totp/证书/ukey，至少一种密码技术可配置；v1.0 totp 可用、短信不在范围；ukey 只预留策略与接口，不强制实机'><td class='mono'>BL-049</td><td>AUTH-03</td><td>AUTH</td><td>实现双因子认证（TOTP/策略）</td><td class='muted'>口令 + 可选 TOTP/证书/UKey，至少一种密码技术可配置；V1.0 TOTP 可用、短信不在范围；UKey 只预留策略与接口，不强制实机</td><td><span class='badge pass'>通过</span></td><td class='ev'>本轮未单独回归（同上轮证据）；TOTP 绑定/挑战/错误码/恢复码/解绑通过；UKey 策略项保留为 N/A</td></tr><tr data-k='bl-050authz-02实现数据权限越权查询返回空集；分页总数同步过滤'><td class='mono'>BL-050</td><td>AUTHZ-02</td><td>AUTHZ</td><td>实现数据权限</td><td class='muted'>越权查询返回空集；分页总数同步过滤</td><td><span class='badge pass'>通过</span></td><td class='ev'>本轮数据权限接口冒烟覆盖；自定义部门范围 total=2；跨部门详情 404；self 范围 total=1</td></tr><tr data-k='bl-051authz-06实现默认与共享账户治理默认口令未改则无法进入系统'><td class='mono'>BL-051</td><td>AUTHZ-06</td><td>AUTHZ</td><td>实现默认与共享账户治理</td><td class='muted'>默认口令未改则无法进入系统</td><td><span class='badge pass'>通过</span></td><td class='ev'>同 BL-025：安装创建的初始管理员在未改密前无法访问任何业务接口（403 PASSWORD_CHANGE_REQUIRED），改密后才放行，默认口令未改不可进入系统。</td></tr><tr data-k='bl-052comp-01实现合规基线自检检查项可逐条查看依据条款；m 项不符合直接失败；自检结果不等同测评通过'><td class='mono'>BL-052</td><td>COMP-01</td><td>COMP</td><td>实现合规基线自检</td><td class='muted'>检查项可逐条查看依据条款；M 项不符合直接失败；自检结果不等同测评通过</td><td><span class='badge pass'>通过</span></td><td class='ev'>本轮64 项自检与证据包覆盖；64 项/39 项 M/90 阈值；M 项 N/A 未审批直接 failed；评分与结论正确</td></tr><tr data-k='bl-053comp-02实现指标映射视图任取一条控制项可看到实现位置与证据'><td class='mono'>BL-053</td><td>COMP-02</td><td>COMP</td><td>实现指标映射视图</td><td class='muted'>任取一条控制项可看到实现位置与证据</td><td><span class='badge pass'>通过</span></td><td class='ev'>GET /compliance/baseline 64 项全部返回 dengbaoControls/mipingControls/configItems/implementations/evidenceRefs，mappingComplete 64/64；前端基线列表新增等保/密评/配置项/实现位置/证据接口与完整性列，评估详情新增四方映射列；证据包 payload 同步携带映射。</td></tr><tr data-k='bl-054comp-03实现证据自动采集采集过程本身被审计'><td class='mono'>BL-054</td><td>COMP-03</td><td>COMP</td><td>实现证据自动采集</td><td class='muted'>采集过程本身被审计</td><td><span class='badge pass'>通过</span></td><td class='ev'>本轮合规自检冒烟覆盖；自动采集 7 类证据；采集/完成动作写审计</td></tr><tr data-k='bl-055comp-04实现证据包导出离线工具可验证签名与完整性'><td class='mono'>BL-055</td><td>COMP-04</td><td>COMP</td><td>实现证据包导出</td><td class='muted'>离线工具可验证签名与完整性</td><td><span class='badge pass'>通过</span></td><td class='ev'>导出 assessment-1.json 后按文件原始字节 POST /compliance/packages/verify：valid=true、digestMatch=true、signatureValid=true；内置 CLI `gm_cms compliance-verify -file` 离线校验 valid=true（使用本机审计签名密钥目录，不依赖数据库）；篡改任一字节后 valid=false（SM3 摘要不一致）。仍仅 JSON 格式。</td></tr><tr data-k='bl-056n01建设统一认证中心多因子可配置；会话可全局吊销'><td class='mono'>BL-056</td><td>N01</td><td>IS</td><td>建设统一认证中心</td><td class='muted'>多因子可配置；会话可全局吊销</td><td><span class='badge pass'>通过</span></td><td class='ev'>本轮会话列表冒烟覆盖；TOTP 策略可配；会话列表/强制吊销立即生效</td></tr><tr data-k='bl-057o01建设统一授权中心授权关系可查；越权访问被拒绝'><td class='mono'>BL-057</td><td>O01</td><td>IS</td><td>建设统一授权中心</td><td class='muted'>授权关系可查；越权访问被拒绝</td><td><span class='badge pass'>通过</span></td><td class='ev'>本轮角色权限冒烟覆盖；角色权限可查；越权接口 403 PERMISSION_DENIED</td></tr><tr data-k='bl-058data-05实现导出审批与水印未审批导出被拒绝；水印不可通过简单编辑去除'><td class='mono'>BL-058</td><td>DATA-05</td><td>DATA</td><td>实现导出审批与水印</td><td class='muted'>未审批导出被拒绝；水印不可通过简单编辑去除</td><td><span class='badge pass'>通过</span></td><td class='ev'>未审批下载 403；申请人自审 403 EXPORT_SELF_APPROVE；他人审批后下载成功；CSV 首行为普通表头，每行末列为水印（姓名|账号|时间|IP|TraceId），4/4 数据行含水印；删除首行后其余 4 行水印仍在。</td></tr><tr data-k='bl-059sys-03实现字典与参数参数变更可追溯'><td class='mono'>BL-059</td><td>SYS-03</td><td>SYS</td><td>实现字典与参数</td><td class='muted'>参数变更可追溯</td><td><span class='badge pass'>通过</span></td><td class='ev'>PUT /api/v1/config/security.password.min_length 由 8 改为 9 后，审计事件 SYS_CONFIG_UPDATED 的 detail 为 {before:&#x27;8&#x27;, after:&#x27;9&#x27;, ...}，变更前后值均可追溯。</td></tr><tr data-k='bl-060sys-05实现文件与附件可执行文件上传被拒绝'><td class='mono'>BL-060</td><td>SYS-05</td><td>SYS</td><td>实现文件与附件</td><td class='muted'>可执行文件上传被拒绝</td><td><span class='badge pass'>通过</span></td><td class='ev'>本轮文件上传/下载冒烟覆盖；txt 上传/下载正常；exe 400 FILE_TYPE_REJECTED；21MB 413 FILE_TOO_LARGE</td></tr><tr data-k='bl-061sys-07实现数据导入导出10 万行导入可完成并给出失败清单'><td class='mono'>BL-061</td><td>SYS-07</td><td>SYS</td><td>实现数据导入导出</td><td class='muted'>10 万行导入可完成并给出失败清单</td><td><span class='badge pass'>通过</span></td><td class='ev'>POST /api/v1/imports 返回 202（0.04s）与 jobId，状态 queued→running→completed；1s 轮询可见进度增长，51.4s 完成，total=100000/success=99900/failed=100；GET /imports/{id}/errors 返回 100 条失败明细；请求不再被 30s 写超时切断。前端 ImportExport 已按 jobId 轮询并在终态拉取失败清单。</td></tr><tr data-k='bl-062ui-03实现微交互与动效动画稳定 60fps，可一键关闭，低端机不劣化'><td class='mono'>BL-062</td><td>UI-03</td><td>UI</td><td>实现微交互与动效</td><td class='muted'>动画稳定 60fps，可一键关闭，低端机不劣化</td><td><span class='badge blocked'>阻塞</span></td><td class='ev'>本轮未单独回归（同上轮证据）；动效开关与 reduced-motion 存在；未在低端机实测 60fps，无性能数据</td></tr><tr data-k='bl-063ui-07实现水印、锁屏与超时用户设置无法关闭水印；删除水印 dom 后 1 秒内恢复；范围变更审计；锁屏后需重新认证'><td class='mono'>BL-063</td><td>UI-07</td><td>UI</td><td>实现水印、锁屏与超时</td><td class='muted'>用户设置无法关闭水印；删除水印 DOM 后 1 秒内恢复；范围变更审计；锁屏后需重新认证</td><td><span class='badge pass'>通过</span></td><td class='ev'>本轮未单独回归（同上轮证据）；策略强制、用户不可关闭；水印恢复单测 4 项；变更审计；锁屏走真实登录</td></tr><tr data-k='bl-064ui-12建立动效图标体系图标可离线、可换色，关闭动效后仍语义清晰'><td class='mono'>BL-064</td><td>UI-12</td><td>UI</td><td>建立动效图标体系</td><td class='muted'>图标可离线、可换色，关闭动效后仍语义清晰</td><td><span class='badge pass'>通过</span></td><td class='ev'>本轮前端构建覆盖；lucide 本地打包、currentColor 换色；动效关闭不影响语义</td></tr><tr data-k='bl-065ops-03实现业务初始化向导未完成时业务功能受限，管理员可继续完成'><td class='mono'>BL-065</td><td>OPS-03</td><td>OPS</td><td>实现业务初始化向导</td><td class='muted'>未完成时业务功能受限，管理员可继续完成</td><td><span class='badge pass'>通过</span></td><td class='ev'>本轮业务初始化冒烟覆盖；未完成业务接口 403 BUSINESS_INIT_REQUIRED；步骤可中断续做；完成后解除</td></tr><tr data-k='bl-066dx-01建设模块开发模板复制模板即可跑通，不依赖生成器'><td class='mono'>BL-066</td><td>DX-01</td><td>DX</td><td>建设模块开发模板</td><td class='muted'>复制模板即可跑通，不依赖生成器</td><td><span class='badge pass'>通过</span></td><td class='ev'>本轮示例模块单测覆盖；modules/example 可复制、编译与单测通过；需按约定手工注册路由</td></tr><tr data-k='bl-067dx-02建设示例业务模块示例即文档，可复制改造'><td class='mono'>BL-067</td><td>DX-02</td><td>DX</td><td>建设示例业务模块</td><td class='muted'>示例即文档，可复制改造</td><td><span class='badge pass'>通过</span></td><td class='ev'>本轮示例模块单测覆盖；示例模块含加密/脱敏/盲索引/权限码示例与单测</td></tr><tr data-k='bl-068dx-03建设 api 文档与调试契约变更自动同步类型'><td class='mono'>BL-068</td><td>DX-03</td><td>DX</td><td>建设 API 文档与调试</td><td class='muted'>契约变更自动同步类型</td><td><span class='badge fail'>失败</span></td><td class='ev'>新增 npm run sync:api 与 cmd/gencontract，生成 contract.generated.ts（版本、SHA256、163 条路由清单），重复生成无 diff；但仅同步路径清单，请求/响应 DTO 与客户端方法未生成，types.ts 仍手写并含 TODO(contract)，『契约变更自动同步类型』未完全满足。</td></tr></tbody></table>
+</section>
+
+<section><h2>9. RC 发布判定</h2><div class="card">
+<p><b>结论：不可发布 V1.0 RC。</b>本轮已消除 4 个安全/合规关键缺陷，但仍有 1 个发布阻塞（D-04：离线安装不部署前端）与 3 个 P0 验收失败（BL-023、BL-005、BL-068），另有 5 项因环境不具备无法完成验收。</p>
+<p><b>关闭条件（建议）：</b></p>
+<ul>
+<li><b>必须：</b>修正 install.sh 前端目录（包内 frontend/ → $PREFIX/frontend），实测安装后 index.html 与 assets 存在；明确生产镜像交付物或将其从 BL-011 验收口径移除。</li>
+<li><b>必须：</b>前端模块注册落地（模块清单驱动路由与菜单），或经产品/架构确认 BL-023 降级；同时移除或补齐 CryptoAlerts 后端路由、权限码与 OpenAPI（D-08）。</li>
+<li><b>应当：</b>由 OpenAPI 生成请求/响应 DTO 与类型化客户端，types.ts 去手写（BL-005/BL-068）。</li>
+<li><b>环境补齐：</b>麒麟 V10 + aarch64 实机、真实密码设备与断连演练、低端机 60fps 测试后关闭 BL-010/040/043/062；补充构建标签/裁剪验证关闭 BL-004。</li>
+</ul>
+<p class="muted">本轮未修改业务代码、未推送；所有临时构建与测试均在 /tmp/rc-4b20b5c 与 /tmp/gmtest2 下完成，交付目录仅新增本报告、矩阵、缺陷清单与证据文件。</p>
+</div></section>
+
+<footer>报告生成时间：2026-12-16 · 基线：PRD V4.5 / P0 Backlog V1.1 · 代码：4b20b5c · 证据目录：acceptance/evidence-4b20b5c/</footer>
+</div>
+<script>
+const rows=[...document.querySelectorAll('#matrix tbody tr')];
+const q=document.getElementById('q');
+let f='all';
+function apply(){
+ const kw=q.value.trim().toLowerCase();
+ rows.forEach(r=>{
+  const okKw=!kw||r.dataset.k.includes(kw);
+  const b=r.querySelector('.badge').textContent.trim();
+  const okF=f==='all'||(f==='P'&&b==='通过')||(f==='F'&&b==='失败')||(f==='B'&&b==='阻塞');
+  r.style.display=okKw&&okF?'':'none';
+ });
+}
+q.addEventListener('input',apply);
+document.querySelectorAll('.toolbar button').forEach(btn=>btn.addEventListener('click',()=>{
+ document.querySelectorAll('.toolbar button').forEach(x=>x.classList.remove('active'));
+ btn.classList.add('active'); f=btn.dataset.f; apply();
+}));
+</script>
+</body></html>

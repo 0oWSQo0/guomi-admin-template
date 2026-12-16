@@ -1,0 +1,12 @@
+﻿编号,缺陷,严重级别,复验状态,影响P0项,复验证据,证据文件
+D-01,MariaDB 安装向导创建的管理员未强制首次改密,严重,已关闭,BL-025、BL-051,11.4 与 10.11 全新库均验证：DB must_change_password=1；登录 mustChangePassword=true；业务接口 403 PASSWORD_CHANGE_REQUIRED；改密后恢复 200；重复安装 410 INSTALL_CLOSED。,evidence-4b20b5c/results114.json、results1011.json
+D-02,10 万行导入超过 30s 写超时，客户端收不到结果,严重,已关闭,BL-061,POST 202（0.04s）+ jobId；轮询 51.4s 完成；100000/99900/100 计数正确；失败清单 100 条；前端按 1s 轮询并在终态拉取错误明细。,evidence-4b20b5c/results114.json（D02-*）
+D-03,导出的合规证据包文件无法通过内置离线校验,严重,已关闭,BL-055,按导出文件原始字节 API 校验 valid=true；内置 CLI compliance-verify 离线校验 valid=true（依赖本机审计签名密钥目录）；篡改后 valid=false。,evidence-4b20b5c/results114.json（D03-*）
+D-04,离线包与单二进制未包含前端，安装脚本不部署 UI，且无生产镜像,严重,部分关闭（仍阻塞）,BL-011,离线包已含 frontend（74 文件）、nginx 示例与运维脚本，MARIADB_DIR 存在时 amd64 包含 11.4/10.11 介质；但 install.sh 判断 $ROOT/frontend/dist 而包内为 frontend/，实测 $PREFIX/frontend 为 0 文件；仍无生产镜像。,evidence-4b20b5c/offline-check.log、install-sh.log
+D-05,合规指标映射视图缺失（等保/密评四方映射）,高,已关闭,BL-053,64/64 项返回五维映射且 mappingComplete=true；前端列表/详情新增四方映射列；证据包携带映射。,evidence-4b20b5c/results114.json（D05-*）
+D-06,导出水印为单行文本，可简单编辑去除,中,已关闭,BL-058,水印写入每行末列，删除首行后 4 行水印仍保留。,evidence-4b20b5c/results114.json（BL058-*）
+D-07,安全参数变更审计未记录变更前值,中,已关闭,BL-059,SYS_CONFIG_UPDATED detail 含 before/after。,evidence-4b20b5c/results114.json（BL059-*）
+D-08,前端“密码告警”页与后端契约漂移，接口 404 且菜单不可达,中,未修复,BL-005、BL-023、BL-068,GET /api/v1/crypto/alerts 仍返回 NOT_FOUND；权限种子无 crypto:alert:view；页面与 endpoints 仍调用该路径，types.ts 注明 mock。,results114.json；代码检索 backend/internal 与 frontend/src
+D-09,缺少个人视图与 schema 驱动表单能力,中,已关闭,BL-035、BL-036,saved-views + SavedViewBar、SchemaForm 已落地并接入页面，7 项单测通过。,frontend-check.log、saved-views.test.ts、validate.test.ts
+D-10,安装向导前端为 5 步而非六步,低,未修复,BL-024,Install.tsx 仍为 STEP x / 5（STEPS 长度 5）。,frontend/src/pages/Install.tsx
+D-11,契约类型未自动生成，DTO 仍手写,中,新增（未修复）,BL-005、BL-068,gencontract 仅输出路由清单与版本/摘要；types.ts 手写并含 TODO(contract)，请求/响应类型未从 OpenAPI 生成。,contract-check.log、contract.generated.ts、types.ts

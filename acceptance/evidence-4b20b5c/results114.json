@@ -1,0 +1,1244 @@
+[
+ {
+  "name": "INSTALL-STATUS",
+  "ok": true,
+  "detail": [
+   200,
+   {
+    "code": "OK",
+    "message": "成功",
+    "traceId": "0de8b4064ee7bda1",
+    "data": {
+     "installed": false,
+     "version": "1.0.0-RC1",
+     "tokenRequired": true,
+     "sourceAllowed": true,
+     "plaintextPasswordAllowed": true,
+     "sm2PublicKey": "BIsEmVhHN1nRTWiHLdezF/DqS37Gui87D3Tp3ubmqNH3Aym2Nc1aY3Wua9aWTK6zeVF9HFgFh3zLnStlD+MQ+kY=",
+     "requiredDatabase": "MariaDB 11.4（最低 10.11）",
+     "requiredOs": "麒麟 V10 SP3 x86_64 / aarch64",
+     "minimumSchema": "0008"
+    }
+   }
+  ],
+  "extra": null
+ },
+ {
+  "name": "INSTALL-TESTDB",
+  "ok": true,
+  "detail": [
+   200,
+   {
+    "code": "OK",
+    "message": "成功",
+    "traceId": "d60e83d3c6cc2a0c",
+    "data": {
+     "serverVersion": "11.4.14-MariaDB",
+     "charset": "utf8mb4",
+     "database": "gm_cms_accept114",
+     "privilegesOk": true
+    }
+   }
+  ],
+  "extra": null
+ },
+ {
+  "name": "INSTALL-RUN",
+  "ok": true,
+  "detail": [
+   201,
+   {
+    "code": "OK",
+    "message": "成功",
+    "traceId": "e6e23df74e157247",
+    "data": {
+     "installed": true,
+     "installId": "617d21a975583df8c2f06d732db8021e",
+     "version": "1.0.0-RC1",
+     "installedAt": "2026-12-16T05:09:51.16Z",
+     "adminUser": "admin",
+     "bootstrapRequired": true
+    }
+   }
+  ],
+  "extra": null
+ },
+ {
+  "name": "D01-DB-MUSTCHANGE",
+  "ok": true,
+  "detail": "must_change_password=1",
+  "extra": null
+ },
+ {
+  "name": "D01-LOGIN-FLAG",
+  "ok": true,
+  "detail": [
+   200,
+   true
+  ],
+  "extra": null
+ },
+ {
+  "name": "D01-BIZ-BLOCKED",
+  "ok": true,
+  "detail": [
+   403,
+   {
+    "code": "PASSWORD_CHANGE_REQUIRED",
+    "message": "首次登录或口令重置后必须修改口令",
+    "traceId": "1f63af7f6e50560f"
+   }
+  ],
+  "extra": null
+ },
+ {
+  "name": "D01-ME-ALLOWED",
+  "ok": true,
+  "detail": 200,
+  "extra": null
+ },
+ {
+  "name": "D01-DUP-INSTALL-REJECT",
+  "ok": true,
+  "detail": 200,
+  "extra": null
+ },
+ {
+  "name": "D01-CHANGE-PASSWORD",
+  "ok": true,
+  "detail": [
+   200,
+   {
+    "code": "OK",
+    "message": "成功",
+    "traceId": "123a44cc6be2c3ad",
+    "data": {
+     "changed": true
+    }
+   }
+  ],
+  "extra": null
+ },
+ {
+  "name": "D01-RELOGIN-FLAG",
+  "ok": true,
+  "detail": [
+   200,
+   false
+  ],
+  "extra": null
+ },
+ {
+  "name": "D01-BIZ-ALLOWED",
+  "ok": true,
+  "detail": 200,
+  "extra": null
+ },
+ {
+  "name": "D01-REINSTALL-REJECT",
+  "ok": true,
+  "detail": [
+   410,
+   "INSTALL_CLOSED"
+  ],
+  "extra": null
+ },
+ {
+  "name": "BL024-BAD-TOKEN",
+  "ok": true,
+  "detail": 410,
+  "extra": null
+ },
+ {
+  "name": "EXCEPTION-three_admins",
+  "ok": false,
+  "detail": "AttributeError(\"'list' object has no attribute 'get'\")",
+  "extra": null
+ },
+ {
+  "name": "SMOKE-ROLES",
+  "ok": true,
+  "detail": [
+   200,
+   {
+    "super_admin": 1,
+    "sys_admin": 2,
+    "sec_admin": 3,
+    "aud_admin": 4,
+    "biz_user": 5
+   }
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-CREATE-sysadmin",
+  "ok": true,
+  "detail": [
+   201,
+   "OK"
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-LOGIN-sysadmin",
+  "ok": true,
+  "detail": [
+   200,
+   true
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-PWD-sysadmin",
+  "ok": true,
+  "detail": [
+   200,
+   200
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-CREATE-secadmin",
+  "ok": true,
+  "detail": [
+   201,
+   "OK"
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-LOGIN-secadmin",
+  "ok": true,
+  "detail": [
+   200,
+   true
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-PWD-secadmin",
+  "ok": true,
+  "detail": [
+   200,
+   200
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-CREATE-audadmin",
+  "ok": true,
+  "detail": [
+   201,
+   "OK"
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-LOGIN-audadmin",
+  "ok": true,
+  "detail": [
+   200,
+   true
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-PWD-audadmin",
+  "ok": true,
+  "detail": [
+   200,
+   200
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-SOD-SYS-NO-AUDIT",
+  "ok": true,
+  "detail": [
+   403,
+   "PERMISSION_DENIED"
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-AUDIT-LIST",
+  "ok": true,
+  "detail": [
+   200,
+   "OK"
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-AUDIT-VERIFY",
+  "ok": true,
+  "detail": [
+   200,
+   {
+    "valid": true,
+    "checked": 18,
+    "fromSeq": 1,
+    "toSeq": 18,
+    "headChecked": true,
+    "headSeq": 18,
+    "anchorsChecked": 0,
+    "anchorsValid": 0
+   }
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-BIZINIT-VIEW",
+  "ok": true,
+  "detail": [
+   200,
+   [
+    "organization",
+    "three_admins",
+    "crypto",
+    "policy",
+    "review"
+   ]
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-BIZINIT-STEPS",
+  "ok": true,
+  "detail": [
+   200,
+   "OK"
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-BIZINIT-COMPLETE",
+  "ok": true,
+  "detail": [
+   200,
+   "completed"
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-DICT-CREATE",
+  "ok": false,
+  "detail": [
+   400,
+   "INVALID_ARGUMENT"
+  ],
+  "extra": null
+ },
+ {
+  "name": "D02-POST-202",
+  "ok": false,
+  "detail": [
+   400,
+   null,
+   null,
+   "latency=0.03s"
+  ],
+  "extra": null
+ },
+ {
+  "name": "D02-POST-FAST",
+  "ok": true,
+  "detail": "POST 返回耗时 0.03s（原 30s 写超时断开）",
+  "extra": null
+ },
+ {
+  "name": "D02-POLL-TERMINAL",
+  "ok": false,
+  "detail": "最终状态=None 耗时=301.0s 状态序列=[(None, None, None)]",
+  "extra": null
+ },
+ {
+  "name": "D02-100K-COUNTS",
+  "ok": false,
+  "detail": {
+   "totalRows": null,
+   "successRows": null,
+   "failedRows": null
+  },
+  "extra": null
+ },
+ {
+  "name": "D02-PROGRESS-WRITTEN",
+  "ok": false,
+  "detail": [
+   [
+    null,
+    null,
+    null
+   ]
+  ],
+  "extra": null
+ },
+ {
+  "name": "D02-ERROR-LIST",
+  "ok": false,
+  "detail": [
+   400,
+   0,
+   null
+  ],
+  "extra": null
+ },
+ {
+  "name": "D02-DB-JOB",
+  "ok": false,
+  "detail": "--------------\nSELECT COUNT(*) FROM sys_import_job WHERE id=None\n--------------\n\nERROR 1054 (42S22) at line 1: Unknown column 'None' in 'WHERE'",
+  "extra": null
+ },
+ {
+  "name": "SMOKE-DICT-CREATE",
+  "ok": true,
+  "detail": [
+   201,
+   "OK",
+   4
+  ],
+  "extra": null
+ },
+ {
+  "name": "D02-POST-202",
+  "ok": true,
+  "detail": [
+   202,
+   1,
+   "queued",
+   "latency=0.04s"
+  ],
+  "extra": null
+ },
+ {
+  "name": "D02-POST-FAST",
+  "ok": true,
+  "detail": "POST 返回耗时 0.04s（原 30s 写超时断开）",
+  "extra": null
+ },
+ {
+  "name": "D02-POLL-TERMINAL",
+  "ok": true,
+  "detail": "最终状态=completed 耗时=51.4s 状态序列=[('running', 0, 0), ('running', 2000, 0), ('running', 4000, 0), ('running', 5500, 0), ('running', 7500, 0), ('running', 9500, 0), ('running', 11500, 0), ('running', 13500, 0)]",
+  "extra": null
+ },
+ {
+  "name": "D02-100K-COUNTS",
+  "ok": true,
+  "detail": {
+   "totalRows": 100000,
+   "successRows": 99900,
+   "failedRows": 100
+  },
+  "extra": null
+ },
+ {
+  "name": "D02-PROGRESS-WRITTEN",
+  "ok": true,
+  "detail": [
+   [
+    "running",
+    0,
+    0
+   ],
+   [
+    "running",
+    2000,
+    0
+   ],
+   [
+    "running",
+    4000,
+    0
+   ],
+   [
+    "running",
+    5500,
+    0
+   ],
+   [
+    "running",
+    7500,
+    0
+   ],
+   [
+    "running",
+    9500,
+    0
+   ]
+  ],
+  "extra": null
+ },
+ {
+  "name": "D02-ERROR-LIST",
+  "ok": true,
+  "detail": [
+   200,
+   100,
+   [
+    {
+     "rowNo": 99902,
+     "column": "label",
+     "message": "label 不能为空",
+     "raw": ",bad0"
+    }
+   ]
+  ],
+  "extra": null
+ },
+ {
+  "name": "D02-DB-JOB",
+  "ok": true,
+  "detail": "1",
+  "extra": null
+ },
+ {
+  "name": "D05-BASELINE-ITEMS",
+  "ok": true,
+  "detail": [
+   200,
+   64
+  ],
+  "extra": null
+ },
+ {
+  "name": "D05-MAPPING-FIELDS",
+  "ok": true,
+  "detail": "完整映射 64/64，样例={'id': 1, 'title': '账号唯一，无共享账号、无长期未用账号', 'dengbaoControls': ['等保2.0 8.1.4.1 身份鉴别', '等保2.0 8.1.4.2 访问控制'], 'mipingControls': ['GB/T 39786-2021 9.1 身份鉴别', 'GB/T 39786-2021 9.2 访问控制'], 'configItems': ['security.password.min_length', 'security.password.expire_days', 'security.password.history', 'security.login.failure_limit', 'security.session.idle_minutes'], 'implementations': ['backend/internal/logic/auth.go', 'backend/internal/logic/user.go', 'backend/internal/router/router.go'], 'evidenceRefs': ['GET /api/v1/auth/me', 'GET /api/v1/users']}",
+  "extra": null
+ },
+ {
+  "name": "D05-MAPPING-COMPLETE",
+  "ok": true,
+  "detail": [
+   64,
+   64
+  ],
+  "extra": null
+ },
+ {
+  "name": "COMP-CREATE",
+  "ok": true,
+  "detail": [
+   201,
+   1
+  ],
+  "extra": null
+ },
+ {
+  "name": "COMP-ITEMS-64",
+  "ok": true,
+  "detail": [
+   200,
+   64
+  ],
+  "extra": null
+ },
+ {
+  "name": "COMP-COMPLETE",
+  "ok": true,
+  "detail": [
+   200,
+   "completed",
+   100,
+   64
+  ],
+  "extra": null
+ },
+ {
+  "name": "COMP-PACKAGE-FILE",
+  "ok": true,
+  "detail": [
+   200,
+   "/tmp/gmtest2/data114/compliance/assessment-1.json"
+  ],
+  "extra": null
+ },
+ {
+  "name": "COMP-PACKAGE-MAPPING",
+  "ok": true,
+  "detail": "payload items=64",
+  "extra": null
+ },
+ {
+  "name": "D03-API-VERIFY-FILE",
+  "ok": true,
+  "detail": [
+   200,
+   {
+    "valid": true,
+    "digestMatch": true,
+    "signatureValid": true,
+    "packageId": "cmp-1-1797398214",
+    "assessmentId": 1,
+    "generatedAt": "2026-12-16T05:16:54.722Z",
+    "items": 64,
+    "evidence": 0,
+    "expectedDigest": "5a76617477e1801924fb641c732cdec76640a609de17068e4355e58c373edd85",
+    "actualDigest": "5a76617477e1801924fb641c732cdec76640a609de17068e4355e58c373edd85"
+   }
+  ],
+  "extra": null
+ },
+ {
+  "name": "D03-CLI-OFFLINE-VERIFY",
+  "ok": true,
+  "detail": [
+   0,
+   "{\n  \"valid\": true,\n  \"digestMatch\": true,\n  \"signatureValid\": true,\n  \"packageId\": \"cmp-1-1797398214\",\n  \"assessmentId\": 1,\n  \"generatedAt\": \"2026-12-16T05:16:54.722Z\",\n  \"items\": 64,\n  \"evidence\": 0,\n  \"expectedDigest\": \"5a76617477e1801924fb641c732cdec76640a609de17068e4355e58c373edd85\",\n  \"actualDigest\": \"5a76617477e1801924fb641c732cdec76640a609de17068e4355e58c373edd85\"\n}\n",
+   ""
+  ],
+  "extra": null
+ },
+ {
+  "name": "D03-TAMPER-REJECTED",
+  "ok": true,
+  "detail": [
+   200,
+   false,
+   "SM3 摘要不一致，证据包已被修改"
+  ],
+  "extra": null
+ },
+ {
+  "name": "BL058-CREATE",
+  "ok": true,
+  "detail": [
+   201,
+   1
+  ],
+  "extra": null
+ },
+ {
+  "name": "BL058-UNAPPROVED-DENIED",
+  "ok": true,
+  "detail": 403,
+  "extra": null
+ },
+ {
+  "name": "BL058-SELF-APPROVE-DENIED",
+  "ok": true,
+  "detail": [
+   403,
+   "EXPORT_SELF_APPROVE"
+  ],
+  "extra": null
+ },
+ {
+  "name": "BL058-APPROVE",
+  "ok": true,
+  "detail": [
+   200,
+   "OK"
+  ],
+  "extra": null
+ },
+ {
+  "name": "BL058-DOWNLOAD",
+  "ok": true,
+  "detail": [
+   200,
+   8
+  ],
+  "extra": null
+ },
+ {
+  "name": "BL058-ROW-WATERMARK",
+  "ok": false,
+  "detail": "数据行 4，含水印 0，首行=id,username,displayName,deptId,status,createdAt,导出水印",
+  "extra": null
+ },
+ {
+  "name": "BL058-DELETE-FIRST-LINE",
+  "ok": false,
+  "detail": "删除首行后仍含 1 行水印",
+  "extra": null
+ },
+ {
+  "name": "BL059-CONFIG-UPDATE",
+  "ok": true,
+  "detail": [
+   200,
+   "OK"
+  ],
+  "extra": null
+ },
+ {
+  "name": "BL059-CONFIG-DIFF",
+  "ok": true,
+  "detail": {
+   "items": 1,
+   "detail": {
+    "after": "9",
+    "before": "8",
+    "key": "security.password.min_length",
+    "value": "9"
+   }
+  },
+  "extra": null
+ },
+ {
+  "name": "BL058-DOWNLOAD",
+  "ok": true,
+  "detail": [
+   200,
+   8
+  ],
+  "extra": null
+ },
+ {
+  "name": "BL058-ROW-WATERMARK",
+  "ok": true,
+  "detail": "数据行 4，含水印 4",
+  "extra": null
+ },
+ {
+  "name": "BL058-DELETE-FIRST-LINE",
+  "ok": true,
+  "detail": "删除首行后仍含 4 行水印",
+  "extra": null
+ },
+ {
+  "name": "SMOKE-CRYPTO-STATUS",
+  "ok": true,
+  "detail": [
+   200,
+   "OK"
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-CRYPTO-KEYS",
+  "ok": true,
+  "detail": [
+   200,
+   "OK"
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-CRYPTO-CERTS",
+  "ok": true,
+  "detail": [
+   200,
+   "OK"
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-CRYPTO-DEVICES",
+  "ok": true,
+  "detail": [
+   200,
+   "OK"
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-DATA-FIELDS",
+  "ok": true,
+  "detail": [
+   200,
+   "OK"
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-MASK-RULES",
+  "ok": true,
+  "detail": [
+   200,
+   "OK"
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-AUTHZ-SCOPES",
+  "ok": true,
+  "detail": [
+   200,
+   "OK"
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-SESSIONS",
+  "ok": true,
+  "detail": [
+   200,
+   "OK"
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-LICENSE",
+  "ok": true,
+  "detail": [
+   200,
+   "OK"
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-DATABASES",
+  "ok": true,
+  "detail": [
+   200,
+   "OK"
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-MENUS",
+  "ok": true,
+  "detail": [
+   200,
+   "OK"
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-LAYOUT",
+  "ok": true,
+  "detail": [
+   200,
+   "OK"
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-DICT-LIST",
+  "ok": true,
+  "detail": [
+   200,
+   "OK"
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-VERSION",
+  "ok": true,
+  "detail": [
+   200,
+   "OK"
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-BRAND",
+  "ok": false,
+  "detail": [
+   200,
+   null
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-DEPT-CREATE",
+  "ok": false,
+  "detail": [
+   400,
+   null
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-POS-CREATE",
+  "ok": false,
+  "detail": [
+   400,
+   null
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-MASK-PREVIEW",
+  "ok": true,
+  "detail": [
+   200,
+   {
+    "after": "138****1234",
+    "before": "13800001234",
+    "matchesExample": true,
+    "mode": "server",
+    "supported": true
+   }
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-FILE-UPLOAD",
+  "ok": false,
+  "detail": [
+   400,
+   null
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-FILE-LIST",
+  "ok": true,
+  "detail": [
+   200,
+   4
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-DICT-ITEM",
+  "ok": true,
+  "detail": [
+   201,
+   "OK"
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-MASK-LIST",
+  "ok": true,
+  "detail": [
+   200,
+   [
+    "138****0008",
+    "13800000008",
+    "138****0008",
+    "138****0001"
+   ]
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-SENSITIVE-LIST",
+  "ok": true,
+  "detail": [
+   200,
+   [
+    "13800000008",
+    "13800000008",
+    "13800000008"
+   ]
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-GOVERNANCE-SCAN",
+  "ok": true,
+  "detail": [
+   200,
+   "OK"
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-AUDIT-SUMMARY",
+  "ok": true,
+  "detail": [
+   200,
+   {
+    "totalEvents": 105,
+    "anchors": 1,
+    "retentionDays": 180
+   }
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-SOD-SYS-CONFIG",
+  "ok": true,
+  "detail": [
+   403,
+   "PERMISSION_DENIED"
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-SEC-CONFIG",
+  "ok": true,
+  "detail": [
+   200,
+   "OK"
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-CRYPTO-STATUS",
+  "ok": true,
+  "detail": [
+   200,
+   "OK"
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-CRYPTO-KEYS",
+  "ok": true,
+  "detail": [
+   200,
+   "OK"
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-CRYPTO-CERTS",
+  "ok": true,
+  "detail": [
+   200,
+   "OK"
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-CRYPTO-DEVICES",
+  "ok": true,
+  "detail": [
+   200,
+   "OK"
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-DATA-FIELDS",
+  "ok": true,
+  "detail": [
+   200,
+   "OK"
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-MASK-RULES",
+  "ok": true,
+  "detail": [
+   200,
+   "OK"
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-AUTHZ-SCOPES",
+  "ok": true,
+  "detail": [
+   200,
+   "OK"
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-SESSIONS",
+  "ok": true,
+  "detail": [
+   200,
+   "OK"
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-LICENSE",
+  "ok": true,
+  "detail": [
+   200,
+   "OK"
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-DATABASES",
+  "ok": true,
+  "detail": [
+   200,
+   "OK"
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-MENUS",
+  "ok": true,
+  "detail": [
+   200,
+   "OK"
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-LAYOUT",
+  "ok": true,
+  "detail": [
+   200,
+   "OK"
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-DICT-LIST",
+  "ok": true,
+  "detail": [
+   200,
+   "OK"
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-VERSION",
+  "ok": true,
+  "detail": [
+   200,
+   "OK"
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-BRAND",
+  "ok": true,
+  "detail": [
+   200,
+   "国密合规管理平台"
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-DEPT-CREATE",
+  "ok": true,
+  "detail": [
+   201,
+   2
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-POS-CREATE",
+  "ok": true,
+  "detail": [
+   201,
+   2
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-MASK-PREVIEW",
+  "ok": true,
+  "detail": [
+   200,
+   {
+    "after": "138****1234",
+    "before": "13800001234",
+    "matchesExample": true,
+    "mode": "server",
+    "supported": true
+   }
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-FILE-UPLOAD",
+  "ok": true,
+  "detail": [
+   201,
+   1
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-FILE-LIST",
+  "ok": true,
+  "detail": [
+   200,
+   4
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-FILE-DOWNLOAD",
+  "ok": true,
+  "detail": [
+   200,
+   16
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-DICT-ITEM",
+  "ok": false,
+  "detail": [
+   409,
+   "CONFLICT"
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-MASK-LIST",
+  "ok": true,
+  "detail": [
+   200,
+   [
+    "138****0008",
+    "13800000008",
+    "138****0008",
+    "138****0001"
+   ]
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-SENSITIVE-LIST",
+  "ok": true,
+  "detail": [
+   200,
+   [
+    "13800000008",
+    "13800000008",
+    "13800000008"
+   ]
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-GOVERNANCE-SCAN",
+  "ok": true,
+  "detail": [
+   200,
+   "OK"
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-AUDIT-SUMMARY",
+  "ok": true,
+  "detail": [
+   200,
+   {
+    "totalEvents": 112,
+    "anchors": 1,
+    "retentionDays": 180
+   }
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-SOD-SYS-CONFIG",
+  "ok": true,
+  "detail": [
+   403,
+   "PERMISSION_DENIED"
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-SEC-CONFIG",
+  "ok": true,
+  "detail": [
+   200,
+   "OK"
+  ],
+  "extra": null
+ },
+ {
+  "name": "SMOKE-DICT-ITEM",
+  "ok": true,
+  "detail": [
+   201,
+   "OK"
+  ],
+  "extra": null
+ }
+]
