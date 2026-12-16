@@ -100,6 +100,27 @@ func TestM2MariaDBInstallPrerunMigrations(t *testing.T) {
 		t.Fatalf("结构已最新时不得执行 CREATE TABLE 探测: %+v", probe)
 	}
 
+	// D-17: MariaDB returns one row per grant (first row is `GRANT USAGE ON *.*`).
+	// The probe must aggregate all rows; a single-row read made DML-only runtime
+	// accounts fail with 400.
+	grantRows, err := h.env.DB().GetAll(context.Background(), "SHOW GRANTS FOR CURRENT_USER")
+	if err != nil {
+		t.Fatalf("读取账号授权失败: %v", err)
+	}
+	if len(grantRows) < 2 {
+		t.Fatalf("MariaDB 账号应返回多行授权，实际 %d 行: %v", len(grantRows), grantRows)
+	}
+	grantTexts := make([]string, 0, len(grantRows))
+	for _, row := range grantRows {
+		for _, value := range row {
+			grantTexts = append(grantTexts, value.String())
+			break
+		}
+	}
+	if !strings.Contains(strings.ToUpper(strings.Join(grantTexts, "\n")), "SELECT") {
+		t.Fatalf("多行授权中应包含 DML 权限: %v", grantTexts)
+	}
+
 	h.must("POST", "/install/run", "", map[string]any{
 		"token": token, "db": db,
 		"admin": map[string]any{"username": "admin", "displayName": "初始管理员", "password": "Gm#Init2026Adm"},

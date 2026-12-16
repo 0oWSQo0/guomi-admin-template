@@ -203,6 +203,22 @@ func dbPrivilegeError(prefix string, err error) *errcode.Error {
 	return errcode.InstallDBAuthFailed.WithDetails(map[string]string{"reason": reason})
 }
 
+// grantText flattens every SHOW GRANTS row into one newline separated string.
+// MariaDB returns one row per grant and the first row is usually
+// `GRANT USAGE ON *.*`, so callers must inspect all rows (D-17).
+func grantText(rows gdb.Result) string {
+	lines := make([]string, 0, len(rows))
+	for _, row := range rows {
+		for _, value := range row {
+			if text := strings.TrimSpace(value.String()); text != "" {
+				lines = append(lines, text)
+			}
+			break
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
 // grantsPermitDML reports whether SHOW GRANTS contains the DML privileges the
 // runtime account needs. Table-scoped grants are intentionally not accepted.
 func grantsPermitDML(grants string) bool {
@@ -272,13 +288,18 @@ func (l *Logic) TestDB(ctx context.Context, sourceIP string, in DBInput) (*DBTes
 		SchemaVersion: schemaVersion,
 	}
 	if schemaVersion == migrations.CurrentVersion() {
-		grants, err := db.GetValue(ctx, "SHOW GRANTS FOR CURRENT_USER")
+		// D-17: SHOW GRANTS returns one row per grant (the first row is always
+		// `GRANT USAGE ON *.*`), so every row has to be collected before the
+		// privilege check. Reading only the first row made ordinary accounts
+		// fail with "missing DML privileges".
+		rows, err := db.GetAll(ctx, "SHOW GRANTS FOR CURRENT_USER")
 		if err != nil {
 			return nil, dbPrivilegeError("无法读取账号授权（需要 SHOW GRANTS 或 SELECT on mysql.*）", err)
 		}
-		if !grantsPermitDML(grants.String()) {
+		grants := grantText(rows)
+		if !grantsPermitDML(grants) {
 			return nil, errcode.InstallDBAuthFailed.WithDetails(map[string]string{
-				"reason": "运行账号缺少必要 DML 权限（需要 SELECT/INSERT/UPDATE/DELETE），当前授权: " + grants.String(),
+				"reason": "运行账号缺少必要 DML 权限（需要 SELECT/INSERT/UPDATE/DELETE），当前授权: " + grants,
 			})
 		}
 		result.PrivilegesOK = true

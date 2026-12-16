@@ -4,9 +4,35 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gogf/gf/v2/container/gvar"
+	"github.com/gogf/gf/v2/database/gdb"
+
 	"gmcms.local/server/internal/app"
 	"gmcms.local/server/internal/pkg/config"
 )
+
+// D-17: MariaDB answers SHOW GRANTS with one row per grant and the first row is
+// always `GRANT USAGE ON *.*`. Every row has to be aggregated before the check.
+func TestGrantTextCollectsEveryRow(t *testing.T) {
+	column := "Grants for gm_app@127.0.0.1"
+	rows := gdb.Result{
+		gdb.Record{column: gvar.New("GRANT USAGE ON *.* TO `gm_app`@`127.0.0.1`")},
+		gdb.Record{column: gvar.New("GRANT SELECT, INSERT, UPDATE, DELETE ON `gm_cms`.* TO `gm_app`@`127.0.0.1`")},
+		gdb.Record{column: gvar.New("GRANT SELECT, INSERT, UPDATE, DELETE ON `gm_cms`.`sys_user` TO `gm_app`@`127.0.0.1`")},
+		gdb.Record{column: gvar.New("GRANT PROXY ON ``@`` TO `gm_app`@`127.0.0.1`")},
+	}
+	all := grantText(rows)
+	if !strings.Contains(all, "GRANT USAGE") || !strings.Contains(all, "SELECT") {
+		t.Fatalf("必须汇总全部授权行，实际 %q", all)
+	}
+	if !grantsPermitDML(all) {
+		t.Fatalf("多行授权应通过 DML 校验，实际 %q", all)
+	}
+	// The historical bug: only the first row (USAGE) was inspected.
+	if grantsPermitDML(grantText(rows[:1])) {
+		t.Fatal("仅首行 USAGE 不应被判为具备 DML 权限")
+	}
+}
 
 func TestGrantsPermitDML(t *testing.T) {
 	cases := []struct {
