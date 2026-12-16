@@ -157,8 +157,15 @@ func Load(path string) (*Config, error) {
 	get := func(key string, def any) *gcfgVar {
 		return &gcfgVar{v: c.MustGet(ctx, key, def)}
 	}
+	// getList accepts both a YAML sequence and a comma separated scalar, so a
+	// config that predates server.trustedProxies (or one written as a single
+	// "127.0.0.1/32,::1/128" line) still yields individual CIDRs.
 	getList := func(key, def string) []string {
-		return c.MustGet(ctx, key, def).Strings()
+		value := c.MustGet(ctx, key, def)
+		if value.IsSlice() {
+			return splitCIDRList(value.Strings())
+		}
+		return splitCIDRList(strings.Split(value.String(), ","))
 	}
 	cfg := &Config{
 		Server: ServerConfig{
@@ -414,6 +421,21 @@ func (c *Config) validate() error {
 		return err
 	}
 	return nil
+}
+
+// splitCIDRList trims entries and drops blanks, so a list may arrive either as
+// YAML items or as one comma separated string (N-01).
+func splitCIDRList(raw []string) []string {
+	out := make([]string, 0, len(raw))
+	for _, item := range raw {
+		for _, part := range strings.Split(item, ",") {
+			part = strings.TrimSpace(part)
+			if part != "" {
+				out = append(out, part)
+			}
+		}
+	}
+	return out
 }
 
 // parseTrustedProxies normalizes the configured proxy CIDRs. A bare IP is

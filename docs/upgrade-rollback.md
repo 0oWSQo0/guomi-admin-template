@@ -37,8 +37,12 @@ sudo ./deploy/upgrade.sh --package . --prefix /opt/gm_cms
 2. 调用 `backup.sh` 备份数据库与 `data/`（含 `data/keys`）；
 3. 将旧二进制保存为 `/opt/gm_cms/bin/gm_cms.rollback-<旧版本>`；
 4. 停止服务，替换二进制/契约/前端/品牌/文档，保留现有 `config.yaml`；
-5. 以 `gmcms` 用户执行 `gm_cms migrate up`；
-6. 启动服务并检查 `/healthz`；失败则自动回退二进制并重启旧版本。
+5. 以 `gm_cms config-migrate` 将新版 `config.example.yaml` 中新增的配置项**追加**到现有 `config.yaml`（既有值与注释不变，旧文件先备份为 `config.yaml.bak-<时间戳>`，失败自动恢复）；
+6. 以 `gmcms` 用户执行 `gm_cms migrate up`；
+7. 启动服务并检查 `/healthz`；失败则自动回退二进制并重启旧版本。
+
+> RC1/RC2 的 `config.yaml` 缺少 `server.trustedProxies`、`storage.scanCommand` 等后续新增项。新版本已为缺省项提供安全默认值（可信代理由 `127.0.0.1/32,::1/128` 补齐），`upgrade.sh` 也会自动合并模板；如需人工检查可执行
+> `sudo -u gmcms /opt/gm_cms/bin/gm_cms config-migrate --path /opt/gm_cms/manifest/config/config.yaml --template /opt/gm_cms/manifest/config/config.example.yaml --dry-run` 只列出将要新增的键。
 
 常用参数：
 

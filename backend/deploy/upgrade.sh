@@ -76,6 +76,25 @@ install -m 0755 -o gmcms -g gmcms "$SRC/bin/gm_cms" "$PREFIX/bin/gm_cms"
 if [[ -f "$SRC/manifest/config/config.example.yaml" ]]; then
   install -m 0644 "$SRC/manifest/config/config.example.yaml" "$PREFIX/manifest/config/config.example.yaml"
 fi
+# 既有 config.yaml 必须与新版模板合并（N-01）：RC1/RC2 的配置缺少
+# server.trustedProxies 等新键，直接沿用会导致新版本启动失败。
+CONFIG="$PREFIX/manifest/config/config.yaml"
+if [[ -f "$CONFIG" && -f "$SRC/manifest/config/config.example.yaml" ]]; then
+  CONFIG_BAK="$CONFIG.bak-$(date +%Y%m%d%H%M%S)"
+  echo "==> 备份并合并现有配置（新增项追加，既有值保持不变）"
+  cp -a "$CONFIG" "$CONFIG_BAK"
+  chown gmcms:gmcms "$CONFIG"
+  chmod 0600 "$CONFIG"
+  if ! runuser -u gmcms -- "$PREFIX/bin/gm_cms" config-migrate \
+      --path "$CONFIG" --template "$SRC/manifest/config/config.example.yaml"; then
+    echo "配置合并失败，恢复原配置并回退二进制" >&2
+    install -m 0600 -o gmcms -g gmcms "$CONFIG_BAK" "$CONFIG"
+    restore_old
+    exit 1
+  fi
+  echo "==> 合并后配置差异（原配置备份: $CONFIG_BAK）"
+  diff -u "$CONFIG_BAK" "$CONFIG" || true
+fi
 if [[ -f "$SRC/contracts/openapi.yaml" ]]; then
   install -m 0644 "$SRC/contracts/openapi.yaml" "$PREFIX/contracts/openapi.yaml"
 fi

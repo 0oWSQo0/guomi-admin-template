@@ -52,6 +52,8 @@ func run(args []string) error {
 		return migrate(args)
 	case "install-token":
 		return installToken(args)
+	case "config-migrate":
+		return configMigrate(args)
 	case "audit-verify":
 		return auditVerify(args)
 	case "audit-archive":
@@ -70,7 +72,7 @@ func run(args []string) error {
 		fmt.Printf("gm_cms %s (schema %s)\n", app.Version, migrations.CurrentVersion())
 		return nil
 	default:
-		return fmt.Errorf("未知命令 %q，可用命令: serve|migrate|install-token|audit-verify|audit-archive|crypto-status|crypto-rotate|data-encrypt|compliance-verify|seed-demo|version", command)
+		return fmt.Errorf("未知命令 %q，可用命令: serve|migrate|install-token|config-migrate|audit-verify|audit-archive|crypto-status|crypto-rotate|data-encrypt|compliance-verify|seed-demo|version", command)
 	}
 }
 
@@ -268,6 +270,44 @@ func migrate(args []string) error {
 	default:
 		return fmt.Errorf("未知迁移动作 %q，可用动作: up|down|status", action)
 	}
+	return nil
+}
+
+// configMigrate merges newly added keys from the shipped template into the
+// configuration installed on this host. RC1/RC2 config.yaml files predate
+// server.trustedProxies and must keep booting after an upgrade (N-01).
+func configMigrate(args []string) error {
+	fs := flag.NewFlagSet("config-migrate", flag.ExitOnError)
+	path := fs.String("path", "manifest/config/config.yaml", "待合并的现有配置")
+	template := fs.String("template", "manifest/config/config.example.yaml", "新版配置模板")
+	dryRun := fs.Bool("dry-run", false, "仅列出将被新增的配置项，不写文件")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	merged, added, err := config.RenderMergedConfig(*template, *path)
+	if err != nil {
+		return err
+	}
+	if *dryRun {
+		for _, key := range added {
+			fmt.Println(key)
+		}
+		return nil
+	}
+	if len(added) == 0 {
+		fmt.Println("配置已包含模板全部配置项，未修改")
+		return nil
+	}
+	if err := os.WriteFile(*path, merged, 0o600); err != nil {
+		return fmt.Errorf("写入合并后的配置失败: %w", err)
+	}
+	if err := os.Chmod(*path, 0o600); err != nil {
+		return fmt.Errorf("收敛配置权限失败: %w", err)
+	}
+	if _, err := config.Load(*path); err != nil {
+		return fmt.Errorf("合并后配置校验失败: %w", err)
+	}
+	fmt.Printf("已合并 %d 个新增配置项: %s\n", len(added), strings.Join(added, ", "))
 	return nil
 }
 
