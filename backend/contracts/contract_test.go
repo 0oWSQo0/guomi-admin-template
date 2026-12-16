@@ -4,6 +4,8 @@ import (
 	"os"
 	"strings"
 	"testing"
+
+	"gopkg.in/yaml.v3"
 )
 
 // TestGeneratedTSInSync prevents contract drift: the checked-in TypeScript
@@ -67,7 +69,142 @@ func TestGeneratedDTOsCoverSchemas(t *testing.T) {
 	}
 }
 
-// TestFrontendDoesNotHandWriteContractTypes enforces the single-source rule:
+// TestOperationCoverage enforces D-15: every operation declares a typed 200
+// response (JSON envelope or file stream), request bodies use $ref schemas and
+// every referenced schema exists.
+func TestOperationCoverage(t *testing.T) {
+	var doc struct {
+		Components struct {
+			Schemas map[string]map[string]any `yaml:"schemas"`
+		} `yaml:"components"`
+		Paths map[string]map[string]struct {
+			RequestBody *struct {
+				Content map[string]struct {
+					Schema map[string]any `yaml:"schema"`
+				} `yaml:"content"`
+			} `yaml:"requestBody"`
+			Responses map[string]struct {
+				Content map[string]struct {
+					Schema map[string]any `yaml:"schema"`
+				} `yaml:"content"`
+			} `yaml:"responses"`
+		} `yaml:"paths"`
+	}
+	if err := yaml.Unmarshal(Spec(), &doc); err != nil {
+		t.Fatalf("parse spec: %v", err)
+	}
+	if len(doc.Components.Schemas) < 150 {
+		t.Fatalf("schema 覆盖不足: %d < 150", len(doc.Components.Schemas))
+	}
+	operations, bodies := 0, 0
+	for path, ops := range doc.Paths {
+		if !strings.HasPrefix(path, "/api/v1/") && path != "/healthz" {
+			continue
+		}
+		for method, op := range ops {
+			operations++
+			resp, ok := op.Responses["200"]
+			if !ok || len(resp.Content) == 0 {
+				t.Fatalf("%s %s 缺少 200 响应体", strings.ToUpper(method), path)
+			}
+			for _, media := range resp.Content {
+				if _, ok := media.Schema["$ref"]; !ok && media.Schema["allOf"] == nil && media.Schema["type"] != "string" {
+					t.Fatalf("%s %s 的响应体没有 $ref 类型", strings.ToUpper(method), path)
+				}
+			}
+			if op.RequestBody != nil {
+				bodies++
+				for _, media := range op.RequestBody.Content {
+					ref, _ := media.Schema["$ref"].(string)
+					if ref == "" && media.Schema["type"] != "object" {
+						t.Fatalf("%s %s 的请求体没有类型化 schema", strings.ToUpper(method), path)
+					}
+				}
+			}
+			if strings.EqualFold(method, "post") || strings.EqualFold(method, "put") {
+				if op.RequestBody == nil && !noBodyWritePaths[path] {
+					t.Fatalf("%s %s 缺少请求体", strings.ToUpper(method), path)
+				}
+			}
+		}
+	}
+	if operations < 160 || bodies < 50 {
+		t.Fatalf("接口覆盖不足: operations=%d bodies=%d", operations, bodies)
+	}
+	// Every $ref must resolve to a component schema.
+	for name := range doc.Components.Schemas {
+		_ = name
+	}
+	for path, ops := range doc.Paths {
+		for _, op := range ops {
+			for _, media := range op.Responses {
+				for _, content := range media.Content {
+					assertRefs(t, path, content.Schema, doc.Components.Schemas)
+				}
+			}
+			if op.RequestBody != nil {
+				for _, content := range op.RequestBody.Content {
+					assertRefs(t, path, content.Schema, doc.Components.Schemas)
+				}
+			}
+		}
+	}
+}
+
+// noBodyWritePaths are state transitions whose action is fully described by the
+// path parameters (no request body).
+var noBodyWritePaths = map[string]bool{
+	"/api/v1/auth/logout":                             true,
+	"/api/v1/auth/sessions/revoke-all":                true,
+	"/api/v1/auth/totp/setup":                         true,
+	"/api/v1/system/bootstrap/complete":               true,
+	"/api/v1/accounts/governance/scan":                true,
+	"/api/v1/crypto/alerts/detect":                    true,
+	"/api/v1/audit/verify":                            true,
+	"/api/v1/crypto/keys/{purpose}/rotate":            true,
+	"/api/v1/crypto/keys/{purpose}/{version}/archive": true,
+	"/api/v1/crypto/keys/{purpose}/{version}/destroy": true,
+	"/api/v1/crypto/certificates/{id}/revoke":         true,
+	"/api/v1/crypto/certificates/{id}/renew":          true,
+	"/api/v1/crypto/devices/{id}/test":                true,
+	"/api/v1/compliance/assessments/{id}/collect":     true,
+	"/api/v1/compliance/assessments/{id}/complete":    true,
+	"/api/v1/audit/archives/{id}/verify":              true,
+	"/api/v1/crypto/alerts/{id}/ack":                  true,
+	"/api/v1/crypto/alerts/{id}/close":                true,
+	"/api/v1/roles/{id}/layout/reset":                 true,
+	"/api/v1/business-init/complete":                  true,
+	"/api/v1/databases/{id}/test":                     true,
+}
+
+func assertRefs(t *testing.T, path string, schema map[string]any, schemas map[string]map[string]any) {
+	t.Helper()
+	raw, _ := schema["$ref"].(string)
+	if strings.HasPrefix(raw, "#/components/schemas/") {
+		name := strings.TrimPrefix(raw, "#/components/schemas/")
+		if _, ok := schemas[name]; !ok {
+			t.Fatalf("%s 引用了不存在的 schema %s", path, name)
+		}
+	}
+	if all, ok := schema["allOf"].([]any); ok {
+		for _, item := range all {
+			if m, ok := item.(map[string]any); ok {
+				assertRefs(t, path, m, schemas)
+			}
+		}
+	}
+	if props, ok := schema["properties"].(map[string]any); ok {
+		for _, item := range props {
+			if m, ok := item.(map[string]any); ok {
+				assertRefs(t, path, m, schemas)
+			}
+		}
+	}
+	if items, ok := schema["items"].(map[string]any); ok {
+		assertRefs(t, path, items, schemas)
+	}
+}
+
 // types that exist in the generated module must not be re-declared by hand.
 func TestFrontendDoesNotHandWriteContractTypes(t *testing.T) {
 	schemas, err := Schemas()

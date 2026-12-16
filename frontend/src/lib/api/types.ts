@@ -2,12 +2,17 @@
  * 与 backend/contracts/openapi.yaml（1.0.0）及后端 DTO 对齐的类型。
  * 契约内 DTO 一律从 contract.generated 重导出（BL-005/BL-068/D-11），不要手写。
  */
-import type { DBInput } from './contract.generated'
-
 // 由 openapi.yaml 生成，禁止手写重复定义（防漂移测试会失败）。
+import type { CryptoHealth, ExportWatermark, PermissionItem, RoleBrief } from './contract.generated'
 
 export type {
+  AuditSummary,
+  AuditVerifyResult,
+  BusinessInitStep,
+  BusinessInitView,
   ChangePasswordInput,
+  ComplianceBaseline,
+  ConfigItem,
   CryptoAlert,
   CryptoAlertDetectResult,
   CryptoAlertList,
@@ -15,15 +20,38 @@ export type {
   CryptoAlertSourceType,
   CryptoAlertStatus,
   CryptoAlertType,
+  CryptoHealth,
   DBInput,
+  DBTestResult,
+  DataFieldPolicy,
+  DatabaseTestResult,
+  DictionaryInput,
+  DictionaryItemInput,
+  ExportRequestList,
+  ExportWatermark,
+  FileList,
+  GovernanceHandleInput,
+  GovernanceScanResult,
+  ImportJobList,
+  InstallRunInput,
   InstallStatus,
   LoginInput,
+  MaskingPreviewResult,
   ModuleInfo,
   ModuleList,
   ModuleMenuInfo,
   ModuleRouteInfo,
   ModuleRouteList,
+  PermissionItem,
+  RoleBrief,
+  RoleDataScopeInput,
   RoleInput,
+  RoleView,
+  SessionView,
+  UserView,
+  VersionInfo,
+  WatermarkEffective,
+  WatermarkPolicyInput,
 } from './contract.generated'
 
 export type Envelope<T> = {
@@ -47,40 +75,8 @@ export type PageResult<T> = {
   items: T[]
 }
 
-export type VersionInfo = {
-  version?: string
-  schema?: string
-  builtAt?: string
-  [key: string]: unknown
-}
 
-export type DBTestResult = {
-  serverVersion: string
-  charset: string
-  database: string
-  privilegesOk: boolean
-  /** D-12：结构已最新时仅校验 DML 权限，不再执行 DDL 探测。 */
-  schemaVersion?: string
-  ddlProbe?: boolean
-  notice?: string
-}
 
-export type InstallRunInput = {
-  token: string
-  db: DBInput
-  admin: {
-    username: string
-    displayName: string
-    email?: string
-    phone?: string
-    passwordCipher?: string
-    password?: string
-  }
-  organization?: {
-    name?: string
-    code?: string
-  }
-}
 
 export type InstallRunResult = {
   installed: boolean
@@ -91,11 +87,6 @@ export type InstallRunResult = {
   bootstrapRequired: boolean
 }
 
-export type RoleBrief = {
-  id: number
-  code: string
-  name: string
-}
 
 export type MenuNode = {
   id: number
@@ -149,22 +140,6 @@ export type LoginResult = {
   layout?: LayoutBootstrap
 }
 
-export type UserView = {
-  id: number
-  username: string
-  displayName: string
-  email: string
-  phone: string
-  deptId: number
-  positionId: number
-  status: string
-  roles: RoleBrief[]
-  mustChangePassword: boolean
-  lockedUntil?: string
-  lastLoginAt?: string
-  passwordUpdatedAt: string
-  createdAt: string
-}
 
 export type CreateUserInput = {
   username: string
@@ -188,28 +163,7 @@ export type UpdateUserInput = {
 
 export type UserStatus = 'active' | 'locked' | 'disabled'
 
-export type RoleView = {
-  id: number
-  parentId: number
-  code: string
-  name: string
-  description: string
-  builtin: boolean
-  status: string
-  userCount: number
-  totpRequired?: boolean
-  permissions?: string[]
-  menuIds?: number[]
-}
 
-export type PermissionItem = {
-  id: number
-  code: string
-  name: string
-  module: string
-  type: string
-  description: string
-}
 
 export type RoleCatalog = {
   permissions: PermissionItem[]
@@ -241,27 +195,7 @@ export type Position = {
   updatedAt: string
 }
 
-export type SessionView = {
-  id: number
-  userId: number
-  username: string
-  ip: string
-  userAgent: string
-  createdAt: string
-  lastSeenAt: string
-  expiresAt: string
-  revokedAt?: string
-  revokeReason?: string
-  current: boolean
-}
 
-export type ConfigItem = {
-  key: string
-  value: string
-  description: string
-  updatedBy: string
-  updatedAt: string
-}
 
 export type LicenseView = {
   licenseType: string
@@ -295,23 +229,7 @@ export type AuditItem = {
   hash: string
 }
 
-export type AuditVerifyResult = {
-  valid: boolean
-  checked: number
-  fromSeq: number
-  toSeq: number
-  brokenSeq?: number
-  reason?: string
-  anchorsChecked: number
-  anchorsValid: number
-  anchorErrors?: string[]
-}
 
-export type AuditSummary = {
-  totalEvents: number
-  anchors: number
-  retentionDays: number
-}
 
 export type AuditAnchor = {
   id: number
@@ -435,16 +353,6 @@ export type CryptoKey = {
   publicKey?: string
 }
 
-export type CryptoHealth = {
-  provider: string
-  healthy: boolean
-  writable: boolean
-  degraded: boolean
-  reason?: string
-  checkedAt: string
-  details?: Record<string, string>
-  keyBackend: string
-}
 
 export type CryptoStatus = CryptoHealth & {
   activeKeys: number
@@ -460,26 +368,6 @@ export type DataFieldLevel = 'public' | 'internal' | 'sensitive' | 'core'
 export type DataMaskingMode = 'server' | 'client'
 export type DataFieldAlgorithm = 'SM4-GCM'
 
-export type DataFieldPolicy = {
-  id: number
-  tableName: string
-  columnName: string
-  label: string
-  level: DataFieldLevel
-  encrypted: boolean
-  algorithm: DataFieldAlgorithm
-  keyAlias: string
-  keyVersion: number
-  /** DATA-02：盲索引只支持等值精确查询。 */
-  blindIndex: boolean
-  indexKeyAlias?: string
-  maskRuleId?: number
-  maskRuleName?: string
-  maskingMode: DataMaskingMode
-  status: 'enabled' | 'disabled'
-  updatedBy: string
-  updatedAt: string
-}
 
 export type MaskingRuleTarget = 'name' | 'phone' | 'idcard' | 'bankcard' | 'address' | 'custom'
 
@@ -530,23 +418,8 @@ export type DatabaseMigrations = {
   current: string
   applied: DatabaseMigration[]
 }
-export type DatabaseTestResult = {
-  reachable: boolean
-  latencyMs: number
-  serverVersion: string
-  charset: string
-  testedAt: string
-  message?: string
-}
 
 export type FieldValidationResult = { valid: boolean; errors: string[]; warnings: string[] }
-export type MaskingPreviewResult = {
-  before: string
-  after: string
-  matchesExample: boolean
-  supported: boolean
-  mode: DataMaskingMode
-}
 
 export type KeyRotationStatus = 'pending' | 'approved' | 'rejected'
 export type KeyRotationRequest = {
@@ -681,10 +554,6 @@ export type DataScopeOverview = {
   roles: RoleDataScope[]
 }
 
-export type RoleDataScopeInput = {
-  scope: DataScopeType
-  customDeptIds: number[]
-}
 
 export type GovernanceIssueType =
   | 'default_name'
@@ -710,12 +579,6 @@ export type GovernanceFinding = {
   handledAt?: string
 }
 
-export type GovernanceScanResult = {
-  scannedAt: string
-  findings: number
-  byType: Record<string, number>
-  openTotal: number
-}
 
 export type GovernanceAction =
   | 'disable'
@@ -724,11 +587,6 @@ export type GovernanceAction =
   | 'mark_shared'
   | 'ignore'
 
-export type GovernanceHandleInput = {
-  action: GovernanceAction
-  note?: string
-  newUsername?: string
-}
 
 export type ComplianceResultCode = 'P' | 'A' | 'F' | 'NA'
 
@@ -784,13 +642,6 @@ export type AssessmentView = ComplianceAssessment & {
   evidenceCount: number
 }
 
-export type ComplianceBaseline = {
-  version: string
-  total: number
-  mandatory: number
-  threshold: number
-  items: ComplianceItem[]
-}
 
 export type UpdateAssessmentItemInput = {
   result: ComplianceResultCode
@@ -856,14 +707,6 @@ export type LayoutBootstrapLayout = {
 
 export type ExportStatus = 'pending' | 'approved' | 'rejected' | 'downloaded' | 'expired'
 
-export type ExportWatermark = {
-  name: string
-  account: string
-  time: string
-  ip: string
-  traceId: string
-  fields: string[]
-}
 
 export type ExportTemplate = {
   resource: string
@@ -896,12 +739,6 @@ export type ExportRequest = {
   createdAt: string
 }
 
-export type ExportRequestList = {
-  total: number
-  page: number
-  size: number
-  items: ExportRequest[]
-}
 
 export type CreateExportRequestInput = {
   resource: string
@@ -911,16 +748,6 @@ export type CreateExportRequestInput = {
 }
 
 /** GET /watermark/effective：当前主体生效的水印决定，用户不可关闭 */
-export type WatermarkEffective = {
-  enabled: boolean
-  enforced: boolean
-  userCanDisable: false
-  exportForced: boolean
-  matchedPermissionCodes: string[]
-  fields: string[]
-  opacity: number
-  rotate: number
-}
 
 /** 单个权限码的水印策略 */
 export type WatermarkPolicy = {
@@ -935,13 +762,6 @@ export type WatermarkPolicy = {
   updatedAt: string
 }
 
-export type WatermarkPolicyInput = {
-  enabled: boolean
-  opacity: number
-  rotate: number
-  fields: string
-  includeExport: boolean
-}
 
 export type Dictionary = {
   id: number
@@ -968,21 +788,7 @@ export type DictionaryItem = {
   updatedAt: string
 }
 
-export type DictionaryInput = {
-  code?: string
-  name?: string
-  category?: Dictionary['category']
-  description?: string
-  status?: Dictionary['status']
-}
 
-export type DictionaryItemInput = {
-  label?: string
-  value?: string
-  sort?: number
-  status?: DictionaryItem['status']
-  extra?: string
-}
 
 export type FileObject = {
   id: number
@@ -1000,12 +806,6 @@ export type FileObject = {
   deletedAt?: string
 }
 
-export type FileList = {
-  total: number
-  page: number
-  size: number
-  items: FileObject[]
-}
 
 /** D-02：POST /imports 返回 202+jobId，任务依次经历 queued → running → completed/partial/failed */
 export type ImportJobStatus = 'queued' | 'running' | 'validating' | 'completed' | 'partial' | 'failed'
@@ -1033,12 +833,6 @@ export type ImportJob = {
   errors?: ImportError[]
 }
 
-export type ImportJobList = {
-  total: number
-  page: number
-  size: number
-  items: ImportJob[]
-}
 
 export type RoleLayoutView = {
   roleId: number
@@ -1076,19 +870,4 @@ export type BrandManifest = {
 
 export type BusinessInitStepKey = 'organization' | 'three_admins' | 'crypto' | 'policy' | 'review'
 
-export type BusinessInitStep = {
-  key: BusinessInitStepKey
-  title: string
-  status: 'pending' | 'done' | 'skipped'
-  note: string
-  updatedBy?: string
-  updatedAt?: string
-}
 
-export type BusinessInitView = {
-  status: 'pending' | 'completed'
-  currentStep: BusinessInitStepKey | ''
-  steps: BusinessInitStep[]
-  completedAt?: string
-  enforce: boolean
-}

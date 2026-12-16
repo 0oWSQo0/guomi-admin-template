@@ -18,17 +18,21 @@ import (
 //go:embed openapi.yaml
 var spec []byte
 
-var versionPattern = regexp.MustCompile(`(?m)^\s{2}version:\s*(\S+)\s*$`)
-
 // Spec returns a copy of the embedded OpenAPI document.
 func Spec() []byte { return append([]byte(nil), spec...) }
 
 // Version returns info.version from the embedded document.
+// Version returns info.version from the contract.
 func Version() string {
-	if m := versionPattern.FindSubmatch(spec); len(m) == 2 {
-		return string(m[1])
+	var doc struct {
+		Info struct {
+			Version string `yaml:"version"`
+		} `yaml:"info"`
 	}
-	return ""
+	if err := yaml.Unmarshal(spec, &doc); err != nil {
+		return ""
+	}
+	return doc.Info.Version
 }
 
 // SHA256 returns the digest of the exact contract bytes, used by the generated
