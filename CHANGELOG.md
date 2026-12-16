@@ -2,6 +2,33 @@
 
 本文件记录对外可见的版本变更。版本号遵循语义化版本，预发布使用 `-RCn`。
 
+## V1.0.0-RC3（2026-12-16）
+
+Release Candidate 3，修复离线包前端安装缺陷并补充容器交付形态。
+
+### 修复
+
+- **D-04/BL-011 离线包前端安装**：`install.sh` 原先只识别 `frontend/dist`，
+  而离线包把构建产物直接放在 `frontend/`，导致 `/opt/gm_cms/frontend` 为空。
+  现同时兼容 `frontend/index.html` 与 `frontend/dist/index.html`，安装时统计
+  文件数并在为空时中止；实机校验 amd64 包安装后为 **74 个文件**。
+- 安装前新增离线包完整性检查（缺少前端产物直接失败）。
+- 前端补充默认 `robots.txt`（禁止搜索引擎索引）与 `favicon.svg`，构成完整的
+  74 个静态文件。
+
+### 新增
+
+- `backend/deploy/Dockerfile.prod`：多阶段生产镜像（Node 构建前端、Go 静态
+  编译、Debian 运行镜像、非 root、`/data` 持久化、健康检查）。
+- `.dockerignore` 与 `docs/container.md`：镜像构建/运行、与离线包的一致性及
+  交付口径（离线包为主、镜像可选）。
+- 版本统一为 **V1.0.0-RC3**，更新 CHANGELOG、发布说明、SBOM 与制品 SHA256。
+- 重新构建 amd64/arm64 离线包。
+
+### 兼容性
+
+- 数据库 schema 仍为 0008，无新增迁移；升级/回滚方式不变。
+
 ## V1.0.0-RC2（2026-12-16）
 
 Release Candidate 2，基于 RC1（`e2046dc`）合入前端对齐（`4b20b5c`）。

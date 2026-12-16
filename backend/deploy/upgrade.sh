@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 国密合规后台管理系统模板 V1.0.0-RC2 — 升级脚本
+# 国密合规后台管理系统模板 V1.0.0-RC3 — 升级脚本
 # 用法:
 #   sudo ./deploy/upgrade.sh --package /path/to/gm_cms-<version>-linux-amd64.tar.gz \
 #        [--prefix /opt/gm_cms] [--skip-backup]

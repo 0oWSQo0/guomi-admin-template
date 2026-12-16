@@ -1,7 +1,7 @@
-# 第三方组件声明（V1.0.0-RC2）
+# 第三方组件声明（V1.0.0-RC3）
 
 本项目以 Apache License 2.0 发布，并包含以下第三方开源组件。完整传递依赖清单
-见 [SBOM](sbom-V1.0.0-RC2.json)（CycloneDX 1.5，含 Go 模块与前端 npm 包）。
+见 [SBOM](sbom-V1.0.0-RC3.json)（CycloneDX 1.5，含 Go 模块与前端 npm 包）。
 
 ## 后端（Go）直接依赖
 

@@ -1,0 +1,13 @@
+.git
+.gitignore
+.github
+**/node_modules
+frontend/dist
+backend/dist
+backend/bin
+prototype
+verification
+docs/*.pdf
+docs/*.xlsx
+*.log
+*.tmp

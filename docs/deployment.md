@@ -1,4 +1,4 @@
-# 部署与安装指南（V1.0.0-RC2）
+# 部署与安装指南（V1.0.0-RC3）
 
 适用范围：麒麟 V10 SP3 / 通用 Linux，amd64 与 arm64。生产数据库为 MariaDB
 10.11（最低）或 11.4（推荐）；单机 SQLite 仅用于开发、演示与边缘节点，`prod`
@@ -26,16 +26,16 @@
 
 ## 3. 离线安装
 
-离线包命名：`gm_cms-1.0.0-RC2-linux-amd64.tar.gz` /
-`gm_cms-1.0.0-RC2-linux-arm64.tar.gz`，附带 `SHA256SUMS`。
+离线包命名：`gm_cms-1.0.0-RC3-linux-amd64.tar.gz` /
+`gm_cms-1.0.0-RC3-linux-arm64.tar.gz`，附带 `SHA256SUMS`。
 
 ```bash
 # 1) 校验离线包
 sha256sum -c SHA256SUMS --ignore-missing
 
 # 2) 解压
-tar -xzf gm_cms-1.0.0-RC2-linux-amd64.tar.gz
-cd gm_cms-1.0.0-RC2-linux-amd64
+tar -xzf gm_cms-1.0.0-RC3-linux-amd64.tar.gz
+cd gm_cms-1.0.0-RC3-linux-amd64
 
 # 3) 安装 MariaDB 介质（如随包提供；否则先由部署方安装 10.11/11.4）
 ls deploy/mariadb/

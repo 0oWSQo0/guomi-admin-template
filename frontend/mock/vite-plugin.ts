@@ -627,7 +627,7 @@ async function handleInstall(req: IncomingMessage, res: ServerResponse, path: st
   if (path === '/install/status' && req.method === 'GET') {
     ok(res, {
       installed: state.installed,
-      version: '1.0.0-RC2',
+      version: '1.0.0-RC3',
       installId: state.installed ? state.installId : undefined,
       tokenRequired: !state.installed && !state.installTokenUsed,
       sourceAllowed: true,
@@ -768,7 +768,7 @@ async function handleInstall(req: IncomingMessage, res: ServerResponse, path: st
       {
         installed: true,
         installId: state.installId,
-        version: '1.0.0-RC2',
+        version: '1.0.0-RC3',
         installedAt: new Date().toISOString(),
         adminUser: username,
         bootstrapRequired: true,
@@ -805,7 +805,7 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, path: string
   }
 
   if (path === '/api/v1/version' && method === 'GET') {
-    ok(res, { version: '1.0.0-RC2', schema: '18', builtAt: '2026-12-15T00:00:00Z', database: 'MariaDB 11.4' })
+    ok(res, { version: '1.0.0-RC3', schema: '18', builtAt: '2026-12-15T00:00:00Z', database: 'MariaDB 11.4' })
     return true
   }
 
@@ -2413,7 +2413,7 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, path: string
     }
   }
 
-  // ---- crypto certificates（1.0.0-RC2 契约） ----
+  // ---- crypto certificates（1.0.0-RC3 契约） ----
   if (path === '/api/v1/crypto/certificates' && method === 'GET') {
     if (!requirePerm(req, res, 'crypto:cert:list')) return true
     ok(res, { items: state.cryptoCertificates })
@@ -2551,7 +2551,7 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, path: string
     return true
   }
 
-  // ---- crypto keys / rotation approvals（1.0.0-RC2 契约） ----
+  // ---- crypto keys / rotation approvals（1.0.0-RC3 契约） ----
   if (path === '/api/v1/crypto/keys' && method === 'GET') {
     if (!requirePerm(req, res, 'crypto:key:list')) return true
     ok(res, { items: state.cryptoKeys })
@@ -3177,7 +3177,7 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, path: string
     }
   }
 
-  // ---- audit archive（1.0.0-RC2 契约：策略、立即归档、校验与检索） ----
+  // ---- audit archive（1.0.0-RC3 契约：策略、立即归档、校验与检索） ----
   if (path === '/api/v1/audit/archive-policy' && method === 'GET') {
     if (!requirePerm(req, res, 'audit:policy:read')) return true
     ok(res, state.archivePolicy)

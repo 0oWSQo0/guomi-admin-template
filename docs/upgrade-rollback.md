@@ -1,4 +1,4 @@
-# 升级与回滚指南（V1.0.0-RC2）
+# 升级与回滚指南（V1.0.0-RC3）
 
 ## 1. 原则
 
@@ -26,8 +26,8 @@ sudo ./deploy/backup.sh --prefix /opt/gm_cms --out /var/backups/gm_cms
 ## 3. 使用升级脚本
 
 ```bash
-tar -xzf gm_cms-1.0.0-RC2-linux-amd64.tar.gz
-cd gm_cms-1.0.0-RC2-linux-amd64
+tar -xzf gm_cms-1.0.0-RC3-linux-amd64.tar.gz
+cd gm_cms-1.0.0-RC3-linux-amd64
 sudo ./deploy/upgrade.sh --package . --prefix /opt/gm_cms
 ```
 
