@@ -1,0 +1,70 @@
+id,category,item,method_evidence,result,severity,note
+BUILD-01,构建,后端编译,go build ./... 成功,PASS,-,Go 1.25.1
+BUILD-02,构建,后端默认测试,go test ./... 全部通过（MariaDB 用例因未设 GM_TEST_DSN 跳过）,PASS,-,耗时约 58s
+BUILD-03,构建,MariaDB 集成测试,GM_TEST_DSN 指向 gm_cms_test 后 TestM1EndToEnd / TestM2MariaDBSecurity 通过,PASS,-,MariaDB 11.4.14
+BUILD-04,构建,Go 代码规范,gofmt -l 无输出；go vet ./... 通过,PASS,-,-
+BUILD-05,构建,前端类型检查,npm run typecheck 通过,PASS,-,TypeScript 5.9
+BUILD-06,构建,前端 ESLint,npm run lint 0 error / 11 warning,PASS,-,warning 集中在 react-hooks 规则
+BUILD-07,构建,前端单元测试,npm test 2 个文件 12 个用例全部通过,PASS,-,-
+BUILD-08,构建,前端生产构建,npm run build 成功,PASS,-,index chunk 649KB
+PKG-01,制品,amd64 离线包,deploy/build-offline.sh 生成 gm_cms-1.0.0-M2-linux-amd64.tar.gz,PASS,-,7,340,063 bytes
+PKG-02,制品,arm64 离线包,deploy/build-offline.sh 交叉编译生成 arm64 包,PASS,-,6,587,854 bytes
+PKG-03,制品,包 SHA256,sha256sum -c SHA256SUMS 两个包均 OK,PASS,-,内层 bin/gm_cms.sha256 亦 OK
+PKG-04,制品,架构与可执行性,amd64 运行 version 正常；arm64 仅校验 ELF e_machine=0xB7,PARTIAL,P2,无 qemu/arm 主机，arm64 未实际执行
+PKG-05,制品,包内容完整性,tar 列表仅含 bin/contracts/deploy/docs/manifest/config；缺前端 dist、manifest/brand.json、MariaDB 介质、部署指南、许可证,FAIL,Blocker,与"从零离线部署"交付不符
+PKG-06,制品,构建可重现性,两次构建内层二进制 SHA256 相同；tar.gz SHA256 不同（mtime 变化）,PARTIAL,P2,归档级哈希不可重现
+PKG-07,制品,签名与来源,无 GPG/cosign 签名、无 SBOM、无 RC tag,FAIL,Blocker,仅 SHA256SUMS 且与包分离
+VER-01,版本,后端/制品/契约版本,app.Version=1.0.0-M2；包名 1.0.0-M2；openapi 1.0.0-M2,PASS,-,schema 0007
+VER-02,版本,前端版本一致性,frontend/package.json=1.0.0-m1（描述 M1）,FAIL,Blocker,与后端/制品 M2 不一致
+VER-03,版本,UI 版本标注,登录页显示 V1.0.0-M1、V1.0 · M1,FAIL,Blocker,生产界面版本与制品不符
+VER-04,版本,RC 溯源,仓库无 tag；HEAD=be25e00（单提交）；分支 trae/agent-91372e00bbd9b263,FAIL,Blocker,无法将包映射到 RC 标签/发布提交
+INST-01,安装,MariaDB 11.4 全流程,mariadb 11.4.14 上执行 install.sh 等价步骤 + SM2 安装向导成功,PASS,-,health/installed=true
+INST-02,安装,MariaDB 10.11 全流程,mariadb 10.11.20 独立实例 + 安装向导成功,PASS,-,证明最低版本可用
+INST-03,安装,数据库版本门禁,安装向导仅接受 MariaDB 且 >=10.11,PASS,-,11.8 也会被接受但未在支持矩阵
+INST-04,安装,安装令牌生命周期,token 文件 0600；安装成功后删除；/install/run 返回 410,PASS,-,-
+INST-05,安装,健康检查与入口关闭,/healthz 返回 installed=true/database=ok；重复安装被拒绝,PASS,-,install.sh 检测 install.lock
+INST-06,安装,install.sh 客户端依赖,系统仅有 /usr/bin/mariadb 时脚本报"缺少 mysql 客户端"退出,FAIL,Blocker,硬编码 mysql
+INST-07,安装,install.sh --prefix 一致性,脚本支持 --prefix 但 gm_cms.service 固定 /opt/gm_cms,FAIL,Blocker,自定义前缀将生成不可用 unit
+INST-08,安装,二进制完整性,install.sh 未校验 bin/gm_cms.sha256,FAIL,P1,供应链风险
+INST-09,安装,systemd 运行,环境 PID1=tini，systemctl 不可用；仅静态检查 unit,BLOCKED,P1,目标麒麟有 systemd，本环境无法覆盖
+INST-10,安装,麒麟 V10 SP3/SELinux,无麒麟环境；未验证 SELinux enforcing 下的文件访问,BLOCKED,P1,目标 OS 未实测
+PROXY-01,代理,应用直连 TLS,GM_TLS_ENABLED=true + 自签证书，/healthz HTTPS 200,PASS,-,TLS1.2/1.3
+PROXY-02,代理,nginx 反向代理+TLS,自建 nginx 1.26.3 转发 /api /install /healthz 并托管前端,PASS,-,配置为验收临时编写，非仓库产物
+PROXY-03,代理,TLS 版本,openssl s_client 仅 TLS1.2/1.3 成功,PASS,-,1.0/1.1 失败
+PROXY-04,代理,安全响应头,nginx 返回 HSTS/CSP/X-Frame-Options/nosniff,PASS,-,由代理提供
+PROXY-05,代理,仓库内代理配置,仓库/离线包无 nginx/caddy 配置或部署说明,FAIL,Blocker,部署方需自行编写
+PROXY-06,代理,会话 Cookie 安全属性,Set-Cookie: gm_session=...; HttpOnly; SameSite=Strict，无 Secure,FAIL,Blocker,TLS 代理下仍可能明文回传
+PROXY-07,代理,客户端 IP 与审计,config.trustProxy=false 且无环境变量开关；X-Forwarded-For 被忽略，审计 IP=127.0.0.1,FAIL,Blocker,审计证据失真；全局限流按代理 IP 计数
+PROXY-08,代理,安装来源限制,代理后源地址=127.0.0.1，installGate 判定为内网放行,FAIL,P1,仍受一次性 token 保护
+UI-01,前端,登录与工作台,headless Chrome 打开 /、SM2 登录成功进入 /dashboard，无 console error,PASS,-,截图见 /tmp/ui-login.png /tmp/ui-after.png
+UI-02,前端,品牌注入,页面 title 由 /api/v1/brand 注入"国密合规管理平台",PASS,-,未硬编码产品名
+UPG-01,升级,迁移机制,scratch 库 migrate up 47 表、migrate down 回退成功,PARTIAL,P1,down 为破坏性全量回退
+UPG-02,升级,版本升级流程,无 upgrade 脚本/文档/上一版本制品；启动遇 schema 不匹配仅报错不自动迁移,FAIL,Blocker,不可执行正式升级
+UPG-03,升级,应用回滚流程,仅 migrate down；无二进制回滚、无数据备份前置步骤,FAIL,Blocker,回滚会丢业务数据
+BKP-01,备份,手工备份恢复,mariadb-dump + data 目录备份；DROP/重建/导入后登录与审计链校验通过,PASS,-,审计链 13 条有效
+BKP-02,备份,自动化与文档,仓库/离线包无 backup/restore 脚本与文档,FAIL,Blocker,依赖人工
+BKP-03,备份,密钥缺失保护,移走 data/keys 后服务静默重建 root.key/keystore，加密邮箱/手机号变为空,FAIL,Blocker,无 install.lock 与密钥一致性校验
+LOG-01,日志,运行日志与停机,slog 结构化日志；SIGTERM 优雅停机,PASS,-,仅 stderr→journald
+LOG-02,日志,审计链,CLI audit-verify 有效（13→23 条）,PASS,-,批次 SM2 锚点需满 100 条触发
+LOG-03,日志,审计导出,GET /api/v1/audit/export 返回 23 行 NDJSON,PASS,-,含文件名与 nosniff
+LOG-04,日志,审计归档,留存 180 天，近期事件不满足归档条件，未实测归档文件与验证,PARTIAL,P2,路径/权限/SHA 记录未演练
+LOG-05,监控,访问日志,无 HTTP 访问日志中间件,FAIL,P2,排障与审计追溯不足
+LOG-06,监控,指标与告警,/metrics 404；无 Prometheus/OTel 导出、无告警规则,FAIL,P1,不满足生产可观测性
+LOG-07,监控,健康降级,代码在 DB 不可达时返回 503 degraded；runtime DSN 固定，未构造故障实测,PARTIAL,P2,建议补充 readiness/liveness
+LOG-08,监控,验收脚本可用性,deploy/kylin-verify.sh 在非 /opt/gm_cms 工作目录执行 audit-verify 触发 panic 并误报审计链失败,FAIL,P1,脚本自身不可信
+DOC-01,文档,README 准确性,仍称目录"占位、待初始化""尚未实现业务代码"，文档表列 V4.4/V1.0（实际 V4.5/V1.1）,FAIL,Blocker,误导部署与验收
+DOC-02,文档,部署/安装文档,无 DEPLOY/INSTALL 文档；仅有脚本头注释,FAIL,Blocker,无法"按 deploy 文档安装"
+DOC-03,文档,升级/回滚/备份文档,全部缺失,FAIL,Blocker,运维不可执行
+DOC-04,文档,安全与依赖文档,backend/docs/m2-security.md、dependency-admission.md 存在且较完整,PARTIAL,P2,缺部署侧安全基线
+DOC-05,文档,发布治理,无 CHANGELOG/RELEASE NOTES/LICENSE/THIRD-PARTY NOTICES/SBOM,FAIL,Blocker,分发合规风险
+DOC-06,文档,产品文档,docs/ 下 PRD V4.5 与 Backlog V1.1（html/pdf/xlsx/csv）齐全,PASS,-,5.0MB
+BRAND-01,品牌,占位标识,manifest/brand.json placeholders=true，ICP/公安备案/版权均标注"占位，生产必须替换",PASS,-,符合模板定位
+BRAND-02,品牌,运行时注入,GET /api/v1/brand 返回 tokens，前端注入 title/主题,PASS,-,文件变更可按 mtime 热加载
+BRAND-03,品牌,包内品牌文件,离线包未包含 manifest/brand.json，运行 source=builtin,FAIL,P1,部署方须手工创建
+BRAND-04,品牌,品牌覆盖指南,无品牌替换步骤、无示例文件,FAIL,P1,易漏改
+SEC-01,安全,Go 漏洞扫描,govulncheck：43 个可达漏洞（stdlib Go1.25.1、x/net v0.42.0、otel v1.38.0 等）,FAIL,Blocker,修复版本需 Go>=1.26.x / x/net>=v0.60
+SEC-02,安全,前端依赖审计,npm audit 被镜像 404 拒绝执行,BLOCKED,P1,依赖漏洞未核验
+SEC-03,安全,数据库传输加密,DSN 无 TLS 参数，安装向导允许远程 DB 主机,FAIL,P1,远程库口令/数据明文
+SEC-04,安全,数据库权限回收,安装授予 DDL 权限，仅文档提示装完手工回收,PARTIAL,P1,无自动回收脚本/核查
+SEC-05,安全,HTTP 安全头,应用返回 CSP/X-Frame-Options/nosniff/Referrer-Policy,PASS,-,API 场景
+SEC-06,安全,口令与传输,SM2 传输加密、口令强度/弱口令/历史校验生效,PASS,-,安装与登录均验证
