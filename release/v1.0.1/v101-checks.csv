@@ -1,0 +1,34 @@
+编号,检查项,方法/命令,结果,关键证据
+S01,tag 指向,git rev-parse v1.0.1^{commit},PASS,v1.0.1（annotated 5553d0b6…）→ dc7752ec45c96137b32d8773deb352d582e01c09
+S02,main HEAD,git rev-parse origin/main,PASS,dc7752ec45c96137b32d8773deb352d582e01c09
+S03,后端版本,app.Version / gm_cms version,PASS,1.0.1；gm_cms 1.0.1 (schema 0009)
+S04,契约版本,openapi info / CONTRACT_VERSION,PASS,info.version=1.0.1、title=…API（V1.0.1）、CONTRACT_VERSION="1.0.1"
+S05,前端版本,frontend/package.json,PASS,1.0.1（package-lock 同步）
+S06,systemd 与配置版本,grep Description / config.yaml 注释,PASS,Description=V1.0.1；config.yaml 注释 V1.0.1
+S07,离线包命名与清单,ls / artifacts,PASS,gm_cms-1.0.1-linux-{amd64,arm64}.tar.gz 与 docs/artifacts-V1.0.1.sha256 一致
+S08,包内发布材料,PASS,release-notes-V1.0.1.md、sbom-V1.0.1.json（version 1.0.1）、vulnerability-assessment-V1.0.1.md、CHANGELOG 首条 V1.0.1
+S09,RC 残留,版本串检索,PASS,代码/脚本/前端无 1.0.0-RC；仅历史 RC 文档保留旧版本名
+S10,后端构建,go build ./...,PASS,exit 0
+S11,后端静态检查,go vet ./...,PASS,exit 0 无告警
+S12,后端测试,go test ./...,PASS,17 个含测试包全 ok（integration 181.736s）
+S13,前端依赖,npm ci,PASS,exit 0
+S14,sync:api 零 diff,npm run sync:api + src 全量 SHA256,PASS,contract.generated.ts bce5ac63…、types.ts a2855ed2…，src 全量 diff 为空
+S15,前端类型检查,npx tsc -b,PASS,exit 0，0 错误
+S16,前端构建,npm run build,PASS,成功 688ms，dist 74 文件
+S17,nginx GET /install 深链,curl https://127.0.0.1/install,PASS,200 返回 index.html（修复前 404）
+S18,nginx GET /install/,curl,PASS,200 返回 index.html
+S19,nginx /install/status,curl,PASS,200；安装前 installed=false/version=1.0.1，安装后 installed=true
+S20,nginx /install/token/verify,curl POST,PASS,200 {"valid":true}
+S21,nginx /install/test-db,curl POST（SM2 密文）,PASS,200 privilegesOk=true ddlProbe=false schemaVersion=0009
+S22,nginx /install/run,curl POST（SM2 密文）,PASS,201 installId=4f7d822b6ae748141e414bffce4b3e66 version=1.0.1
+S23,nginx /api 与 /healthz、/assets,curl,PASS,login 200（mustChangePassword=true）；/healthz 200；/assets/index-*.js 200
+S24,浏览器深链渲染,Chrome https://127.0.0.1/install,PASS,页面显示“系统已完成安装 / 版本 1.0.1 / 库结构版本 0009”
+S25,契约规模,openapi 解析,PASS,paths 128（0 变更）、operations 169（0 增删）、schemas 181（+6）
+S26,请求体 DTO 化,openapi 解析,PASS,65 个 requestBody 全部 $ref；内联 object 0 个（1.0.0 为 7）
+S27,响应体覆盖,openapi 解析,PASS,169 个操作全部有 200 响应体
+S28,契约测试,go test ./contracts ./internal/router,PASS,TS 同步、DTO 覆盖、操作覆盖、契约↔路由双向一致全部通过
+S29,两次构建一致,build-offline.sh ×2 + cmp,PASS,amd64 d233f9a2…、arm64 4047855745…；两架构 IDENTICAL
+S30,与发布清单一致,sha256sum -c artifacts-V1.0.1.sha256,PASS,两行均 OK
+S31,包内自校验,sha256sum -c bin/gm_cms.sha256 / SHA256SUMS,PASS,均 OK；frontend 74 文件
+S32,文档遗留：8080 直连 /install,docs/deployment.md §4.1,P3,后端无静态服务，直连 8080 仍 404；建议改为仅 nginx 入口
+S33,遗留未引用 schema,openapi 解析,P3,10 个（AuditQuery/AuditQueryFilters/UserInput/DatabaseInput/Error 等），与 1.0.0 相同
