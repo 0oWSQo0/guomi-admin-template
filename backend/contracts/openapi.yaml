@@ -1,9 +1,9 @@
 openapi: 3.0.3
 info:
-  title: 国密合规后台管理系统模板 API（V1.0.0-RC1）
-  version: 1.0.0-RC1
+  title: 国密合规后台管理系统模板 API（V1.0.0-RC2）
+  version: 1.0.0-RC2
   description: |
-    V1.0.0-RC1 后端契约。统一响应包络 {code,message,traceId,data}，错误统一为
+    V1.0.0-RC2 后端契约。统一响应包络 {code,message,traceId,data}，错误统一为
     {code,message,traceId,details}。认证使用不透明会话令牌（Authorization: Bearer
     或 HttpOnly Cookie gm_session）。口令字段必须使用 SM2 传输加密（*Cipher）。
 servers:

@@ -159,7 +159,7 @@ export function GroupTabs({
             </Tooltip>
           )
         })}
-        <div className="mt-auto pb-2 text-[9px] text-muted-foreground/70">V1.0.0-RC1</div>
+        <div className="mt-auto pb-2 text-[9px] text-muted-foreground/70">V1.0.0-RC2</div>
       </div>
     )
   }
