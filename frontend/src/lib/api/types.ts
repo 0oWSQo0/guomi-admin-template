@@ -9,6 +9,7 @@ import type { DBInput } from './contract.generated'
 export type {
   ChangePasswordInput,
   CryptoAlert,
+  CryptoAlertDetectResult,
   CryptoAlertList,
   CryptoAlertSeverity,
   CryptoAlertSourceType,
@@ -58,6 +59,10 @@ export type DBTestResult = {
   charset: string
   database: string
   privilegesOk: boolean
+  /** D-12：结构已最新时仅校验 DML 权限，不再执行 DDL 探测。 */
+  schemaVersion?: string
+  ddlProbe?: boolean
+  notice?: string
 }
 
 export type InstallRunInput = {

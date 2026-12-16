@@ -515,6 +515,20 @@ func (c *Config) DSN() string {
 	return DSNFromParts(c.Database.Host, c.Database.Port, c.Database.Name, c.Database.User, c.Database.Pass, c.Database.Charset)
 }
 
+// RuntimeDSN is the DSN used by the service runtime account. It tolerates a
+// host value that already carries the port (older configs and test harnesses),
+// where the embedded port wins over the separate port field.
+func (c *Config) RuntimeDSN() string {
+	if c.IsSQLite() {
+		return c.Database.Name
+	}
+	host, port := c.Database.Host, c.Database.Port
+	if h, p, err := net.SplitHostPort(host); err == nil {
+		host, port = h, p
+	}
+	return DSNFromParts(host, port, c.Database.Name, c.Database.User, c.Database.Pass, c.Database.Charset)
+}
+
 // SessionIdle is the idle timeout duration.
 func (c *Config) SessionIdle() time.Duration {
 	return time.Duration(c.Security.SessionIdleMinutes) * time.Minute

@@ -84,6 +84,7 @@ export function CryptoAlertsPage() {
   const [detail, setDetail] = useState<CryptoAlert | null>(null)
 
   const allowed = can('crypto:alert:list')
+  const canDetect = can('crypto:alert:detect')
   const alerts = useQuery({
     queryKey: [
       'crypto',
@@ -123,6 +124,17 @@ export function CryptoAlertsPage() {
     },
     onError: (error: Error) =>
       toast.error(error instanceof ApiError ? (error.reason ?? error.message) : '操作失败'),
+  })
+
+  // D-16: manual detection entry (device health + certificate expiry).
+  const detect = useMutation({
+    mutationFn: () => api.crypto.alerts.detect(),
+    onSuccess: (result) => {
+      toast.success(result.created > 0 ? `已生成 ${result.created} 条新告警` : '检测完成，未发现新告警')
+      refresh()
+    },
+    onError: (error: Error) =>
+      toast.error(error instanceof ApiError ? (error.reason ?? error.message) : '检测失败'),
   })
 
   if (!allowed) return <ForbiddenState permission="crypto:alert:list" />
@@ -268,10 +280,18 @@ export function CryptoAlertsPage() {
         actions={actions}
         actionsWidth="w-24"
         toolbarLeading={
-          <Button variant="outline" size="sm" disabled={alerts.isFetching} onClick={() => void alerts.refetch()}>
-            <RefreshCw className={cn('size-3.5', alerts.isFetching && 'animate-spin')} />
-            刷新
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" disabled={alerts.isFetching} onClick={() => void alerts.refetch()}>
+              <RefreshCw className={cn('size-3.5', alerts.isFetching && 'animate-spin')} />
+              刷新
+            </Button>
+            {canDetect && (
+              <Button size="sm" disabled={detect.isPending} onClick={() => detect.mutate()}>
+                <ShieldAlert className={cn('size-3.5', detect.isPending && 'animate-pulse')} />
+                立即检测
+              </Button>
+            )}
+          </div>
         }
       />
 

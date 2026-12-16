@@ -20,6 +20,7 @@ import type {
   CreateExportRequestInput,
   CreateUserInput,
   CryptoAlert,
+  CryptoAlertDetectResult,
   CryptoCertificate,
   CryptoCertificateUsage,
   CryptoDevice,
@@ -434,6 +435,8 @@ export const api = {
     alerts: {
       list: (query?: { status?: string; severity?: string; type?: string }) =>
         request<CryptoAlert[]>('/api/v1/crypto/alerts', { query }),
+      detect: () =>
+        request<CryptoAlertDetectResult>('/api/v1/crypto/alerts/detect', { method: 'POST' }),
       ack: (id: number) => request<CryptoAlert>(`/api/v1/crypto/alerts/${id}/ack`, { method: 'POST' }),
       close: (id: number) =>
         request<CryptoAlert>(`/api/v1/crypto/alerts/${id}/close`, { method: 'POST' }),

@@ -21,6 +21,21 @@ func (h *Handler) ListCryptoAlerts(w http.ResponseWriter, r *http.Request) {
 	writeOK(w, r, items)
 }
 
+// DetectCryptoAlerts serves POST /api/v1/crypto/alerts/detect (D-16).
+func (h *Handler) DetectCryptoAlerts(w http.ResponseWriter, r *http.Request) {
+	p, err := h.principal(r)
+	if err != nil {
+		httpx.Error(w, r, err)
+		return
+	}
+	result, err := h.L.DetectCryptoAlerts(h.ctx(r), p)
+	if err != nil {
+		httpx.Error(w, r, err)
+		return
+	}
+	writeOK(w, r, result)
+}
+
 // AcknowledgeCryptoAlert serves POST /api/v1/crypto/alerts/{id}/ack.
 func (h *Handler) AcknowledgeCryptoAlert(w http.ResponseWriter, r *http.Request) {
 	p, err := h.principal(r)

@@ -100,9 +100,10 @@ const (
 	PermAuditArchiveRead = "audit:archive:read"
 
 	// D-08 password-service alert inbox.
-	PermCryptoAlertList  = "crypto:alert:list"
-	PermCryptoAlertAck   = "crypto:alert:ack"
-	PermCryptoAlertClose = "crypto:alert:close"
+	PermCryptoAlertList   = "crypto:alert:list"
+	PermCryptoAlertAck    = "crypto:alert:ack"
+	PermCryptoAlertClose  = "crypto:alert:close"
+	PermCryptoAlertDetect = "crypto:alert:detect"
 )
 
 // Permission codes used by routes and role seeding.
@@ -167,9 +168,10 @@ const (
 	ActionArchiveVerify = "AUDIT_ARCHIVE_VERIFIED"
 
 	// D-08 crypto alert lifecycle.
-	ActionCryptoAlertRaised = "CRYPTO_ALERT_RAISED"
-	ActionCryptoAlertAck    = "CRYPTO_ALERT_ACKNOWLEDGED"
-	ActionCryptoAlertClosed = "CRYPTO_ALERT_CLOSED"
+	ActionCryptoAlertRaised   = "CRYPTO_ALERT_RAISED"
+	ActionCryptoAlertAck      = "CRYPTO_ALERT_ACKNOWLEDGED"
+	ActionCryptoAlertClosed   = "CRYPTO_ALERT_CLOSED"
+	ActionCryptoAlertDetected = "CRYPTO_ALERT_DETECTED"
 
 	// BL-023 module registry introspection.
 	PermModuleView = "system:module:view"

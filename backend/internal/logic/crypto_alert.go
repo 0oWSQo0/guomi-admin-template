@@ -150,6 +150,70 @@ func (l *Logic) RaiseCryptoAlert(ctx context.Context, in RaiseCryptoAlertInput) 
 	return &view, nil
 }
 
+// CryptoAlertDetectResult summarises a manual detection run (D-16).
+type CryptoAlertDetectResult struct {
+	CheckedAt           time.Time         `json:"checkedAt"`
+	ProviderHealthy     bool              `json:"providerHealthy"`
+	CertificatesChecked int               `json:"certificatesChecked"`
+	Created             int               `json:"created"`
+	Alerts              []CryptoAlertView `json:"alerts"`
+}
+
+// DetectCryptoAlerts runs the alert probes on demand: password-service health
+// and certificate expiry. It is idempotent because RaiseCryptoAlert skips a
+// source that already has an open alert.
+func (l *Logic) DetectCryptoAlerts(ctx context.Context, p *authctx.Principal) (*CryptoAlertDetectResult, error) {
+	store, err := l.MustStore()
+	if err != nil {
+		return nil, errcode.InstallRequired
+	}
+	before, err := store.ListCryptoAlerts(ctx, dao.CryptoAlertFilter{Status: AlertStatusOpen})
+	if err != nil {
+		return nil, errcode.Internal.Wrap(err)
+	}
+	beforeIDs := make(map[int64]bool, len(before))
+	for _, alert := range before {
+		beforeIDs[alert.ID] = true
+	}
+	health := l.Crypto.Health()
+	result := &CryptoAlertDetectResult{CheckedAt: Now(), ProviderHealthy: health.Healthy, Alerts: []CryptoAlertView{}}
+	if !health.Healthy {
+		_, _ = l.RaiseCryptoAlert(ctx, RaiseCryptoAlertInput{
+			Type: AlertTypeDeviceDegraded, Severity: AlertSeverityCritical,
+			Title: "密码服务降级：" + health.Provider, Message: health.Reason,
+			SourceType: AlertSourceDevice, SourceName: health.Provider,
+		})
+	}
+	checked, certErr := l.WarnExpiringCertificates(ctx)
+	if certErr != nil {
+		return nil, certErr
+	}
+	result.CertificatesChecked = checked
+	after, err := store.ListCryptoAlerts(ctx, dao.CryptoAlertFilter{Status: AlertStatusOpen})
+	if err != nil {
+		return nil, errcode.Internal.Wrap(err)
+	}
+	for _, alert := range after {
+		if beforeIDs[alert.ID] {
+			continue
+		}
+		result.Created++
+		result.Alerts = append(result.Alerts, cryptoAlertView(alert))
+	}
+	actor := ""
+	if p != nil {
+		actor = p.Username
+	}
+	ev := event(consts.ActionCryptoAlertDetected, "crypto_alert", "detect")
+	ev.RiskLevel = consts.RiskLow
+	ev.Detail = map[string]any{
+		"created": result.Created, "certificatesChecked": result.CertificatesChecked,
+		"providerHealthy": result.ProviderHealthy, "actor": actor,
+	}
+	l.record(ctx, ev)
+	return result, nil
+}
+
 // ListCryptoAlerts returns the alert inbox filtered by lifecycle state.
 func (l *Logic) ListCryptoAlerts(ctx context.Context, status, severity, alertType string) ([]CryptoAlertView, error) {
 	store, err := l.MustStore()

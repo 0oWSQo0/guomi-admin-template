@@ -203,6 +203,7 @@ func (rt *Router) register() {
 
 	rt.secured("GET", "/api/v1/crypto/status", consts.PermCryptoStatus, h.CryptoStatus)
 	rt.secured("GET", "/api/v1/crypto/alerts", consts.PermCryptoAlertList, h.ListCryptoAlerts)
+	rt.secured("POST", "/api/v1/crypto/alerts/detect", consts.PermCryptoAlertDetect, h.DetectCryptoAlerts)
 	rt.secured("POST", "/api/v1/crypto/alerts/{id}/ack", consts.PermCryptoAlertAck, h.AcknowledgeCryptoAlert)
 	rt.secured("POST", "/api/v1/crypto/alerts/{id}/close", consts.PermCryptoAlertClose, h.CloseCryptoAlert)
 	rt.secured("GET", "/api/v1/crypto/keys", consts.PermCryptoKeyList, h.ListCryptoKeys)

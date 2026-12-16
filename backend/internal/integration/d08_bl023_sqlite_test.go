@@ -119,8 +119,46 @@ type moduleItem struct {
 	Menus       []moduleMenuItem  `json:"menus"`
 }
 
+// D-16: the manual detection entry runs the alert probes and is idempotent.
+func TestD16CryptoAlertDetect(t *testing.T) {
+	h := newSQLiteHarness(t)
+	admin := h.login("admin", "Gm#Init2026Adm")
+	changePassword(t, h, admin, "Gm#Init2026Adm", "Gm#Init2027Adm")
+
+	first := decode[struct {
+		CheckedAt           string            `json:"checkedAt"`
+		ProviderHealthy     bool              `json:"providerHealthy"`
+		CertificatesChecked int               `json:"certificatesChecked"`
+		Created             int               `json:"created"`
+		Alerts              []cryptoAlertItem `json:"alerts"`
+	}](t, h.must("POST", "/api/v1/crypto/alerts/detect", admin, nil, http.StatusOK).Data)
+	if first.CheckedAt == "" {
+		t.Fatal("检测结果必须包含 checkedAt")
+	}
+	if first.Alerts == nil {
+		t.Fatal("检测结果必须以数组返回 alerts")
+	}
+	// Soft provider is healthy and no certificate is near expiry, so a second
+	// run must not create duplicated alerts.
+	second := decode[struct {
+		Created int `json:"created"`
+	}](t, h.must("POST", "/api/v1/crypto/alerts/detect", admin, nil, http.StatusOK).Data)
+	if second.Created != 0 {
+		t.Fatalf("重复检测不应重复生成告警，实际 %d", second.Created)
+	}
+
+	roles := roleIDsByCode(t, h, admin)
+	createTestUser(t, h, admin, "detectbiz", "检测业务用户", "Biz#Detect2026", []int64{roles["biz_user"]})
+	biz := h.login("detectbiz", "Biz#Detect2026")
+	changePassword(t, h, biz, "Biz#Detect2026", "Biz#Detect2027")
+	if status, _ := h.call("POST", "/api/v1/crypto/alerts/detect", biz, nil); status != http.StatusForbidden {
+		t.Fatalf("业务用户不应触发告警检测，实际 %d", status)
+	}
+}
+
 // BL-023: the example module is registered, exposes its descriptor through the
 // module endpoints and contributes permission codes without a router edit.
+
 func TestBL023ModuleRegistryEndpoints(t *testing.T) {
 	h := newSQLiteHarness(t)
 	admin := h.login("admin", "Gm#Init2026Adm")

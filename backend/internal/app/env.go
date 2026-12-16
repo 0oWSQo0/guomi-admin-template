@@ -194,6 +194,25 @@ func OpenDatabaseFor(driver, dsn string, debug bool) (gdb.DB, error) {
 	return db, nil
 }
 
+// selectRuntimeDSN chooses the DSN the service runs with. A configured runtime
+// account (environment/config) always wins so that DDL credentials captured
+// during installation can never take effect (D-12).
+func selectRuntimeDSN(cfg *config.Config, rt *installstate.Runtime) string {
+	if cfg == nil {
+		return ""
+	}
+	if cfg.IsSQLite() {
+		return cfg.DSN()
+	}
+	if cfg.Database.Pass != "" {
+		return cfg.RuntimeDSN()
+	}
+	if rt != nil {
+		return rt.DSN
+	}
+	return ""
+}
+
 // TryRestore connects to a previously installed database when the install
 // runtime file or configured DSN points at a valid installation.
 func (e *Env) TryRestore(ctx context.Context) error {
@@ -201,16 +220,13 @@ func (e *Env) TryRestore(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	dsn := ""
-	if e.Cfg.IsSQLite() {
-		dsn = e.Cfg.DSN()
-	} else if rt != nil && rt.DSN != "" {
-		dsn = rt.DSN
-	} else if e.Cfg.Database.Pass != "" {
-		dsn = e.Cfg.DSN()
-	}
+	dsn := selectRuntimeDSN(e.Cfg, rt)
 	if dsn == "" {
 		return nil
+	}
+	// D-12: runtime credentials from env/config always win over install.json.
+	if rt != nil && rt.DSN != "" && e.Cfg != nil && !e.Cfg.IsSQLite() && e.Cfg.Database.Pass != "" && rt.DSN != dsn {
+		e.State.Journal("RUNTIME_DSN_OVERRIDDEN", map[string]any{"reason": "install.json 中的 DSN 被运行账号环境变量覆盖"})
 	}
 	db, err := OpenDatabaseFor(e.Cfg.Database.Driver, dsn, e.Cfg.Database.Debug)
 	if err != nil {

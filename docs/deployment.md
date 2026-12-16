@@ -55,9 +55,12 @@ sudo ./deploy/install.sh \
 - 安装前执行 `sha256sum -c bin/gm_cms.sha256`，校验失败即中止；
 - 创建 `gmcms` 系统用户与 `/opt/gm_cms`，安装二进制、配置样例、契约、
   前端 `frontend/`、`brand.json`、LICENSE 与文档；
-- 使用 `mariadb`（优先）或 `mysql` 客户端创建业务库与最小权限账号；
+- 使用 `mariadb`（优先）或 `mysql` 客户端创建业务库与最小权限账号：
+  运行账号 `gm_app` 仅 `SELECT/INSERT/UPDATE/DELETE`，迁移账号 `gm_app_migrator`
+  额外具备 DDL，仅用于升级窗口；
+- `install.sh` 先以迁移账号执行 `gm_cms migrate up` 预建结构，再启动服务；
 - 按 `--prefix` 替换 systemd 单元中的路径，写入 `/etc/systemd/system/gm_cms.service`；
-- 写入 `/etc/gm_cms.env`（0600），启动并检查 `gm_cms` 服务。
+- 写入 `/etc/gm_cms.env`（0600，仅运行账号），启动并检查 `gm_cms` 服务。
 
 ## 4. 安装向导
 
@@ -65,6 +68,16 @@ sudo ./deploy/install.sh \
 2. 从 `/opt/gm_cms/data/install.token` 读取一次性安装令牌（有效期默认 30 分钟）。
 3. 校验数据库连接 → 设置初始管理员 → 完成安装。
 4. 成功后安装入口关闭（返回 410），令牌文件被删除。
+
+数据库账号约定（D-12）：
+
+- 结构已由 `install.sh` 预建时，向导里填写**运行账号**（`gm_app`）即可；
+  `/install/test-db` 检测到 `schema_migration` 已是最新时只校验连接、版本与
+  `SELECT/INSERT/UPDATE/DELETE` 权限，**不会执行 CREATE TABLE**。
+- 结构尚未创建时（例如跳过了预迁移），向导需填写迁移账号；该账号只用于执行
+  DDL 与种子写入，**不会写入 `data/install.json`**。
+- 服务启动时始终优先使用 `GM_DB_USER/GM_DB_PASS`（运行账号），
+  `install.json` 中的 DSN 不会覆盖环境变量。
 
 安全约束：
 

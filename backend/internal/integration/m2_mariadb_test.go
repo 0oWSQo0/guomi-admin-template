@@ -9,6 +9,9 @@ import (
 	"time"
 
 	"github.com/go-sql-driver/mysql"
+
+	"gmcms.local/server/internal/app"
+	"gmcms.local/server/migrations"
 )
 
 // installMariaDB drives the web install wizard and returns the admin token.
@@ -40,6 +43,70 @@ func installMariaDB(t *testing.T, h *harness, password string) string {
 		"admin": map[string]any{"username": "admin", "displayName": "初始管理员", "password": password},
 	}, 201)
 	return h.login("admin", password).Token
+}
+
+// D-12/D-13: installing against an already-migrated schema (the documented
+// install.sh flow) must not require DDL in the wizard, and a bad password must
+// surface the real driver reason.
+func TestM2MariaDBInstallPrerunMigrations(t *testing.T) {
+	h := newHarness(t)
+	token, _, err := h.env.State.LoadOrCreateToken()
+	if err != nil {
+		t.Fatalf("读取安装令牌: %v", err)
+	}
+	dsn := os.Getenv("GM_TEST_DSN")
+	parsed, _ := mysql.ParseDSN(dsn)
+	host := parsed.Addr
+	port := 3306
+	if i := strings.LastIndex(host, ":"); i > 0 {
+		fmt.Sscanf(host[i+1:], "%d", &port)
+		host = host[:i]
+	}
+	db := map[string]any{
+		"host": host, "port": port, "name": parsed.DBName, "user": parsed.User,
+		"password": parsed.Passwd, "charset": "utf8mb4",
+	}
+
+	// A wrong password must return the real driver message (D-13).
+	bad := map[string]any{"host": host, "port": port, "name": parsed.DBName, "user": parsed.User, "password": "definitely-wrong"}
+	status, env := h.call("POST", "/install/test-db", "", map[string]any{"token": token, "db": bad})
+	if status != 400 || env.Code != "INSTALL_DB_AUTH_FAILED" {
+		t.Fatalf("错误口令应返回 400/INSTALL_DB_AUTH_FAILED，实际 %d %s", status, env.Code)
+	}
+	if !strings.Contains(string(env.Details), "连接失败") {
+		t.Fatalf("错误提示必须包含真实原因: %s", env.Details)
+	}
+
+	// Pre-migrate like install.sh does with the migration account.
+	mdb, err := app.OpenDatabase(dsn, false)
+	if err != nil {
+		t.Fatalf("连接测试库: %v", err)
+	}
+	if err := migrations.New(mdb, dsn, h.env.Dialect).Up(context.Background(), nil); err != nil {
+		t.Fatalf("预迁移失败: %v", err)
+	}
+	_ = mdb.Close(context.Background())
+
+	probe := decode[struct {
+		PrivilegesOK  bool   `json:"privilegesOk"`
+		SchemaVersion string `json:"schemaVersion"`
+		DDLProbe      bool   `json:"ddlProbe"`
+		Notice        string `json:"notice"`
+	}](t, h.must("POST", "/install/test-db", "", map[string]any{"token": token, "db": db}, 200).Data)
+	if !probe.PrivilegesOK || probe.SchemaVersion != migrations.CurrentVersion() {
+		t.Fatalf("预迁移后探测结果异常: %+v", probe)
+	}
+	if probe.DDLProbe {
+		t.Fatalf("结构已最新时不得执行 CREATE TABLE 探测: %+v", probe)
+	}
+
+	h.must("POST", "/install/run", "", map[string]any{
+		"token": token, "db": db,
+		"admin": map[string]any{"username": "admin", "displayName": "初始管理员", "password": "Gm#Init2026Adm"},
+	}, 201)
+	if token := h.login("admin", "Gm#Init2026Adm"); token.Token == "" {
+		t.Fatal("安装后必须能登录")
+	}
 }
 
 // TestM2MariaDBSecurity verifies the MariaDB path of the M2 security modules:

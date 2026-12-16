@@ -188,9 +188,51 @@ type DBTestResult struct {
 	Charset       string `json:"charset"`
 	Database      string `json:"database"`
 	PrivilegesOK  bool   `json:"privilegesOk"`
+	SchemaVersion string `json:"schemaVersion,omitempty"`
+	DDLProbe      bool   `json:"ddlProbe"`
+	Notice        string `json:"notice,omitempty"`
 }
 
-// TestDB validates connectivity, version and DDL privileges.
+// dbPrivilegeError reports the real driver message so operators can fix the
+// grant instead of guessing (D-13).
+func dbPrivilegeError(prefix string, err error) *errcode.Error {
+	reason := prefix
+	if err != nil {
+		reason += "：" + err.Error()
+	}
+	return errcode.InstallDBAuthFailed.WithDetails(map[string]string{"reason": reason})
+}
+
+// grantsPermitDML reports whether SHOW GRANTS contains the DML privileges the
+// runtime account needs. Table-scoped grants are intentionally not accepted.
+func grantsPermitDML(grants string) bool {
+	upper := strings.ToUpper(grants)
+	if strings.Contains(upper, "ALL PRIVILEGES") {
+		return true
+	}
+	for _, want := range []string{"SELECT", "INSERT", "UPDATE", "DELETE"} {
+		if !strings.Contains(upper, want) {
+			return false
+		}
+	}
+	return true
+}
+
+// currentSchemaVersion returns the applied migration version, or "" when the
+// schema_migration table does not exist yet.
+func (l *Logic) currentSchemaVersion(ctx context.Context, db gdb.DB) string {
+	v, err := db.GetValue(ctx, "SELECT version FROM schema_migration ORDER BY version DESC LIMIT 1")
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(v.String())
+}
+
+// TestDB validates connectivity, version and the privileges the account needs.
+// When the schema is already current the probe only reads metadata and checks
+// the four DML privileges, so a DML-only runtime account can be verified without
+// any CREATE TABLE attempt (D-12). A stale/empty schema still needs a DDL probe
+// because the wizard would create the schema with the supplied account.
 func (l *Logic) TestDB(ctx context.Context, sourceIP string, in DBInput) (*DBTestResult, error) {
 	if err := l.installGate(sourceIP); err != nil {
 		return nil, err
@@ -205,16 +247,16 @@ func (l *Logic) TestDB(ctx context.Context, sourceIP string, in DBInput) (*DBTes
 	dsn := buildDSN(in, password)
 	db, err := app.OpenDatabase(dsn, false)
 	if err != nil {
-		return nil, errcode.InstallDBAuthFailed.WithDetails(map[string]string{"reason": "无法建立数据库连接"})
+		return nil, dbPrivilegeError("无法建立数据库连接", err)
 	}
 	defer db.Close(ctx)
 	if err := db.PingMaster(); err != nil {
 		l.State.Journal(consts.ActionInstallDBTested, map[string]any{"ok": false, "error": err.Error()})
-		return nil, errcode.InstallDBAuthFailed.WithDetails(map[string]string{"reason": "连接失败，请检查地址、账号与授权"})
+		return nil, dbPrivilegeError("连接失败，请检查地址、账号与授权", err)
 	}
 	version, err := db.GetValue(ctx, "SELECT VERSION()")
 	if err != nil {
-		return nil, errcode.InstallDBAuthFailed.WithDetails(map[string]string{"reason": "无法读取数据库版本"})
+		return nil, dbPrivilegeError("无法读取数据库版本", err)
 	}
 	serverVersion := version.String()
 	if !strings.Contains(serverVersion, "MariaDB") {
@@ -224,13 +266,51 @@ func (l *Logic) TestDB(ctx context.Context, sourceIP string, in DBInput) (*DBTes
 		return nil, errcode.InstallDBAuthFailed.WithDetails(map[string]string{"reason": "MariaDB 版本过低，最低 10.11，建议 11.4"})
 	}
 	charset, _ := db.GetValue(ctx, "SELECT @@character_set_database")
+	schemaVersion := l.currentSchemaVersion(ctx, db)
+	result := &DBTestResult{
+		ServerVersion: serverVersion, Charset: charset.String(), Database: in.Name,
+		SchemaVersion: schemaVersion,
+	}
+	if schemaVersion == migrations.CurrentVersion() {
+		grants, err := db.GetValue(ctx, "SHOW GRANTS FOR CURRENT_USER")
+		if err != nil {
+			return nil, dbPrivilegeError("无法读取账号授权（需要 SHOW GRANTS 或 SELECT on mysql.*）", err)
+		}
+		if !grantsPermitDML(grants.String()) {
+			return nil, errcode.InstallDBAuthFailed.WithDetails(map[string]string{
+				"reason": "运行账号缺少必要 DML 权限（需要 SELECT/INSERT/UPDATE/DELETE），当前授权: " + grants.String(),
+			})
+		}
+		result.PrivilegesOK = true
+		result.Notice = "结构已是最新，仅校验连接、版本与 DML 权限，未执行 DDL"
+		l.State.Journal(consts.ActionInstallDBTested, map[string]any{"ok": true, "serverVersion": serverVersion, "database": in.Name, "schema": schemaVersion, "ddlProbe": false})
+		return result, nil
+	}
+
 	probe := fmt.Sprintf("_gm_probe_%d", time.Now().UnixNano())
 	if _, err := db.Exec(ctx, "CREATE TABLE `"+probe+"` (id INT PRIMARY KEY) ENGINE=InnoDB"); err != nil {
-		return nil, errcode.InstallDBAuthFailed.WithDetails(map[string]string{"reason": "账号缺少建表权限"})
+		return nil, dbPrivilegeError("账号缺少建表权限（安装阶段需要迁移账号执行 DDL，或先运行 gm_cms migrate up）", err)
 	}
 	_, _ = db.Exec(ctx, "DROP TABLE `"+probe+"`")
-	l.State.Journal(consts.ActionInstallDBTested, map[string]any{"ok": true, "serverVersion": serverVersion, "database": in.Name})
-	return &DBTestResult{ServerVersion: serverVersion, Charset: charset.String(), Database: in.Name, PrivilegesOK: true}, nil
+	result.PrivilegesOK = true
+	result.DDLProbe = true
+	result.Notice = "结构未就绪，已使用可建表账号完成 DDL 探测；该账号仅用于安装，不会写入运行配置"
+	l.State.Journal(consts.ActionInstallDBTested, map[string]any{"ok": true, "serverVersion": serverVersion, "database": in.Name, "schema": schemaVersion, "ddlProbe": true})
+	return result, nil
+}
+
+// runtimeDSNFor returns the DSN persisted for the service runtime. A runtime
+// account configured through the environment/config always wins, so an install
+// performed with a migration (DDL) account can never leave those credentials in
+// install.json (D-12).
+func (l *Logic) runtimeDSNFor(installDSN string) (string, bool) {
+	if l.Cfg == nil || l.Cfg.IsSQLite() {
+		return installDSN, false
+	}
+	if strings.TrimSpace(l.Cfg.Database.Pass) == "" {
+		return installDSN, false
+	}
+	return l.Cfg.RuntimeDSN(), true
 }
 
 func versionAtLeast(version string, major, minor int) bool {
@@ -312,6 +392,24 @@ func (l *Logic) Run(ctx context.Context, sourceIP string, in InstallRunInput) (*
 		return nil, err
 	}
 
+	// D-12: when a runtime account is configured, prove it can reach the target
+	// database before any schema work runs. The wizard may use a migration
+	// account, but the service will run as this account after installation.
+	runtimeDSN, runtimeFromConfig := l.runtimeDSNFor(buildDSN(in.DB, password))
+	if runtimeFromConfig {
+		probe, probeErr := app.OpenDatabase(runtimeDSN, false)
+		if probeErr == nil {
+			probeErr = probe.PingMaster()
+			_ = probe.Close(ctx)
+		}
+		if probeErr != nil {
+			l.State.Journal("INSTALL_RUNTIME_DSN_UNREACHABLE", map[string]any{"error": probeErr.Error()})
+			return nil, errcode.InstallDBAuthFailed.WithDetails(map[string]string{
+				"reason": "运行账号（GM_DB_USER/GM_DB_PASS）无法连接目标库，安装已中止：" + probeErr.Error(),
+			})
+		}
+	}
+
 	if !l.InstallMutex().TryLock() {
 		return nil, errcode.InstallAlreadyRunning
 	}
@@ -337,7 +435,7 @@ func (l *Logic) Run(ctx context.Context, sourceIP string, in InstallRunInput) (*
 	}
 	if err := db.PingMaster(); err != nil {
 		_ = db.Close(ctx)
-		return nil, errcode.InstallDBAuthFailed
+		return nil, dbPrivilegeError("连接失败，请检查地址、账号与授权", err)
 	}
 	version, _ := db.GetValue(ctx, "SELECT VERSION()")
 	if !strings.Contains(version.String(), "MariaDB") || !versionAtLeast(version.String(), 10, 11) {
@@ -352,18 +450,18 @@ func (l *Logic) Run(ctx context.Context, sourceIP string, in InstallRunInput) (*
 	}
 
 	runner := migrations.New(db, dsn, l.Dialect)
-	// install.sh预先用迁移账号执行过 migrate up，运行账号只有 DML 权限。
+	// install.sh 预先用迁移账号执行过 migrate up，运行账号只有 DML 权限。
 	// 当 schema 已是当前版本时跳过 Up，避免 ensureTable/CREATE 触发权限错误
 	// （INSTALL_MIGRATION_FAILED）。手工安装（未预迁移）仍由 Up 建表。
 	if err := runner.Check(ctx, migrations.CurrentVersion()); err != nil {
 		if err := runner.Up(ctx, nil); err != nil {
 			rollback("migration: " + err.Error())
-			return nil, errcode.InstallMigrationFailed
+			return nil, errcode.InstallMigrationFailed.WithDetails(map[string]string{"reason": "结构迁移失败：" + err.Error()})
 		}
 	}
 	if err := seed.Run(ctx, db, l.Dialect); err != nil {
 		rollback("seed: " + err.Error())
-		return nil, errcode.InstallMigrationFailed.Wrap(err)
+		return nil, errcode.InstallMigrationFailed.WithDetails(map[string]string{"reason": "种子数据写入失败：" + err.Error()})
 	}
 	if in.Organization != nil && strings.TrimSpace(in.Organization.Name) != "" {
 		name := strings.TrimSpace(in.Organization.Name)
@@ -431,16 +529,39 @@ func (l *Logic) Run(ctx context.Context, sourceIP string, in InstallRunInput) (*
 	_ = storeDao.SetConfig(ctx, storeDao.DB, "system.version", app.Version, "install", nil)
 
 	rt := installstate.Runtime{DSN: dsn, InstallID: installID, Version: app.Version, InstalledAt: now}
+	// D-12: the service runtime must use the DML-only account from the
+	// environment/config. When the wizard used a migration account, only that
+	// input DSN is used for schema creation and is never persisted.
+	if runtimeFromConfig && runtimeDSN != dsn {
+		l.State.Journal("INSTALL_RUNTIME_DSN_FROM_CONFIG", map[string]any{"reason": "安装使用迁移账号，运行配置取自环境变量"})
+	}
+	rt.DSN = runtimeDSN
 	if err := l.State.SaveRuntime(rt); err != nil {
 		rollback("save runtime: " + err.Error())
-		return nil, errcode.InstallMigrationFailed
+		return nil, errcode.InstallMigrationFailed.WithDetails(map[string]string{"reason": "保存运行配置失败：" + err.Error()})
 	}
 	if err := l.State.WriteLock(installID, app.Version); err != nil {
 		rollback("write lock: " + err.Error())
 		return nil, errcode.InstallMigrationFailed
 	}
 	l.State.InvalidateToken()
-	l.Activate(db, installID)
+	activateDB := db
+	if runtimeFromConfig && runtimeDSN != dsn {
+		rdb, openErr := app.OpenDatabase(runtimeDSN, false)
+		if openErr == nil {
+			openErr = rdb.PingMaster()
+		}
+		if openErr != nil {
+			l.State.Journal("INSTALL_RUNTIME_DSN_OPEN_FAILED", map[string]any{"error": openErr.Error()})
+			_ = db.Close(ctx)
+			return nil, errcode.InstallDBAuthFailed.WithDetails(map[string]string{
+				"reason": "安装已完成，但运行账号切换失败，请检查 GM_DB_USER/GM_DB_PASS 授权后重启服务：" + openErr.Error(),
+			})
+		}
+		_ = db.Close(ctx)
+		activateDB = rdb
+	}
+	l.Activate(activateDB, installID)
 
 	l.Record(ctx, event(consts.ActionInstallStarted, "install", installID))
 	l.Record(ctx, event(consts.ActionInstallDBTested, "install", installID))
