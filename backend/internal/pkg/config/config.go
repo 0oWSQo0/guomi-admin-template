@@ -4,6 +4,7 @@ package config
 import (
 	"context"
 	"fmt"
+	"net"
 	"os"
 	"strings"
 	"time"
@@ -22,6 +23,8 @@ type Config struct {
 	Log      LogConfig
 	Storage  StorageConfig
 	Brand    BrandConfig
+
+	proxyNets []*net.IPNet
 }
 
 type ServerConfig struct {
@@ -31,7 +34,10 @@ type ServerConfig struct {
 	IdleTimeout  time.Duration
 	Env          string // dev | test | prod
 	TrustProxy   bool
-	TLS          TLSConfig
+	// TrustedProxies lists the CIDRs allowed to set X-Forwarded-For / X-Real-IP.
+	// Forwarding headers from any other peer are ignored.
+	TrustedProxies []string
+	TLS            TLSConfig
 }
 
 // TLSConfig enables optional direct TLS termination with client certificate
@@ -71,6 +77,9 @@ type SecurityConfig struct {
 	AllowPlaintextPassword bool
 	InstallAllowPublic     bool
 	AuditExportMaxRows     int
+	// CookieSecure controls the session cookie Secure attribute: auto | true | false.
+	// auto enables it when direct TLS is on or a trusted reverse proxy is used.
+	CookieSecure string
 	// BusinessInitEnforce blocks business APIs until the OPS-03 wizard is done.
 	BusinessInitEnforce bool
 }
@@ -148,14 +157,18 @@ func Load(path string) (*Config, error) {
 	get := func(key string, def any) *gcfgVar {
 		return &gcfgVar{v: c.MustGet(ctx, key, def)}
 	}
+	getList := func(key, def string) []string {
+		return c.MustGet(ctx, key, def).Strings()
+	}
 	cfg := &Config{
 		Server: ServerConfig{
-			Address:      get("server.address", ":8080").String(),
-			ReadTimeout:  time.Duration(get("server.readTimeoutSeconds", 15).Int()) * time.Second,
-			WriteTimeout: time.Duration(get("server.writeTimeoutSeconds", 30).Int()) * time.Second,
-			IdleTimeout:  time.Duration(get("server.idleTimeoutSeconds", 60).Int()) * time.Second,
-			Env:          strings.ToLower(get("server.env", "dev").String()),
-			TrustProxy:   get("server.trustProxy", false).Bool(),
+			Address:        get("server.address", ":8080").String(),
+			ReadTimeout:    time.Duration(get("server.readTimeoutSeconds", 15).Int()) * time.Second,
+			WriteTimeout:   time.Duration(get("server.writeTimeoutSeconds", 30).Int()) * time.Second,
+			IdleTimeout:    time.Duration(get("server.idleTimeoutSeconds", 60).Int()) * time.Second,
+			Env:            strings.ToLower(get("server.env", "dev").String()),
+			TrustProxy:     get("server.trustProxy", false).Bool(),
+			TrustedProxies: getList("server.trustedProxies", "127.0.0.1/32,::1/128"),
 			TLS: TLSConfig{
 				Enabled:      get("server.tls.enabled", false).Bool(),
 				CertFile:     get("server.tls.certFile", "").String(),
@@ -188,6 +201,7 @@ func Load(path string) (*Config, error) {
 			AllowPlaintextPassword: get("security.allowPlaintextPassword", false).Bool(),
 			InstallAllowPublic:     get("security.installAllowPublic", false).Bool(),
 			AuditExportMaxRows:     get("security.auditExportMaxRows", 10000).Int(),
+			CookieSecure:           strings.ToLower(get("security.cookieSecure", "auto").String()),
 			BusinessInitEnforce:    get("security.businessInitEnforce", true).Bool(),
 		},
 		Crypto: CryptoConfig{
@@ -302,6 +316,12 @@ func applyEnv(c *Config) {
 	setBool("GM_INSTALL_ALLOW_PUBLIC", &c.Security.InstallAllowPublic)
 	setBool("GM_CRYPTO_DEVICE_SIMULATOR", &c.Crypto.Device.Simulator)
 	setBool("GM_TLS_ENABLED", &c.Server.TLS.Enabled)
+	setBool("GM_TRUST_PROXY", &c.Server.TrustProxy)
+	setStr("GM_COOKIE_SECURE", &c.Security.CookieSecure)
+	if v := os.Getenv("GM_TRUSTED_PROXIES"); v != "" {
+		c.Server.TrustedProxies = strings.Split(v, ",")
+	}
+	c.Security.CookieSecure = strings.ToLower(c.Security.CookieSecure)
 }
 
 func (c *Config) validate() error {
@@ -385,7 +405,72 @@ func (c *Config) validate() error {
 	if strings.TrimSpace(c.Brand.File) == "" {
 		c.Brand.File = "manifest/brand.json"
 	}
+	switch c.Security.CookieSecure {
+	case "auto", "true", "false":
+	default:
+		return fmt.Errorf("security.cookieSecure must be auto/true/false, got %q", c.Security.CookieSecure)
+	}
+	if err := c.parseTrustedProxies(); err != nil {
+		return err
+	}
 	return nil
+}
+
+// parseTrustedProxies normalizes the configured proxy CIDRs. A bare IP is
+// treated as a single-host network (/32 or /128).
+func (c *Config) parseTrustedProxies() error {
+	c.proxyNets = c.proxyNets[:0]
+	for _, raw := range c.Server.TrustedProxies {
+		raw = strings.TrimSpace(raw)
+		if raw == "" {
+			continue
+		}
+		if !strings.Contains(raw, "/") {
+			if ip := net.ParseIP(raw); ip != nil && ip.To4() != nil {
+				raw += "/32"
+			} else {
+				raw += "/128"
+			}
+		}
+		_, network, err := net.ParseCIDR(raw)
+		if err != nil {
+			return fmt.Errorf("server.trustedProxies 包含非法 CIDR %q", raw)
+		}
+		c.proxyNets = append(c.proxyNets, network)
+	}
+	return nil
+}
+
+// ProxyTrusted reports whether the direct peer address belongs to a configured
+// trusted proxy network. Forwarding headers are only honoured for such peers.
+func (c *Config) ProxyTrusted(host string) bool {
+	if len(c.proxyNets) == 0 {
+		return false
+	}
+	ip := net.ParseIP(strings.Trim(host, "[]"))
+	if ip == nil {
+		return false
+	}
+	for _, n := range c.proxyNets {
+		if n.Contains(ip) {
+			return true
+		}
+	}
+	return false
+}
+
+// CookieSecureEnabled reports whether the session cookie must carry Secure.
+// auto enables it when direct TLS is on or a trusted reverse proxy terminates
+// TLS in front of the service.
+func (c *Config) CookieSecureEnabled() bool {
+	switch c.Security.CookieSecure {
+	case "true":
+		return true
+	case "false":
+		return false
+	default:
+		return c.Server.TLS.Enabled || c.Server.TrustProxy
+	}
 }
 
 // IsProd reports whether the service runs in production mode.

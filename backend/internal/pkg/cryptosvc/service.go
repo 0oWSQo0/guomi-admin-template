@@ -216,7 +216,12 @@ func (s *softService) loadOrInit() error {
 		return fmt.Errorf("create key dir: %w", err)
 	}
 	rootPath := filepath.Join(s.dir, "root.key")
+	keyPath := filepath.Join(s.dir, "keystore.json")
+	_, keystoreErr := os.Stat(keyPath)
 	root, err := os.ReadFile(rootPath)
+	if err == nil && errors.Is(keystoreErr, os.ErrNotExist) {
+		return fmt.Errorf("root key 存在但 keystore.json 缺失，拒绝重建密钥；请从备份恢复 %s", s.dir)
+	}
 	if errors.Is(err, os.ErrNotExist) {
 		root = make([]byte, 32)
 		if _, err = rand.Read(root); err != nil {
@@ -235,7 +240,6 @@ func (s *softService) loadOrInit() error {
 	kekSum := sm3.Sum(append(append([]byte{}, root...), []byte("gmcms-kek-v1")...))
 	s.kek = kekSum[:16]
 
-	keyPath := filepath.Join(s.dir, "keystore.json")
 	raw, err := os.ReadFile(keyPath)
 	if errors.Is(err, os.ErrNotExist) {
 		s.file = keyFile{Version: 1}

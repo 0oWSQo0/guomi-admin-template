@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
@@ -102,7 +103,7 @@ func serve(args []string) error {
 		return err
 	}
 	initLogger(cfg.Log.Level)
-	crypto, err := cryptosvc.New(cfg.Crypto, cfg.Server.Env)
+	crypto, err := newCrypto(cfg)
 	if err != nil {
 		return fmt.Errorf("初始化密码服务失败: %w", err)
 	}
@@ -309,7 +310,7 @@ func complianceVerify(args []string) error {
 	if err != nil {
 		return fmt.Errorf("解析证据包失败: %w", err)
 	}
-	crypto, err := cryptosvc.New(cfg.Crypto, cfg.Server.Env)
+	crypto, err := newCrypto(cfg)
 	if err != nil {
 		return err
 	}
@@ -331,7 +332,7 @@ func auditVerify(args []string) error {
 		return err
 	}
 	initLogger(cfg.Log.Level)
-	crypto, err := cryptosvc.New(cfg.Crypto, cfg.Server.Env)
+	crypto, err := newCrypto(cfg)
 	if err != nil {
 		return err
 	}
@@ -429,8 +430,55 @@ func startBackgroundJobs(ctx context.Context, l *logic.Logic, env *app.Env) {
 	}
 }
 
+// newCrypto refuses to build the password service when an installation already
+// exists but the software keystore is gone. Regenerating keys in that state
+// would silently turn previously encrypted data into undecryptable garbage.
+func newCrypto(cfg *config.Config) (cryptosvc.Service, error) {
+	if err := ensureKeyStorePresent(context.Background(), cfg); err != nil {
+		return nil, err
+	}
+	return cryptosvc.New(cfg.Crypto, cfg.Server.Env)
+}
+
+func ensureKeyStorePresent(ctx context.Context, cfg *config.Config) error {
+	if cfg.Crypto.Provider != "soft" {
+		return nil
+	}
+	keystore := filepath.Join(cfg.Crypto.KeyDir, "keystore.json")
+	if _, err := os.Stat(keystore); err == nil {
+		return nil
+	}
+	if !hasExistingInstallation(ctx, cfg) {
+		return nil
+	}
+	return fmt.Errorf("检测到已有安装或加密数据，但密钥库 %s 缺失；已拒绝启动以避免静默重建密钥。"+
+		"请从备份恢复 data/keys（root.key 与 keystore.json）后重试", keystore)
+}
+
+// hasExistingInstallation reports whether this data directory or database
+// already holds an installation, i.e. encrypted data may exist.
+func hasExistingInstallation(ctx context.Context, cfg *config.Config) bool {
+	state := installstate.New(cfg.Install.DataDir, time.Duration(cfg.Install.TokenTTLMinutes)*time.Minute, cfg.Security.InstallAllowPublic)
+	if state.Installed() {
+		return true
+	}
+	if rt, err := state.LoadRuntime(); err == nil && rt != nil {
+		return true
+	}
+	if cfg.IsSQLite() || cfg.Database.Pass == "" {
+		return false
+	}
+	db, err := app.OpenDatabase(cfg.DSN(), false)
+	if err != nil {
+		return false
+	}
+	defer db.Close(ctx)
+	v, err := db.GetValue(ctx, "SELECT COUNT(*) FROM sys_install")
+	return err == nil && v.Int() > 0
+}
+
 func openInstalledLogic(cfg *config.Config) (*app.Env, *logic.Logic, error) {
-	crypto, err := cryptosvc.New(cfg.Crypto, cfg.Server.Env)
+	crypto, err := newCrypto(cfg)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -493,7 +541,7 @@ func cryptoStatus(args []string) error {
 		return err
 	}
 	initLogger(cfg.Log.Level)
-	crypto, err := cryptosvc.New(cfg.Crypto, cfg.Server.Env)
+	crypto, err := newCrypto(cfg)
 	if err != nil {
 		return err
 	}

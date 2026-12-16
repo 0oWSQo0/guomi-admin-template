@@ -21,21 +21,29 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if result.Token != "" {
-		setSessionCookie(w, result.Token, result.ExpiresAt)
+		h.setSessionCookie(w, result.Token, result.ExpiresAt)
 	}
 	writeOK(w, r, result)
 }
 
+// sessionCookie builds the session cookie with a deployment-controlled Secure
+// flag so that TLS-terminating proxies are supported without weakening a
+// direct-TLS deployment.
+func (h *Handler) sessionCookie(token string, maxAge int) *http.Cookie {
+	return &http.Cookie{
+		Name: logic.SessionCookie, Value: token, Path: "/", HttpOnly: true,
+		Secure:   h.L.Cfg.CookieSecureEnabled(),
+		SameSite: http.SameSiteStrictMode, MaxAge: maxAge,
+	}
+}
+
 // setSessionCookie keeps login and second-factor completion consistent.
-func setSessionCookie(w http.ResponseWriter, token string, expiresAt time.Time) {
+func (h *Handler) setSessionCookie(w http.ResponseWriter, token string, expiresAt time.Time) {
 	maxAge := int(time.Until(expiresAt).Seconds())
 	if maxAge < 0 {
 		maxAge = 0
 	}
-	http.SetCookie(w, &http.Cookie{
-		Name: logic.SessionCookie, Value: token, Path: "/", HttpOnly: true,
-		SameSite: http.SameSiteStrictMode, MaxAge: maxAge,
-	})
+	http.SetCookie(w, h.sessionCookie(token, maxAge))
 }
 
 // Logout serves POST /api/v1/auth/logout.
@@ -49,10 +57,7 @@ func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, r, err)
 		return
 	}
-	http.SetCookie(w, &http.Cookie{
-		Name: logic.SessionCookie, Value: "", Path: "/", HttpOnly: true,
-		SameSite: http.SameSiteStrictMode, MaxAge: -1,
-	})
+	http.SetCookie(w, h.sessionCookie("", -1))
 	writeOK(w, r, map[string]bool{"loggedOut": true})
 }
 

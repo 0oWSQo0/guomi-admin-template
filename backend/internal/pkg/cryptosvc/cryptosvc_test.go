@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -163,6 +165,26 @@ func TestVendorDriverMissingIsExplicit(t *testing.T) {
 	}
 	if _, err := New(cfg, "test"); err == nil || !strings.Contains(err.Error(), "未注册硬件密码设备厂商驱动") {
 		t.Fatalf("expected explicit vendor-driver error, got %v", err)
+	}
+}
+
+// TestMissingKeystoreIsNotRebuilt ensures an existing root key without a
+// keystore is treated as data loss: silently rebuilding would render all
+// previously encrypted fields undecryptable.
+func TestMissingKeystoreIsNotRebuilt(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "root.key"), make([]byte, 32), 0o600); err != nil {
+		t.Fatalf("seed root key: %v", err)
+	}
+	_, err := New(config.CryptoConfig{Provider: "soft", KeyDir: dir, PasswordIter: 10000}, "test")
+	if err == nil {
+		t.Fatal("missing keystore must refuse to start instead of rebuilding keys")
+	}
+	if !strings.Contains(err.Error(), "keystore.json") {
+		t.Fatalf("expected an actionable keystore error, got %v", err)
+	}
+	if _, statErr := os.Stat(filepath.Join(dir, "keystore.json")); !os.IsNotExist(statErr) {
+		t.Fatal("keystore.json must not be recreated")
 	}
 }
 

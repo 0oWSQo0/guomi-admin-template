@@ -394,7 +394,7 @@ func (rt *Router) tracer(next http.Handler) http.Handler {
 // clientMeta records the caller address and user agent for auditing.
 func (rt *Router) clientMeta(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ip := controller.ClientIP(r, rt.env.Cfg.Server.TrustProxy)
+		ip := controller.ClientIP(r, rt.env.Cfg)
 		ua := r.UserAgent()
 		if len(ua) > 256 {
 			ua = ua[:256]

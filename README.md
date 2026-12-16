@@ -1,38 +1,110 @@
 # guomi-admin-template
 
-国密合规后台管理系统模板（Monorepo）。面向国密改造场景的后台管理系统基础模板，提供统一的认证、权限、审计与国密算法接入能力。
+国密合规后台管理系统模板（Monorepo），当前版本 **V1.0.0-RC1**。面向国密改造场景，
+提供统一的认证、权限、审计、数据保护与国密算法接入能力，并以可替换品牌与模块化
+方式承载后续业务域。
 
 ## 技术栈
 
 | 层 | 技术 |
 | --- | --- |
-| 后端 | Go |
-| 前端 | React 19 |
-| 仓库形态 | Monorepo（backend / frontend / prototype 同一仓库管理） |
+| 后端 | Go 1.26.12（`go.mod` 固定 toolchain），内置 HTTP 服务、安装器、迁移与审计工具 |
+| 前端 | React 19 + TypeScript + Vite + Tailwind CSS |
+| 数据库 | MariaDB 10.11（最低）/ 11.4（推荐）；SQLite 仅用于单机/演示 |
+| 密码服务 | SM2 / SM3 / SM4，支持软件实现与 SDF（GM/T 0018）/ PKCS#11 硬件抽象 |
+| 部署 | systemd + 可选 nginx（TLS 终止），离线包支持 amd64/arm64 |
 
 ## 目录说明
 
 ```text
 .
-├── backend/     Go 后端服务目录（占位，待初始化）
-├── frontend/    React 19 前端应用目录（占位，待初始化）
-├── prototype/   交互原型目录（占位）
-├── docs/        产品与迭代文档
-├── README.md    项目说明
-└── .gitignore   Go / Node 忽略规则
+├── backend/            Go 后端（cmd/internal/migrations/contracts/deploy）
+│   ├── cmd/server/     单一二进制入口（serve/migrate/审计与密钥工具）
+│   ├── internal/       认证、权限、审计、合规、数据保护等实现
+│   ├── migrations/     向前兼容的增量 SQL 迁移（mysql/sqlite）
+│   ├── contracts/      OpenAPI 契约
+│   └── deploy/         systemd、安装、升级/回滚、备份/恢复、nginx 配置
+├── frontend/           React 19 前端（构建产物 dist/ 打入离线包）
+├── prototype/          交互原型
+├── docs/               部署、升级、备份、发布说明、SBOM 与产品文档
+├── LICENSE             Apache-2.0
+└── CHANGELOG.md        版本变更记录
 ```
 
-## 文档
+## 快速开始（开发）
+
+```bash
+# 后端
+cd backend
+go build ./...
+go vet ./...
+go test ./...
+go run ./cmd/server serve        # 默认读取 manifest/config/config.yaml
+
+# 前端
+cd frontend
+npm ci
+npm run dev                      # http://127.0.0.1:5173
+npm run build                    # 产物 frontend/dist
+```
+
+单机 SQLite 首次启动需提供管理员口令：
+
+```bash
+GM_DB_DRIVER=sqlite GM_DB_NAME=data/gm_cms.db \
+GM_ADMIN_USER=admin GM_ADMIN_PASSWORD='<强口令>' \
+go run ./cmd/server serve
+```
+
+## 构建离线包
+
+```bash
+cd frontend && npm ci && npm run build && cd ../backend
+MARIADB_DIR=/path/to/mariadb ./deploy/build-offline.sh
+# 输出: dist/offline/gm_cms-1.0.0-RC1-linux-{amd64,arm64}.tar.gz + SHA256SUMS
+```
+
+离线包包含：后端二进制与 SHA256、前端 `dist`、`brand.json`、nginx 配置、
+systemd 单元、安装/升级/回滚/备份/恢复脚本、契约、LICENSE、文档与（可选的）
+MariaDB 介质说明。
+
+## 部署
+
+- [部署与安装指南](docs/deployment.md)：单机与 MariaDB 10.11/11.4、systemd、
+  nginx/TLS、离线安装、故障排查。
+- [升级与回滚指南](docs/upgrade-rollback.md)：只做 `migrate up`，回滚默认二进制回退，
+  禁止把破坏性 `migrate down` 作为默认回滚。
+- [备份与恢复指南](docs/backup-restore.md)：数据库、`data/keys`、上传与配置的
+  备份/恢复，以及密钥缺失时的拒绝启动策略。
+- [发布说明 V1.0.0-RC1](docs/release-notes-V1.0.0-RC1.md)、
+  [CHANGELOG](CHANGELOG.md)、[第三方声明](docs/third-party-notices.md)、
+  [SBOM](docs/sbom-V1.0.0-RC1.json)、
+  [依赖漏洞评估](docs/vulnerability-assessment-V1.0.0-RC1.md)、
+  [制品校验值](docs/artifacts-V1.0.0-RC1.sha256)。
+
+## 安全与合规要点
+
+- 口令使用 SM2 传输加密，存储为 PBKDF2-HMAC-SM3；审计链为追加写并支持 SM3 摘要
+  与 SM2 签名校验。
+- 会话 Cookie 为 HttpOnly + SameSite=Strict，`Secure` 可通过
+  `security.cookieSecure`（auto/true/false）配置。
+- 反向代理场景通过 `GM_TRUST_PROXY` 与 `GM_TRUSTED_PROXIES` 限制可信代理，
+  审计与安装来源只采信可信代理的转发头。
+- 系统已安装但 `data/keys` 缺失时拒绝启动，不会静默重建密钥。
+- 生产模式禁止 SQLite、模拟密码设备与明文口令；软件密码模块需显式豁免。
+
+## 产品文档
 
 | 文件 | 说明 |
 | --- | --- |
-| docs/国密合规后台管理系统模板-产品需求文档-V4.4.html | 产品需求文档 V4.4（网页版） |
-| docs/国密合规后台管理系统模板-产品需求文档-V4.4.pdf | 产品需求文档 V4.4（PDF 版） |
-| docs/管理系统模板-P0开发Backlog与M1迭代计划-V1.0.html | P0 开发 Backlog 与 M1 迭代计划（网页版） |
-| docs/管理系统模板-P0开发Backlog与M1迭代计划-V1.0.pdf | P0 开发 Backlog 与 M1 迭代计划（PDF 版） |
-| docs/管理系统模板-P0开发Backlog与M1迭代计划-V1.0.xlsx | P0 开发 Backlog 与 M1 迭代计划（表格版） |
-| docs/管理系统模板-P0开发Backlog-V1.0.csv | P0 开发 Backlog（CSV 版） |
+| docs/国密合规后台管理系统模板-产品需求文档-V4.5.html | 产品需求文档 V4.5（网页版） |
+| docs/国密合规后台管理系统模板-产品需求文档-V4.5.pdf | 产品需求文档 V4.5（PDF 版） |
+| docs/管理系统模板-P0开发Backlog与M1M2迭代计划-V1.1.html | P0 开发 Backlog 与迭代计划（网页版） |
+| docs/管理系统模板-P0开发Backlog与M1M2迭代计划-V1.1.pdf | P0 开发 Backlog 与迭代计划（PDF 版） |
+| docs/管理系统模板-P0开发Backlog与M1M2迭代计划-V1.1.xlsx | P0 开发 Backlog 与迭代计划（表格版） |
+| docs/管理系统模板-P0开发Backlog-V1.1.csv | P0 开发 Backlog（CSV 版） |
 
-## 当前阶段
+## 许可
 
-仓库骨架与文档归档完成，尚未实现业务代码。
+Apache License 2.0，见 [LICENSE](LICENSE)。第三方组件许可见
+[third-party-notices.md](docs/third-party-notices.md)。

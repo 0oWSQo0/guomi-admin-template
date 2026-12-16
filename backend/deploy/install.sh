@@ -1,17 +1,21 @@
 #!/usr/bin/env bash
-# 麒麟 V10 SP3 离线安装脚本（x86_64 / aarch64）。
-# 需 root 执行，且当前目录为解压后的离线包根目录。
+# 麒麟 / 通用 Linux 离线安装脚本（amd64 / arm64）。
+# 需 root 执行；可在离线包根目录或任意目录调用。
 # 用法:
 #   ./deploy/install.sh --db-pass '强口令' [--prefix /opt/gm_cms] [--db-host 127.0.0.1]
 #                       [--db-port 3306] [--db-name gm_cms] [--db-user gm_app]
-#                       [--env test] [--skip-db]
+#                       [--env test] [--skip-db] [--trust-proxy]
+#                       [--trusted-proxies 127.0.0.1/32,::1/128]
 # 说明:
 #   - 不访问网络；MariaDB 介质如随包提供，需由部署方先行安装并启动。
+#   - 安装前校验 bin/gm_cms 的 SHA256（manifest 由 build-offline.sh 生成）。
+#   - --prefix 会同步替换 systemd 单元中的路径，确保声明与真实安装目录一致。
 #   - 数据库与应用账号在此创建，随后由 Web 安装向导完成建表、种子与初始管理员。
 #   - 默认 --env test：开发/测试使用软件密码模块，符合“生产模式拒绝软实现”的口径；
-#     正式生产需等待 M2 的 HSM 接入后再使用 --env prod。
+#     正式生产需完成密码设备接入后使用 --env prod。
 set -euo pipefail
 
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PREFIX="/opt/gm_cms"
 DB_HOST="127.0.0.1"
 DB_PORT="3306"
@@ -20,6 +24,8 @@ DB_USER="gm_app"
 DB_PASS=""
 APP_ENV="test"
 SKIP_DB="false"
+TRUST_PROXY="false"
+TRUSTED_PROXIES="127.0.0.1/32,::1/128"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -31,16 +37,22 @@ while [[ $# -gt 0 ]]; do
     --db-pass) DB_PASS="$2"; shift 2 ;;
     --env) APP_ENV="$2"; shift 2 ;;
     --skip-db) SKIP_DB="true"; shift ;;
+    --trust-proxy) TRUST_PROXY="true"; shift ;;
+    --trusted-proxies) TRUSTED_PROXIES="$2"; shift 2 ;;
     *) echo "未知参数: $1" >&2; exit 1 ;;
   esac
 done
 
 [[ "$(id -u)" == "0" ]] || { echo "请使用 root 执行" >&2; exit 1; }
-[[ -f bin/gm_cms ]] || { echo "请在离线包根目录执行（缺少 bin/gm_cms）" >&2; exit 1; }
+[[ -f "$ROOT/bin/gm_cms" ]] || { echo "缺少 $ROOT/bin/gm_cms，请在离线包内执行" >&2; exit 1; }
+[[ -f "$ROOT/bin/gm_cms.sha256" ]] || { echo "缺少 $ROOT/bin/gm_cms.sha256，无法校验二进制完整性" >&2; exit 1; }
+
+echo "==> 校验二进制 SHA256"
+( cd "$ROOT" && sha256sum -c bin/gm_cms.sha256 )
 
 ARCH="$(uname -m)"
 case "$ARCH" in
-  x86_64|aarch64) ;;
+  x86_64|aarch64|amd64|arm64) ;;
   *) echo "不支持的架构: $ARCH" >&2; exit 1 ;;
 esac
 
@@ -64,12 +76,32 @@ fi
 
 echo "==> 安装到 $PREFIX"
 install -d -m 0750 -o gmcms -g gmcms "$PREFIX"
-install -d -m 0700 -o gmcms -g gmcms "$PREFIX/data"
-install -d -m 0755 -o gmcms -g gmcms "$PREFIX/bin" "$PREFIX/manifest/config" "$PREFIX/contracts"
-install -m 0755 -o gmcms -g gmcms bin/gm_cms "$PREFIX/bin/gm_cms"
-install -m 0644 manifest/config/config.example.yaml "$PREFIX/manifest/config/config.yaml"
-install -m 0644 contracts/openapi.yaml "$PREFIX/contracts/openapi.yaml"
-install -m 0644 deploy/gm_cms.service /etc/systemd/system/gm_cms.service
+install -d -m 0700 -o gmcms -g gmcms "$PREFIX/data" "$PREFIX/data/keys"
+install -d -m 0755 -o gmcms -g gmcms "$PREFIX/bin" "$PREFIX/manifest/config" "$PREFIX/contracts" \
+  "$PREFIX/frontend" "$PREFIX/deploy/nginx" "$PREFIX/docs"
+install -m 0755 -o gmcms -g gmcms "$ROOT/bin/gm_cms" "$PREFIX/bin/gm_cms"
+install -m 0644 "$ROOT/manifest/config/config.example.yaml" "$PREFIX/manifest/config/config.yaml"
+install -m 0644 "$ROOT/contracts/openapi.yaml" "$PREFIX/contracts/openapi.yaml"
+
+if [[ -f "$ROOT/manifest/brand.json" ]]; then
+  install -m 0644 "$ROOT/manifest/brand.json" "$PREFIX/manifest/brand.json"
+fi
+if [[ -f "$ROOT/LICENSE" ]]; then
+  install -m 0644 "$ROOT/LICENSE" "$PREFIX/LICENSE"
+fi
+if [[ -f "$ROOT/deploy/nginx/gm-cms.conf" ]]; then
+  install -m 0644 "$ROOT/deploy/nginx/gm-cms.conf" "$PREFIX/deploy/nginx/gm-cms.conf"
+fi
+if [[ -d "$ROOT/frontend/dist" ]]; then
+  cp -a "$ROOT/frontend/dist/." "$PREFIX/frontend/"
+fi
+if [[ -d "$ROOT/docs" ]]; then
+  cp -a "$ROOT/docs/." "$PREFIX/docs/"
+fi
+
+# systemd 单元中的路径必须与 --prefix 一致。
+sed "s|/opt/gm_cms|${PREFIX}|g" "$ROOT/deploy/gm_cms.service" > /etc/systemd/system/gm_cms.service
+chmod 0644 /etc/systemd/system/gm_cms.service
 
 if [[ -z "$DB_PASS" ]]; then
   DB_PASS="$(head -c 24 /dev/urandom | base64 | tr -d '/+=' | cut -c1-24)"
@@ -77,9 +109,10 @@ if [[ -z "$DB_PASS" ]]; then
 fi
 
 if [[ "$SKIP_DB" != "true" ]]; then
-  command -v mysql >/dev/null || { echo "缺少 mysql 客户端，无法初始化数据库；可加 --skip-db 手工建库" >&2; exit 1; }
-  echo "==> 初始化数据库与最小权限账号"
-  mysql --protocol=socket -uroot <<SQL
+  DB_CLIENT="$(command -v mariadb || command -v mysql || true)"
+  [[ -n "$DB_CLIENT" ]] || { echo "缺少 mariadb/mysql 客户端，无法初始化数据库；可加 --skip-db 手工建库" >&2; exit 1; }
+  echo "==> 初始化数据库与最小权限账号（客户端: $DB_CLIENT）"
+  "$DB_CLIENT" --protocol=socket -uroot <<SQL
 CREATE DATABASE IF NOT EXISTS \`${DB_NAME}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
 CREATE USER IF NOT EXISTS '${DB_USER}'@'${DB_HOST}' IDENTIFIED BY '${DB_PASS}';
 ALTER USER '${DB_USER}'@'${DB_HOST}' IDENTIFIED BY '${DB_PASS}';
@@ -97,6 +130,8 @@ GM_DB_USER=${DB_USER}
 GM_DB_PASS=${DB_PASS}
 GM_CRYPTO_KEY_DIR=${PREFIX}/data/keys
 GM_DATA_DIR=${PREFIX}/data
+GM_TRUST_PROXY=${TRUST_PROXY}
+GM_TRUSTED_PROXIES=${TRUSTED_PROXIES}
 ENV
 chmod 0600 /etc/gm_cms.env
 chown root:root /etc/gm_cms.env
@@ -116,5 +151,6 @@ echo "============================================================"
 echo " 部署完成。安装令牌位于: $PREFIX/data/install.token"
 echo " 安装地址: http://<服务器IP>:8080/install"
 echo " 数据库账号: $DB_USER（口令见 /etc/gm_cms.env）"
+echo " 前端静态文件: $PREFIX/frontend（nginx 示例见 $PREFIX/deploy/nginx/gm-cms.conf）"
 echo " 安装完成后请回收数据库 DDL 权限并删除安装令牌文件。"
 echo "============================================================"

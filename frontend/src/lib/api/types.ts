@@ -1,5 +1,5 @@
 /**
- * 与 backend/contracts/openapi.yaml（1.0.0-M2）及后端 DTO 对齐的类型。
+ * 与 backend/contracts/openapi.yaml（1.0.0-RC1）及后端 DTO 对齐的类型。
  * 密码告警仍由开发 mock 提供，其余 M2-S1 类型均以后端当前路由与 DTO 为准。
  */
 
@@ -341,7 +341,7 @@ export type AuditAnchor = {
 
 /* ------------------------------------------------------------------
  * M2-S1：密码服务、密钥证书、数据安全、多库与审计归档
- * backend/contracts/openapi.yaml 仍为 1.0.0-M1，以下类型按 PRD V4.5
+ * backend/contracts/openapi.yaml 仍为 1.0.0-RC1，以下类型按 PRD V4.5
  * §3.2 / §5.3 / §5.4 定义，契约补齐后按 TODO(contract) 校对字段。
  * ------------------------------------------------------------------ */
 
@@ -428,7 +428,7 @@ export type CryptoCertificate = {
   revokeReason?: string
 }
 
-/** 与 backend/contracts/openapi.yaml 1.0.0-M2 `KeyInfo` 对齐。 */
+/** 与 backend/contracts/openapi.yaml 1.0.0-RC1 `KeyInfo` 对齐。 */
 export type CryptoKeyPurpose =
   | 'field_encrypt'
   | 'config_secret'
@@ -648,7 +648,7 @@ export type AuditArchive = {
 }
 
 /* ------------------------------------------------------------------
- * M2-S2：后端 5c2769f 实际契约（contracts/openapi.yaml 1.0.0-M2）
+ * M2-S2：后端 5c2769f 实际契约（contracts/openapi.yaml 1.0.0-RC1）
  * TOTP / 数据权限 / 账户治理 / 合规自检与证据包
  * ------------------------------------------------------------------ */
 

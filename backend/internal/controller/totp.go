@@ -88,7 +88,7 @@ func (h *Handler) TOTPLogin(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, r, err)
 		return
 	}
-	setSessionCookie(w, result.Token, result.ExpiresAt)
+	h.setSessionCookie(w, result.Token, result.ExpiresAt)
 	writeOK(w, r, result)
 }
 

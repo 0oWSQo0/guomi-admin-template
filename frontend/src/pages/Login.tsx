@@ -117,7 +117,7 @@ export function LoginPage({ allowPlaintext }: { allowPlaintext: boolean }) {
           </div>
         </Reveal>
         <div className="relative flex items-center justify-between text-[11px] text-muted-foreground">
-          <span>V1.0 · M1</span>
+          <span>V1.0.0-RC1</span>
           <span className="font-mono">SM2 / SM3 / SM4</span>
         </div>
       </aside>
@@ -210,7 +210,7 @@ export function LoginPage({ allowPlaintext }: { allowPlaintext: boolean }) {
               <ShieldCheck className="size-3" />
               SM2 传输加密已启用
             </span>
-            <span className="font-mono">V1.0.0-M1</span>
+            <span className="font-mono">V1.0.0-RC1</span>
           </div>
 
           {import.meta.env.DEV && (

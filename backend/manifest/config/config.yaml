@@ -1,4 +1,4 @@
-# 国密合规后台管理系统模板 V1.0 — 服务端配置
+# 国密合规后台管理系统模板 V1.0.0-RC1 — 服务端配置
 # 生产部署位于 /opt/gm_cms/manifest/config/config.yaml，敏感值通过环境变量注入。
 server:
   address: ":8080"
@@ -6,7 +6,13 @@ server:
   writeTimeoutSeconds: 30
   idleTimeoutSeconds: 60
   env: "dev"          # dev | test | prod
+  # 反向代理场景（nginx/TLS 卸载）：仅当直连对端属于 trustedProxies 时才采信
+  # X-Forwarded-For / X-Real-IP，用于审计真实 IP 与安装来源限制。
+  # 也可用环境变量 GM_TRUST_PROXY=true 与 GM_TRUSTED_PROXIES=CIDR,...
   trustProxy: false
+  trustedProxies:
+    - "127.0.0.1/32"
+    - "::1/128"
   tls:
     enabled: false       # 生产通常由国密网关终止 TLS；启用后支持客户端证书校验
     certFile: ""
@@ -37,6 +43,9 @@ security:
   passwordHistory: 5
   allowPlaintextPassword: false   # 仅开发/测试可设为 true
   installAllowPublic: false
+  # 会话 Cookie 的 Secure 属性：auto | true | false。
+  # auto：直连 TLS 或启用可信反向代理时自动开启；纯 HTTP 内网调试可显式 false。
+  cookieSecure: "auto"
   auditExportMaxRows: 10000
   businessInitEnforce: true       # OPS-03 未完成时业务接口受限
 

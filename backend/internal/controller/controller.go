@@ -10,6 +10,7 @@ import (
 
 	"gmcms.local/server/internal/logic"
 	"gmcms.local/server/internal/pkg/authctx"
+	"gmcms.local/server/internal/pkg/config"
 	"gmcms.local/server/internal/pkg/errcode"
 	"gmcms.local/server/internal/pkg/httpx"
 )
@@ -72,10 +73,15 @@ func queryBool(r *http.Request, name string) bool {
 	return false
 }
 
-// ClientIP extracts the source address, honouring X-Forwarded-For only when the
-// deployment explicitly trusts a reverse proxy.
-func ClientIP(r *http.Request, trustProxy bool) string {
-	if trustProxy {
+// ClientIP extracts the source address. X-Forwarded-For / X-Real-IP are only
+// honoured when the direct peer is a configured trusted proxy, so a client
+// cannot spoof its address by sending the headers itself.
+func ClientIP(r *http.Request, cfg *config.Config) string {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
+	}
+	if cfg != nil && cfg.Server.TrustProxy && cfg.ProxyTrusted(host) {
 		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
 			first := strings.TrimSpace(strings.Split(xff, ",")[0])
 			if ip := net.ParseIP(first); ip != nil {
@@ -88,10 +94,6 @@ func ClientIP(r *http.Request, trustProxy bool) string {
 			}
 		}
 	}
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		return r.RemoteAddr
-	}
 	return host
 }
 
@@ -99,7 +101,7 @@ func (h *Handler) sourceIP(r *http.Request) string {
 	if meta, ok := authctx.ClientFrom(r.Context()); ok {
 		return meta.IP
 	}
-	return ClientIP(r, false)
+	return ClientIP(r, h.L.Cfg)
 }
 
 func writeOK(w http.ResponseWriter, r *http.Request, data any) {

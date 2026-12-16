@@ -1,0 +1,56 @@
+# CHANGELOG
+
+本文件记录对外可见的版本变更。版本号遵循语义化版本，预发布使用 `-RCn`。
+
+## V1.0.0-RC1（2026-12-16）
+
+V1.0 发布硬化（Release Candidate 1），修复发布验收的 9 个阻塞项。
+
+### 新增
+
+- 部署/安装文档：单机与 MariaDB 10.11/11.4、systemd、nginx/TLS、离线安装、
+  故障排查（`docs/deployment.md`）。
+- 升级/回滚脚本与文档：`deploy/upgrade.sh`、`deploy/rollback.sh`、
+  `docs/upgrade-rollback.md`；回滚默认二进制回退，明确禁止以 `migrate down`
+  作为默认回滚。
+- 备份/恢复脚本与文档：`deploy/backup.sh`、`deploy/restore.sh`、
+  `docs/backup-restore.md`。
+- 离线包补齐前端 `dist`、`brand.json`、nginx 配置、LICENSE、MariaDB 介质说明
+  与整包 SHA256 清单，保持 amd64/arm64 双架构。
+- `LICENSE`（Apache-2.0）、发布说明、第三方声明、CycloneDX SBOM 与依赖漏洞评估。
+- `GM_TRUST_PROXY`、`GM_TRUSTED_PROXIES`、`security.cookieSecure` 配置项。
+
+### 变更
+
+- 版本统一为 **V1.0.0-RC1**：后端 `app.Version`、OpenAPI、前端包与界面、
+  systemd 单元、文档。
+- `install.sh`：优先使用 `mariadb` 客户端；`--prefix` 同步替换 systemd 路径；
+  安装前校验二进制 SHA256；复制前端与品牌资产。
+- 审计真实 IP 与安装来源限制只采信可信代理：`X-Forwarded-For` / `X-Real-IP`
+  仅当直连对端命中 `server.trustedProxies` 时生效。
+- 会话 Cookie `Secure` 可配置（`auto` 时在 TLS 或可信代理下自动开启）。
+- README 更新为真实项目状态，移除占位说明。
+- 依赖安全升级：`golang.org/x/crypto`、`golang.org/x/net`、`golang.org/x/text`
+  等按漏洞评估结论升级（详见 `docs/vulnerability-assessment-V1.0.0-RC1.md`）。
+
+### 安全
+
+- 系统已安装但 `data/keys/keystore.json` 缺失时拒绝启动，不再静默重建密钥；
+  `root.key` 存在而 `keystore.json` 缺失同样拒绝。
+- 新增回归测试覆盖密钥缺失拒启动。
+
+### 已知限制
+
+- 生产模式要求硬件密码设备（SDF/PKCS#11）厂商驱动注册；驱动未到位时仅能以
+  `dev/test` 运行软件密码模块。
+- 前端为中文单语，i18n 仅预留 key。
+- 详见发布说明“剩余项”。
+
+## V1.0.0-M2
+
+M2 阶段基线：版本化密钥、审计归档与锚定、合规证据包、数据分级/脱敏、导入导出、
+布局与品牌、业务初始化向导。
+
+## V1.0.0-M1
+
+M1 阶段基线：认证、RBAC、审计链、安全基线、安装向导与单机 SQLite。
