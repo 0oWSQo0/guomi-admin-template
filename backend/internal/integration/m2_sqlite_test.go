@@ -170,8 +170,8 @@ func TestM2SQLiteProfile(t *testing.T) {
 	if err != nil {
 		t.Fatalf("schema version: %v", err)
 	}
-	if !strings.HasPrefix(version.String(), "0007") {
-		t.Fatalf("expected schema 0007, got %q", version.String())
+	if !strings.HasPrefix(version.String(), "0008") {
+		t.Fatalf("expected schema 0008, got %q", version.String())
 	}
 
 	// A role that can list users but must see masked personal information.
@@ -181,6 +181,10 @@ func TestM2SQLiteProfile(t *testing.T) {
 	role := decode[roleItem](t, roleEnv.Data)
 	h.must("PUT", fmt.Sprintf("/api/v1/roles/%d/permissions", role.ID), adminToken, map[string]any{
 		"permissions": []string{"auth:me", "auth:logout", "auth:password", "system:user:list"},
+	}, http.StatusOK)
+	// Explicitly grant row scope all; unconfigured roles now default to self.
+	h.must("PUT", fmt.Sprintf("/api/v1/roles/%d/data-scope", role.ID), adminToken, map[string]any{
+		"scope": "all",
 	}, http.StatusOK)
 
 	created := h.must("POST", "/api/v1/users", adminToken, map[string]any{
@@ -253,9 +257,10 @@ func TestM2SQLiteProfile(t *testing.T) {
 			t.Fatalf("key ledger leaks %q: %s", forbidden, rawKeys)
 		}
 	}
-	rotated := decode[m2Key](t, h.must("POST", "/api/v1/crypto/keys/field_encrypt/rotate", adminToken, nil, http.StatusCreated).Data)
-	if rotated.Version < 2 {
-		t.Fatalf("rotation did not advance the version: %+v", rotated)
+	// R-05: direct rotation is forbidden; only the dual-control flow may rotate.
+	directRotate := h.must("POST", "/api/v1/crypto/keys/field_encrypt/rotate", adminToken, nil, http.StatusForbidden)
+	if directRotate.Code != "APPROVAL_REQUIRED" {
+		t.Fatalf("direct rotation must require approval, got %s", directRotate.Code)
 	}
 	// Existing rows were written with the previous version and must still be
 	// readable after rotation.
@@ -549,17 +554,17 @@ func TestM2ContractSurface(t *testing.T) {
 			Version string `json:"version"`
 		} `json:"applied"`
 	}](t, h.must("GET", fmt.Sprintf("/api/v1/databases/%d/migrations", database.ID), token, nil, http.StatusOK).Data)
-	if migrations.SchemaVersion != "0007" || len(migrations.Applied) != 7 {
+	if migrations.SchemaVersion != "0008" || len(migrations.Applied) != 8 {
 		t.Fatalf("迁移版本查询错误: %+v", migrations)
 	}
 	h.must("DELETE", fmt.Sprintf("/api/v1/databases/%d", database.ID), token, nil, http.StatusOK)
 
-	// Key generation.
-	generated := decode[m2Key](t, h.must("POST", "/api/v1/crypto/keys", token, map[string]any{
+	// R-05: direct key generation is also a rotation and must be approved.
+	directGenerate := h.must("POST", "/api/v1/crypto/keys", token, map[string]any{
 		"purpose": "config_secret",
-	}, http.StatusCreated).Data)
-	if generated.Version < 2 {
-		t.Fatalf("密钥生成未产生新版本: %+v", generated)
+	}, http.StatusForbidden)
+	if directGenerate.Code != "APPROVAL_REQUIRED" {
+		t.Fatalf("direct key generation must require approval, got %s", directGenerate.Code)
 	}
 
 	// Certificate renewal.

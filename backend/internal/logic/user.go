@@ -325,6 +325,9 @@ func (l *Logic) UpdateUser(ctx context.Context, p *authctx.Principal, id int64, 
 	if user == nil {
 		return nil, errcode.NotFound
 	}
+	if err := l.ensureUserInScope(ctx, p, user); err != nil {
+		return nil, err
+	}
 	displayName := strings.TrimSpace(in.DisplayName)
 	if displayName == "" || len([]rune(displayName)) > 64 {
 		return nil, errcode.InvalidArgument.WithDetails(map[string]string{"displayName": "不能为空且不超过 64 字"})
@@ -383,6 +386,9 @@ func (l *Logic) SetUserStatus(ctx context.Context, p *authctx.Principal, id int6
 	if user == nil {
 		return errcode.NotFound
 	}
+	if err := l.ensureUserInScope(ctx, p, user); err != nil {
+		return err
+	}
 	if id == p.UserID && status != consts.UserActive {
 		return errcode.InvalidArgument.WithDetails(map[string]string{"status": "不能停用或锁定当前登录账号"})
 	}
@@ -425,7 +431,13 @@ type ResetPasswordInput struct {
 }
 
 // ResetPassword replaces a user's password and forces a change at next login.
-func (l *Logic) ResetPassword(ctx context.Context, id int64, in ResetPasswordInput) error {
+// ResetPassword resets an account password after SOD and data-scope checks.
+// A three-admin account may only be reset by a caller holding the same admin
+// role; cross-admin resets are rejected so nobody can take over another tier.
+func (l *Logic) ResetPassword(ctx context.Context, p *authctx.Principal, id int64, in ResetPasswordInput) error {
+	if p == nil {
+		return errcode.Unauthenticated
+	}
 	store, err := l.MustStore()
 	if err != nil {
 		return errcode.InstallRequired
@@ -436,6 +448,22 @@ func (l *Logic) ResetPassword(ctx context.Context, id int64, in ResetPasswordInp
 	}
 	if user == nil {
 		return errcode.NotFound
+	}
+	if err := l.ensureUserInScope(ctx, p, user); err != nil {
+		return err
+	}
+	roles, err := store.UserRoles(ctx, id)
+	if err != nil {
+		return errcode.Internal.Wrap(err)
+	}
+	for _, r := range roles {
+		for _, code := range consts.ThreeAdminRoles {
+			if r.Code == code && !hasRoleCode(p.Roles, code) {
+				return errcode.SodViolation.WithDetails(map[string]string{
+					"reason": "跨三员口令重置被禁止，请由同角色管理员在双人见证下处理",
+				})
+			}
+		}
 	}
 	plain, err := l.decodeSecret(in.PasswordCipher, in.Password, "password")
 	if err != nil {
@@ -494,6 +522,9 @@ func (l *Logic) AssignRoles(ctx context.Context, p *authctx.Principal, id int64,
 	}
 	if user == nil {
 		return errcode.NotFound
+	}
+	if err := l.ensureUserInScope(ctx, p, user); err != nil {
+		return err
 	}
 	roles, err := l.validateRoleSelection(ctx, roleIDs)
 	if err != nil {

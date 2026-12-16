@@ -142,11 +142,16 @@ func (l *Logic) resolveDataScope(ctx context.Context, p *authctx.Principal) (*da
 			anySelf = true
 		}
 	}
-	if !anyConfigured || anyAll {
+	if !anyConfigured {
+		// Secure default: an unconfigured role may only touch its own user. Built-in
+		// administrator roles receive an explicit "all" row during seeding.
+		view.Scope = DataScopeSelf
+		view.SelfUserID = p.UserID
+		view.Sources = append(view.Sources, "default:self")
+		return &dao.ScopeFilter{SelfUserID: p.UserID}, view, nil
+	}
+	if anyAll {
 		view.Scope, view.All = DataScopeAll, true
-		if !anyConfigured {
-			view.Sources = append(view.Sources, "default:all")
-		}
 		return &dao.ScopeFilter{All: true}, view, nil
 	}
 	for id := range deptSet {
@@ -306,6 +311,26 @@ func (l *Logic) scopeAllowsUser(ctx context.Context, p *authctx.Principal, user 
 		}
 	}
 	return false, nil
+}
+
+// ensureUserInScope rejects object-level writes outside the caller's data
+// range before any mutation happens.
+func (l *Logic) ensureUserInScope(ctx context.Context, p *authctx.Principal, user *entity.User) error {
+	if p == nil {
+		return errcode.Unauthenticated
+	}
+	allowed, err := l.scopeAllowsUser(ctx, p, user)
+	if err != nil {
+		return err
+	}
+	if allowed {
+		return nil
+	}
+	ev := failed(consts.ActionAccessDenied, "user", idStr(user.ID))
+	ev.RiskLevel = consts.RiskMedium
+	ev.Detail = map[string]any{"reason": "data_scope", "userId": user.ID, "actor": p.Username}
+	l.record(ctx, ev)
+	return errcode.PermissionDenied.WithDetails(map[string]string{"reason": "目标用户不在当前数据权限范围内"})
 }
 
 // RelationView is the authorization relation of one role.

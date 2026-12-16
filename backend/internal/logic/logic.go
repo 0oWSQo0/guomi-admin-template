@@ -123,12 +123,27 @@ func (l *Logic) effectiveRoleIDs(ctx context.Context, roles []entity.Role) ([]in
 			if err != nil {
 				return nil, err
 			}
-			if parent != nil && parent.Status == consts.StatusActive {
+			// Defence in depth for legacy rows: a custom role must never inherit
+			// the super administrator or a three-admin role.
+			if parent != nil && parent.Status == consts.StatusActive && !privilegedAncestor(parent.Code) {
 				queue = append(queue, *parent)
 			}
 		}
 	}
 	return out, nil
+}
+
+// privilegedAncestor reports roles that must not be inherited as a parent.
+func privilegedAncestor(code string) bool {
+	if code == consts.RoleSuperAdmin {
+		return true
+	}
+	for _, c := range consts.ThreeAdminRoles {
+		if code == c {
+			return true
+		}
+	}
+	return false
 }
 
 // PermissionsForUser unions permissions across all effective roles.

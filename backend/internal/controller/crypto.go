@@ -31,18 +31,12 @@ func (h *Handler) ListCryptoKeys(w http.ResponseWriter, r *http.Request) {
 }
 
 // RotateCryptoKey serves POST /api/v1/crypto/keys/{purpose}/rotate.
+// R-05: direct rotation is disabled; callers must create and have another
+// operator approve /api/v1/crypto/key-rotations.
 func (h *Handler) RotateCryptoKey(w http.ResponseWriter, r *http.Request) {
-	p, err := h.principal(r)
-	if err != nil {
-		httpx.Error(w, r, err)
-		return
-	}
-	info, err := h.L.RotateKey(h.ctx(r), r.PathValue("purpose"), p.Username)
-	if err != nil {
-		httpx.Error(w, r, err)
-		return
-	}
-	httpx.Created(w, r, info)
+	httpx.Error(w, r, errcode.ApprovalRequired.WithDetails(map[string]string{
+		"reason": "请调用 POST /api/v1/crypto/key-rotations 发起申请，由另一名复核人批准",
+	}))
 }
 
 // ArchiveCryptoKey serves POST /api/v1/crypto/keys/{purpose}/{version}/archive.

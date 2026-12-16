@@ -89,6 +89,7 @@ var (
 	FileTypeRejected     = &Error{Code: "FILE_TYPE_REJECTED", Message: "文件类型不在白名单内或属于可执行文件", Status: http.StatusBadRequest}
 	FileTooLarge         = &Error{Code: "FILE_TOO_LARGE", Message: "文件超过大小限制", Status: http.StatusRequestEntityTooLarge}
 	DictionaryInUse      = &Error{Code: "DICTIONARY_IN_USE", Message: "内置字典不可删除", Status: http.StatusConflict}
+	ApprovalRequired     = &Error{Code: "APPROVAL_REQUIRED", Message: "该操作必须走双人申请/审批流，禁止单人直连执行", Status: http.StatusForbidden}
 )
 
 // From converts any error into an API error, defaulting to internal.

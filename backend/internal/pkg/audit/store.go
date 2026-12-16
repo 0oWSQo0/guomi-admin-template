@@ -139,6 +139,26 @@ func (s *Store) Append(ctx context.Context, e Event) (*entity.AuditEvent, error)
 			seq, hash, time.Now().UTC()); err != nil {
 			return err
 		}
+		// R-03: an independently signed head is written with every event. Even
+		// if the newest event is deleted and chain_state is rewritten, verify
+		// still sees a signed seq/hash that no longer matches.
+		headSig, err := s.crypto.Sign(cryptosvc.PurposeAuditSign, []byte(fmt.Sprintf("%d:%s", seq, hash)))
+		if err != nil {
+			return err
+		}
+		headPub, err := s.crypto.SignPublicKey(cryptosvc.PurposeAuditSign)
+		if err != nil {
+			return err
+		}
+		headClause := s.dialect.UpsertClause([]string{"id"},
+			[]string{"last_seq", "last_hash", "signature", "public_key", "algorithm", "updated_at"})
+		if _, err := tx.Ctx(ctx).Exec(`INSERT INTO sys_audit_head
+			(id, last_seq, last_hash, signature, public_key, algorithm, updated_at)
+			VALUES (1, ?, ?, ?, ?, 'SM2-SM3', ?)`+headClause,
+			seq, hash, base64.StdEncoding.EncodeToString(headSig),
+			base64.StdEncoding.EncodeToString(headPub), time.Now().UTC()); err != nil {
+			return err
+		}
 		saved = entity.AuditEvent{
 			Seq: seq, EventID: eventID, OccurredAt: occurred, ActorID: e.ActorID, ActorName: e.ActorName,
 			ActorRoles: roles, Action: e.Action, TargetType: e.TargetType, TargetID: e.TargetID, Result: e.Result,
@@ -278,6 +298,8 @@ type VerifyResult struct {
 	ToSeq          int64    `json:"toSeq"`
 	BrokenSeq      int64    `json:"brokenSeq,omitempty"`
 	Reason         string   `json:"reason,omitempty"`
+	HeadChecked    bool     `json:"headChecked"`
+	HeadSeq        int64    `json:"headSeq,omitempty"`
 	AnchorsChecked int      `json:"anchorsChecked"`
 	AnchorsValid   int      `json:"anchorsValid"`
 	AnchorErrors   []string `json:"anchorErrors,omitempty"`
@@ -308,8 +330,48 @@ func (s *Store) Verify(ctx context.Context, fromSeq, toSeq int64) (*VerifyResult
 	if toSeq < fromSeq {
 		return res, nil
 	}
+	// R-03: validate the signed chain head before trusting the visible tail.
+	var head struct {
+		LastSeq   int64  `orm:"last_seq"`
+		LastHash  string `orm:"last_hash"`
+		Signature string `orm:"signature"`
+		PublicKey string `orm:"public_key"`
+	}
+	headErr := s.db.GetScan(ctx, &head, `SELECT last_seq, last_hash, signature, public_key FROM sys_audit_head WHERE id = 1`)
+	globalLast, err := s.lastSeq(ctx)
+	if err != nil {
+		return nil, err
+	}
+	headExists := headErr == nil && head.LastSeq > 0
+	if headExists {
+		res.HeadChecked = true
+		res.HeadSeq = head.LastSeq
+		sig, sigErr := base64.StdEncoding.DecodeString(head.Signature)
+		pub, pubErr := base64.StdEncoding.DecodeString(head.PublicKey)
+		if sigErr != nil || pubErr != nil ||
+			!cryptosvc.VerifyWithPublicKey(pub, []byte(fmt.Sprintf("%d:%s", head.LastSeq, head.LastHash)), sig) {
+			res.Valid = false
+			res.Reason = "签名链头校验失败（疑似被替换）"
+			return res, nil
+		}
+		if head.LastSeq != globalLast {
+			res.Valid = false
+			res.Reason = fmt.Sprintf("签名链头计数 %d 与链状态 %d 不一致（疑似尾部截断）", head.LastSeq, globalLast)
+			return res, nil
+		}
+		actual := s.prevHashBefore(ctx, head.LastSeq)
+		if actual == "" || actual != head.LastHash {
+			res.Valid = false
+			res.Reason = "签名链头哈希与链尾记录不一致（疑似尾部截断）"
+			return res, nil
+		}
+	} else if globalLast > 0 {
+		res.Valid = false
+		res.Reason = "缺少签名链头，无法证明链尾完整性"
+		return res, nil
+	}
 	var events []entity.AuditEvent
-	err := s.db.GetScan(ctx, &events, auditColumns+` FROM sys_audit_event WHERE seq >= ? AND seq <= ? ORDER BY seq ASC`, fromSeq, toSeq)
+	err = s.db.GetScan(ctx, &events, auditColumns+` FROM sys_audit_event WHERE seq >= ? AND seq <= ? ORDER BY seq ASC`, fromSeq, toSeq)
 	if err != nil {
 		return nil, err
 	}

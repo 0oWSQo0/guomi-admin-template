@@ -114,6 +114,11 @@ func (h *Handler) SetUserStatus(w http.ResponseWriter, r *http.Request) {
 
 // ResetPassword serves POST /api/v1/users/{id}/reset-password.
 func (h *Handler) ResetPassword(w http.ResponseWriter, r *http.Request) {
+	p, err := h.principal(r)
+	if err != nil {
+		httpx.Error(w, r, err)
+		return
+	}
 	id, err := pathInt64(r, "id")
 	if err != nil {
 		httpx.Error(w, r, err)
@@ -124,11 +129,11 @@ func (h *Handler) ResetPassword(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, r, err)
 		return
 	}
-	if err := h.L.ResetPassword(h.ctx(r), id, body); err != nil {
+	if err := h.L.ResetPassword(h.ctx(r), p, id, body); err != nil {
 		httpx.Error(w, r, err)
 		return
 	}
-	writeOK(w, r, map[string]bool{"reset": true})
+	writeOK(w, r, map[string]bool{"reset": true, "mustChange": true})
 }
 
 // AssignRoles serves PUT /api/v1/users/{id}/roles.

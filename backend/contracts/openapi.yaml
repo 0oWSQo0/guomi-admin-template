@@ -692,7 +692,7 @@ paths:
         "200": {description: OK}
   /api/v1/users/{id}/reset-password:
     post:
-      summary: 重置用户口令（强制下次改密）
+      summary: 重置用户口令（强制改密；跨三员角色禁止，不返回口令明文）
       parameters:
         - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
       requestBody:
@@ -1018,7 +1018,7 @@ paths:
         "200": {description: OK}
   /api/v1/crypto/keys:
     post:
-      summary: 生成并激活新的密钥版本（需要复核时走 key-rotations）
+      summary: 直连生成已关闭，必须走 key-rotations 双人审批
       requestBody:
         required: true
         content:
@@ -1029,18 +1029,18 @@ paths:
               properties:
                 purpose: {type: string}
       responses:
-        "201": {description: OK}
+        "403": {description: APPROVAL_REQUIRED，请改走申请/审批流}
     get:
       summary: 密钥台账（仅元数据，绝无密钥值）
       responses:
         "200": {description: OK}
   /api/v1/crypto/keys/{purpose}/rotate:
     post:
-      summary: 轮换密钥
+      summary: 直连轮换已关闭，必须走 key-rotations 双人审批
       parameters:
         - {name: purpose, in: path, required: true, schema: {type: string}}
       responses:
-        "201": {description: OK}
+        "403": {description: APPROVAL_REQUIRED，请改走申请/审批流}
   /api/v1/crypto/keys/{purpose}/{version}/archive:
     post:
       summary: 归档历史密钥版本

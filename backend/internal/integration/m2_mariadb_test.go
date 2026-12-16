@@ -60,6 +60,9 @@ func TestM2MariaDBSecurity(t *testing.T) {
 	h.must("PUT", fmt.Sprintf("/api/v1/roles/%d/permissions", role.ID), adminToken, map[string]any{
 		"permissions": []string{"auth:me", "auth:logout", "auth:password", "system:user:list"},
 	}, 200)
+	h.must("PUT", fmt.Sprintf("/api/v1/roles/%d/data-scope", role.ID), adminToken, map[string]any{
+		"scope": "all",
+	}, 200)
 	h.must("POST", "/api/v1/users", adminToken, map[string]any{
 		"username": "piiuser", "displayName": "张三", "email": "Pii@Example.com", "phone": "138-0013-8000",
 		"password": "Gm#Pii2026User", "roleIds": []int64{role.ID},
@@ -103,14 +106,14 @@ func TestM2MariaDBSecurity(t *testing.T) {
 		t.Fatalf("其他用户应脱敏: %+v", listed.Items)
 	}
 
-	// Key ledger and rotation.
-	rotated := decode[m2Key](t, h.must("POST", "/api/v1/crypto/keys/field_encrypt/rotate", adminToken, nil, 201).Data)
-	if rotated.Version < 2 {
-		t.Fatalf("轮换未推进版本: %+v", rotated)
+	// R-05: direct rotation must be refused; approval flow is tested on SQLite.
+	direct := h.must("POST", "/api/v1/crypto/keys/field_encrypt/rotate", adminToken, nil, 403)
+	if direct.Code != "APPROVAL_REQUIRED" {
+		t.Fatalf("直连轮换必须要求审批: %s", direct.Code)
 	}
 	again := decode[m2UserList](t, h.must("GET", "/api/v1/users?keyword=13800138000", adminToken, nil, 200).Data)
 	if again.Total != 1 {
-		t.Fatalf("轮换后旧密文必须仍可解密: %+v", again)
+		t.Fatalf("旧密文必须仍可解密: %+v", again)
 	}
 
 	// Dual certificates and revocation.

@@ -109,6 +109,9 @@ func (l *Logic) CreateRole(ctx context.Context, in RoleInput) (*RoleView, error)
 		if parent == nil {
 			return nil, errcode.InvalidArgument.WithDetails(map[string]string{"parentId": "父角色不存在"})
 		}
+		if privilegedAncestor(parent.Code) {
+			return nil, errcode.InvalidArgument.WithDetails(map[string]string{"parentId": "父角色不能是超级管理员或三员角色"})
+		}
 	}
 	now := Now()
 	role := &entity.Role{
@@ -164,6 +167,9 @@ func (l *Logic) UpdateRole(ctx context.Context, id int64, in RoleInput) (*RoleVi
 			}
 			if parent == nil {
 				return nil, errcode.InvalidArgument.WithDetails(map[string]string{"parentId": "父角色不存在"})
+			}
+			if privilegedAncestor(parent.Code) {
+				return nil, errcode.InvalidArgument.WithDetails(map[string]string{"parentId": "父角色链不能包含超级管理员或三员角色"})
 			}
 			cursor = parent.ParentID
 		}

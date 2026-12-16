@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"gmcms.local/server/internal/logic"
+	"gmcms.local/server/internal/pkg/errcode"
 	"gmcms.local/server/internal/pkg/httpx"
 )
 
@@ -399,25 +400,11 @@ func (h *Handler) DatabaseMigrations(w http.ResponseWriter, r *http.Request) {
 }
 
 // GenerateCryptoKey serves POST /api/v1/crypto/keys.
+// R-05: key generation is a rotation and must use the dual-control flow.
 func (h *Handler) GenerateCryptoKey(w http.ResponseWriter, r *http.Request) {
-	p, err := h.principal(r)
-	if err != nil {
-		httpx.Error(w, r, err)
-		return
-	}
-	var body struct {
-		Purpose string `json:"purpose"`
-	}
-	if err := httpx.DecodeJSON(r, &body); err != nil {
-		httpx.Error(w, r, err)
-		return
-	}
-	info, err := h.L.GenerateKey(h.ctx(r), p, body.Purpose)
-	if err != nil {
-		httpx.Error(w, r, err)
-		return
-	}
-	httpx.Created(w, r, info)
+	httpx.Error(w, r, errcode.ApprovalRequired.WithDetails(map[string]string{
+		"reason": "请调用 POST /api/v1/crypto/key-rotations 发起申请，由另一名复核人批准",
+	}))
 }
 
 // RenewCertificate serves POST /api/v1/crypto/certificates/{id}/renew.

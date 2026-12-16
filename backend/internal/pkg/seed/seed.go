@@ -11,6 +11,7 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 
 	"gmcms.local/server/internal/pkg/baseline"
+	"gmcms.local/server/internal/pkg/consts"
 	"gmcms.local/server/internal/pkg/dialect"
 )
 
@@ -447,6 +448,35 @@ func Run(ctx context.Context, db gdb.DB, d dialect.Dialect) error {
 			if _, err := db.Exec(ctx, "INSERT INTO sys_role_menu (role_id, menu_id) VALUES (?, ?)", rid, mid); err != nil {
 				return err
 			}
+		}
+	}
+
+	// Secure-by-default row scope: administrator roles are explicitly "all";
+	// business users only see themselves. Existing administrator tuning is kept.
+	dataScopes := []struct {
+		Code, Scope string
+	}{
+		{consts.RoleSuperAdmin, "all"},
+		{consts.RoleSysAdmin, "all"},
+		{consts.RoleSecAdmin, "all"},
+		{consts.RoleAudAdmin, "all"},
+		{consts.RoleBizUser, "self"},
+	}
+	for _, ds := range dataScopes {
+		rid := roleID[ds.Code]
+		if rid == 0 {
+			continue
+		}
+		exists, err := db.GetValue(ctx, "SELECT COUNT(*) FROM sys_role_data_scope WHERE role_id = ?", rid)
+		if err != nil {
+			return err
+		}
+		if exists.Int() > 0 {
+			continue
+		}
+		if _, err := db.Exec(ctx, `INSERT INTO sys_role_data_scope (role_id, scope, custom_dept_ids, updated_by, updated_at)
+			VALUES (?, ?, '', 'seed', ?)`, rid, ds.Scope, now); err != nil {
+			return fmt.Errorf("seed data scope %s: %w", ds.Code, err)
 		}
 	}
 
