@@ -1,0 +1,24 @@
+编号,检查项,方法/命令,结果,关键证据
+W01,tag 指向,git rev-parse v1.0.3^{commit},PASS,v1.0.3（annotated 16670178…）→ 1e87c04df1ee0dbf5b9e13119b798f1422710c1e
+W02,main HEAD,git rev-parse origin/main,PASS,1e87c04df1ee0dbf5b9e13119b798f1422710c1e
+W03,后端版本,app.Version / 包内 gm_cms version,PASS,1.0.3；gm_cms 1.0.3 (schema 0009)
+W04,契约版本,openapi info / CONTRACT_VERSION,PASS,info.version=1.0.3、title=…API（V1.0.3）、CONTRACT_VERSION="1.0.3"
+W05,前端/种子/系统版本,package.json+lock / seed.go / systemd / Dockerfile,PASS,均 1.0.3（Nav.tsx、Login.tsx、mock data 同步）
+W06,四种包名,artifacts 清单与构建产物,PASS,gm_cms-1.0.3-linux-{amd64,arm64}.tar.gz 与 …-full.tar.gz 各两份清单一致
+W07,变更文件范围,git diff --name-status v1.0.2 v1.0.3,PASS,35 文件：文档15+发布材料7+脚本/版本串+package scripts+契约版本3行
+W08,无业务逻辑变更,.go 变更行数 / 目录检查,PASS,仅 env.go、seed.go 各 1 行版本常量；controller/dao/logic/router/model/migrations 零改动
+W09,无路由与契约语义变更,openapi 解析,PASS,paths 128 / ops 169 / schemas 181 与 V1.0.2 相同；x-reserved 仍 10 个；openapi 仅 3 行版本串
+W10,前端逻辑无变更,git diff frontend/src,PASS,仅 Nav.tsx、Login.tsx 版本显示与 types.ts 注释、生成物版本/哈希
+W11,audit:ci 通过,npm ci + npm run audit:ci,PASS,exit 0，found 0 vulnerabilities
+W12,门禁阻断有效,临时工程安装 lodash@4.17.15 后执行同一脚本,PASS,exit 1，1 high severity vulnerability（GHSA-xxjr-mmjv-4gpg）
+W13,精简包哈希 1,两次构建 + sha256sum,PASS,amd64 00f94ac000…（两次相同，与 artifacts-V1.0.3.sha256 一致）
+W14,精简包哈希 2,同上,PASS,arm64 832570aafb…（两次相同，与 artifacts-V1.0.3.sha256 一致）
+W15,精简包内容与自校验,解包检查,PASS,frontend 74 文件；deploy/mariadb 仅 README.md+init.sql；包根 SHA256SUMS 通过
+W16,完整包构建机制,MARIADB_DIR + PKG_SUFFIX=-full,PASS,产出 …-full.tar.gz；arm64 收集 rpm tar；包内 deploy/mariadb/SHA256SUMS 生成
+W17,完整包含 4 个 MariaDB 介质,解包检查,PASS,amd64-full: 11.4.14/10.11.20 x86_64 bintar；arm64-full: 11.4.14/10.11.20 rhel-8-aarch64-rpms.tar（合计 4）
+W18,完整包包内校验,sha256sum -c,PASS,两包包根 SHA256SUMS 与 deploy/mariadb/SHA256SUMS 均通过；frontend 各 74 文件
+W19,介质哈希溯源,MariaDB 官方 REST API,PASS,11.4.14 x86_64 6fa13ea1…、10.11.20 x86_64 3e28539f… 与 deploy/mariadb/SHA256SUMS 一致
+W20,完整包整体哈希复现,使用真实介质重建,未复核,本沙箱 archive.mariadb.org 约 27KB/s、arm64 RPM 无公开直链，无法获取 360MB 级介质
+W21,精简包两次构建一致,cmp,PASS,amd64/arm64 均 IDENTICAL
+W22,完整包两次构建一致,cmp（同一占位介质输入）,PASS,amd64/arm64 均 IDENTICAL（哈希 93cf9b52…/06493569…，不与发布值比较）
+W23,文档一致性,CHANGELOG/发布说明/deployment/mariadb README,PASS,精简/完整包定义、介质版本、审计门禁口径一致
