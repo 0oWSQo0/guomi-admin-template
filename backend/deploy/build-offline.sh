@@ -2,8 +2,12 @@
 # 构建 V1.0.2 离线部署包（amd64 / arm64）。
 # 用法: ./deploy/build-offline.sh
 # 可选环境变量:
-#   MARIADB_DIR  存放 MariaDB 10.11/11.4 systemd tar.gz 的目录；提供后一并打入离线包
+#   MARIADB_DIR  存放 MariaDB 10.11/11.4 介质的目录；提供后一并打入离线包（完整包）
+#                amd64: mariadb-*-linux-systemd-x86_64.tar.gz
+#                arm64: mariadb-*-linux-systemd-aarch64.tar.gz 或
+#                       mariadb-*-rhel-8-aarch64-rpms.tar（官方 ARM64 RPM 包集合）
 #   DIST         输出目录，默认 dist/offline
+#   PKG_SUFFIX   包名后缀，完整包建议设为 -full，例如 gm_cms-1.0.2-linux-amd64-full.tar.gz
 #   FRONTEND_DIST 前端构建产物目录，默认 ../frontend/dist
 # 前置条件:
 #   - Go 工具链可用；
@@ -18,6 +22,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 REPO="$(cd "$ROOT/.." && pwd)"
 VERSION="$(cd "$ROOT" && go run ./cmd/server version | awk '{print $2}')"
 DIST="${DIST:-$ROOT/dist/offline}"
+SUFFIX="${PKG_SUFFIX:-}"
 FRONTEND_DIST="${FRONTEND_DIST:-$REPO/frontend/dist}"
 cd "$ROOT"
 
@@ -35,7 +40,7 @@ rm -rf "$DIST"
 mkdir -p "$DIST"
 
 for arch in amd64 arm64; do
-  name="gm_cms-${VERSION}-linux-${arch}"
+  name="gm_cms-${VERSION}-linux-${arch}${SUFFIX}"
   out="$DIST/$name"
   mkdir -p "$out"/{bin,manifest/config,deploy/mariadb,deploy/nginx,contracts,docs,frontend}
   echo "==> 构建 $name"
@@ -66,7 +71,9 @@ for arch in amd64 arm64; do
       amd64) files=( "$MARIADB_DIR"/mariadb-11.4.*-linux-systemd-x86_64.tar.gz \
                      "$MARIADB_DIR"/mariadb-10.11.*-linux-systemd-x86_64.tar.gz ) ;;
       arm64) files=( "$MARIADB_DIR"/mariadb-11.4.*-linux-systemd-aarch64.tar.gz \
-                     "$MARIADB_DIR"/mariadb-10.11.*-linux-systemd-aarch64.tar.gz ) ;;
+                     "$MARIADB_DIR"/mariadb-10.11.*-linux-systemd-aarch64.tar.gz \
+                     "$MARIADB_DIR"/mariadb-11.4.*-rhel-8-aarch64-rpms.tar \
+                     "$MARIADB_DIR"/mariadb-10.11.*-rhel-8-aarch64-rpms.tar ) ;;
     esac
     shopt -u nullglob
     if (( ${#files[@]} == 0 )); then
@@ -81,7 +88,7 @@ for arch in amd64 arm64; do
   (
     cd "$out/deploy/mariadb"
     shopt -s nullglob
-    media=( ./*.tar.gz )
+    media=( ./*.tar.gz ./*.tar )
     shopt -u nullglob
     if (( ${#media[@]} > 0 )); then sha256sum "${media[@]}" > SHA256SUMS; fi
   )

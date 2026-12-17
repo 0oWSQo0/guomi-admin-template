@@ -21,6 +21,9 @@
 - 版本统一为 **1.0.2**（后端、OpenAPI、契约生成文件、前端包/UI、systemd、
   配置、脚本与文档）。
 - 更新 CHANGELOG、发布说明、SBOM、漏洞评估与 amd64/arm64 离线包。
+- 新增含 MariaDB 11.4.14 / 10.11.20 介质的完整离线包
+  （`gm_cms-1.0.2-linux-<arch>-full.tar.gz`）：amd64 为官方 bintar，arm64 为
+  官方 `rhel-8-aarch64-rpms.tar` RPM 集合；精简包与已发布制品不变。
 
 ## V1.0.1（2026-12-16）
 

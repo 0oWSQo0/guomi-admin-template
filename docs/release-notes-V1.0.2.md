@@ -53,6 +53,19 @@
 | `SHA256SUMS` | 两个离线包的 SHA256 清单 |
 | `docs/artifacts-V1.0.2.sha256` | 仓库内同步的校验清单 |
 
+完整离线包（含 MariaDB 介质，与精简包并行发布，不覆盖上述制品）：
+
+| 制品 | 说明 |
+| --- | --- |
+| `gm_cms-1.0.2-linux-amd64-full.tar.gz` | amd64 完整包（含 MariaDB 11.4.14 / 10.11.20 bintar） |
+| `gm_cms-1.0.2-linux-arm64-full.tar.gz` | arm64 完整包（含 MariaDB 11.4.14 / 10.11.20 官方 RPM 集合） |
+| `docs/artifacts-V1.0.2-full.sha256` | 完整包 SHA256 校验清单 |
+
+介质版本：MariaDB **11.4.14** / **10.11.20**；amd64 使用官方
+`linux-systemd-x86_64` 二进制包，arm64 使用官方 `rhel-8-aarch64-rpms.tar`
+RPM 集合（上游不发布 aarch64 通用 bintar）。介质版本、放置路径与精简包/
+完整包差异见 `deploy/mariadb/README.md`。
+
 ```bash
 sha256sum -c SHA256SUMS
 ```
@@ -66,7 +79,8 @@ sha256sum -c SHA256SUMS
 | 前端 `npm run build` | 通过，74 个文件 |
 | 契约生成器二次执行 | 零 diff |
 | 离线包整包/包内 `sha256sum -c` | 通过 |
-| 两次构建哈希比对 | 完全一致 |
+| 完整包整包/包内 `sha256sum -c`（含介质） | 通过 |
+| 两次构建哈希比对（精简包/完整包） | 完全一致 |
 | 二进制版本 | `gm_cms 1.0.2 (schema 0009)` |
 
 ## 4. 兼容性与升级

@@ -3,19 +3,51 @@
 应用最低支持 **MariaDB 10.11**，推荐 **11.4 LTS**。安装向导会校验
 `SELECT VERSION()` 包含 `MariaDB` 且版本 ≥ 10.11，否则拒绝安装。
 
-## 离线介质命名
+## 离线包形态与介质版本
 
-构建离线包时通过 `MARIADB_DIR` 指定介质目录；脚本会收集下列文件并生成
-`deploy/mariadb/SHA256SUMS`：
+离线包分两种形态：
+
+| 形态 | 包名 | 内容 | 适用场景 |
+| --- | --- | --- | --- |
+| 精简包（默认） | `gm_cms-<版本>-linux-<arch>.tar.gz` | 二进制、前端、契约与文档，**不含**数据库介质 | 目标机可自行安装 MariaDB，或已有内网仓库 |
+| 完整包 | `gm_cms-<版本>-linux-<arch>-full.tar.gz` | 在精简包基础上增加 `deploy/mariadb/` 下的官方介质与 `SHA256SUMS` | 完全离线、无内网仓库 |
+
+V1.0.2 完整包使用的介质版本：
+
+| 架构 | MariaDB 11.4 | MariaDB 10.11 | 文件形态 |
+| --- | --- | --- | --- |
+| x86_64 / amd64 | 11.4.14 | 10.11.20 | 官方 `linux-systemd-x86_64` 二进制包（`.tar.gz`） |
+| aarch64 / arm64 | 11.4.14 | 10.11.20 | 官方 `rhel-8-aarch64-rpms.tar` RPM 包集合（适配麒麟 V10 SP3 aarch64 等 EL8 兼容系统） |
+
+> MariaDB 上游只发布 x86_64 的通用 `linux-systemd` 二进制包，不提供 aarch64
+> 通用 tar.gz；arm64 因此使用官方发布的 RPM 包集合
+> `mariadb-<version>-rhel-8-aarch64-rpms.tar`（dlm.mariadb.com），x86_64 仍为
+> 官方 bintar。x86_64 bintar 的 SHA256 与 MariaDB 下载 REST API 一致；RPM
+> 集合官方未发布校验值，按官方文件大小与 tar 完整性核验后登记到 `SHA256SUMS`。
+
+## 介质放置与构建
+
+构建机把介质统一放在 `backend/dist/mariadb-media/`（该目录被 `.gitignore`
+忽略，不入库）；仓库内 `deploy/mariadb/SHA256SUMS` 登记构建所用介质的
+SHA256（bintar 与官方 API 一致，RPM 集合为本地核验值）：
+
+```bash
+cd backend
+sha256sum -c deploy/mariadb/SHA256SUMS --ignore-missing
+
+MARIADB_DIR="$PWD/dist/mariadb-media" \
+PKG_SUFFIX=-full DIST="$PWD/dist/offline-full" \
+  ./deploy/build-offline.sh
+```
+
+脚本按架构收集下列文件并生成包内 `deploy/mariadb/SHA256SUMS`：
 
 | 架构 | 文件名模式 |
 | --- | --- |
-| x86_64 / amd64 | `mariadb-11.4.*-linux-systemd-x86_64.tar.gz` 或 `mariadb-10.11.*-linux-systemd-x86_64.tar.gz` |
-| aarch64 / arm64 | `mariadb-11.4.*-linux-systemd-aarch64.tar.gz` 或 `mariadb-10.11.*-linux-systemd-aarch64.tar.gz` |
+| x86_64 / amd64 | `mariadb-11.4.*-linux-systemd-x86_64.tar.gz`、`mariadb-10.11.*-linux-systemd-x86_64.tar.gz` |
+| aarch64 / arm64 | `mariadb-11.4.*-rhel-8-aarch64-rpms.tar`、`mariadb-10.11.*-rhel-8-aarch64-rpms.tar`（亦兼容 `*-linux-systemd-aarch64.tar.gz`） |
 
-介质来自 MariaDB 官方下载页（`mariadb-<version>-linux-systemd-<arch>.tar.gz`）。
-离线环境需由部署方提前把 tar.gz 放入 `MARIADB_DIR` 后再执行
-`./deploy/build-offline.sh`；未提供时离线包仍可生成，但会打印警告且不含数据库介质。
+未设置 `MARIADB_DIR` 时生成精简包，并打印不含数据库介质的提示。
 
 ## 校验
 
@@ -42,6 +74,21 @@ systemctl daemon-reload && systemctl enable --now mariadb
 ```sql
 REVOKE CREATE, ALTER, INDEX, DROP, REFERENCES ON `gm_cms`.* FROM 'gm_app'@'127.0.0.1';
 ```
+
+## 安装（arm64 官方 RPM 包集合）
+
+arm64 介质为官方 RPM 集合（`mariadb-<version>-rhel-8-aarch64-rpms.tar`），
+适用于麒麟 V10 SP3 aarch64 等 EL8 兼容系统：
+
+```bash
+mkdir -p /tmp/mariadb-rpms && tar -xf mariadb-11.4.*-rhel-8-aarch64-rpms.tar -C /tmp/mariadb-rpms
+dnf install /tmp/mariadb-rpms/*.rpm      # 或 rpm -ivh /tmp/mariadb-rpms/*.rpm
+systemctl enable --now mariadb
+```
+
+RPM 的 `postinst` 会自动完成 `mariadb-install-db` 与 systemd 注册；若目标机
+缺少 `galera-4`、`perl`、`libdbi-perl` 等基础依赖，需先由 OS 介质补齐，或把
+RPM 目录用 `createrepo_c` 建成本地仓库后 `dnf --disablerepo=* --enablerepo=local ...` 安装。
 
 ## 关键参数建议
 

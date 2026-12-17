@@ -26,8 +26,15 @@
 
 ## 3. 离线安装
 
-离线包命名：`gm_cms-1.0.2-linux-amd64.tar.gz` /
-`gm_cms-1.0.2-linux-arm64.tar.gz`，附带 `SHA256SUMS`。
+离线包分两种形态：
+
+| 形态 | 包名 | 说明 |
+| --- | --- | --- |
+| 精简包 | `gm_cms-1.0.2-linux-<arch>.tar.gz` | 二进制、前端、契约与文档，不含数据库介质 |
+| 完整包 | `gm_cms-1.0.2-linux-<arch>-full.tar.gz` | 额外包含 `deploy/mariadb/` 官方介质：amd64 为 MariaDB 11.4.14 / 10.11.20 的 `linux-systemd-x86_64` bintar，arm64 为同版本官方 `rhel-8-aarch64-rpms.tar`（适配麒麟 V10 SP3 aarch64） |
+
+发布目录附带 `SHA256SUMS`；介质版本、放置路径与校验方式见
+`deploy/mariadb/README.md`。
 
 ```bash
 # 1) 校验离线包
