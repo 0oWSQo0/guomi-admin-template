@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 构建 V1.0.2 离线部署包（amd64 / arm64）。
+# 构建 V1.0.3 离线部署包（amd64 / arm64）。
 # 用法: ./deploy/build-offline.sh
 # 可选环境变量:
 #   MARIADB_DIR  存放 MariaDB 10.11/11.4 介质的目录；提供后一并打入离线包（完整包）
@@ -7,7 +7,7 @@
 #                arm64: mariadb-*-linux-systemd-aarch64.tar.gz 或
 #                       mariadb-*-rhel-8-aarch64-rpms.tar（官方 ARM64 RPM 包集合）
 #   DIST         输出目录，默认 dist/offline
-#   PKG_SUFFIX   包名后缀，完整包建议设为 -full，例如 gm_cms-1.0.2-linux-amd64-full.tar.gz
+#   PKG_SUFFIX   包名后缀，完整包建议设为 -full，例如 gm_cms-1.0.3-linux-amd64-full.tar.gz
 #   FRONTEND_DIST 前端构建产物目录，默认 ../frontend/dist
 # 前置条件:
 #   - Go 工具链可用；

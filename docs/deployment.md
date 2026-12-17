@@ -1,4 +1,4 @@
-# 部署与安装指南（V1.0.2）
+# 部署与安装指南（V1.0.3）
 
 适用范围：麒麟 V10 SP3 / 通用 Linux，amd64 与 arm64。生产数据库为 MariaDB
 10.11（最低）或 11.4（推荐）；单机 SQLite 仅用于开发、演示与边缘节点，`prod`
@@ -30,8 +30,8 @@
 
 | 形态 | 包名 | 说明 |
 | --- | --- | --- |
-| 精简包 | `gm_cms-1.0.2-linux-<arch>.tar.gz` | 二进制、前端、契约与文档，不含数据库介质 |
-| 完整包 | `gm_cms-1.0.2-linux-<arch>-full.tar.gz` | 额外包含 `deploy/mariadb/` 官方介质：amd64 为 MariaDB 11.4.14 / 10.11.20 的 `linux-systemd-x86_64` bintar，arm64 为同版本官方 `rhel-8-aarch64-rpms.tar`（适配麒麟 V10 SP3 aarch64） |
+| 精简包 | `gm_cms-1.0.3-linux-<arch>.tar.gz` | 二进制、前端、契约与文档，不含数据库介质 |
+| 完整包 | `gm_cms-1.0.3-linux-<arch>-full.tar.gz` | 额外包含 `deploy/mariadb/` 官方介质：amd64 为 MariaDB 11.4.14 / 10.11.20 的 `linux-systemd-x86_64` bintar，arm64 为同版本官方 `rhel-8-aarch64-rpms.tar`（适配麒麟 V10 SP3 aarch64） |
 
 发布目录附带 `SHA256SUMS`；介质版本、放置路径与校验方式见
 `deploy/mariadb/README.md`。
@@ -41,8 +41,8 @@
 sha256sum -c SHA256SUMS --ignore-missing
 
 # 2) 解压
-tar -xzf gm_cms-1.0.2-linux-amd64.tar.gz
-cd gm_cms-1.0.2-linux-amd64
+tar -xzf gm_cms-1.0.3-linux-amd64.tar.gz
+cd gm_cms-1.0.3-linux-amd64
 
 # 3) 安装 MariaDB 介质（如随包提供；否则先由部署方安装 10.11/11.4）
 ls deploy/mariadb/

@@ -1115,7 +1115,7 @@ export const configs: MockConfig[] = [
   },
   {
     key: 'system.version',
-    value: '1.0.2',
+    value: '1.0.3',
     description: '系统版本',
     updatedBy: 'system',
     updatedAt: iso(-days(40)),

@@ -118,7 +118,7 @@ export function LoginPage({ allowPlaintext }: { allowPlaintext: boolean }) {
           </div>
         </Reveal>
         <div className="relative flex items-center justify-between text-[11px] text-muted-foreground">
-          <span>V1.0.2</span>
+          <span>V1.0.3</span>
           <span className="font-mono">SM2 / SM3 / SM4</span>
         </div>
       </aside>

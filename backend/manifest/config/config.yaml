@@ -1,4 +1,4 @@
-# 国密合规后台管理系统模板 V1.0.2 — 服务端配置
+# 国密合规后台管理系统模板 V1.0.3 — 服务端配置
 # 生产部署位于 /opt/gm_cms/manifest/config/config.yaml，敏感值通过环境变量注入。
 server:
   address: ":8080"

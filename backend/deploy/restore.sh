@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 国密合规后台管理系统模板 V1.0.2 — 恢复脚本
+# 国密合规后台管理系统模板 V1.0.3 — 恢复脚本
 # 从 backup.sh 生成的归档恢复数据库与 data 目录（含密钥库）。
 # 用法:
 #   sudo ./deploy/restore.sh --backup /var/backups/gm_cms/gm_cms-backup-YYYYmmdd-HHMMSS.tar.gz \

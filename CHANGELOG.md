@@ -2,6 +2,37 @@
 
 本文件记录对外可见的版本变更。版本号遵循语义化版本，预发布使用 `-RCn`。
 
+## V1.0.3（2026-12-17）
+
+发布硬化版本：前端依赖审计纳入发布门禁，离线包形成精简/完整两种形态，
+版本号统一。**无业务功能变更**。
+
+### 新增
+
+- **前端依赖漏洞审计门禁**：`npm run audit` / `audit:prod` 输出清单，
+  `npm run audit:ci` 以 `--audit-level=high` 阻断发布（覆盖 prod + dev）；
+  默认使用支持审计接口的 `registry.npmjs.org`，私有源可用 `AUDIT_REGISTRY`
+  覆盖。当前基线 prod 82 / dev 237 个依赖，0 漏洞（含 0 high/critical）。
+- **离线包双形态**：同一构建脚本输出精简包
+  `gm_cms-1.0.3-linux-<arch>.tar.gz` 与完整包
+  `gm_cms-1.0.3-linux-<arch>-full.tar.gz`（`MARIADB_DIR` + `PKG_SUFFIX=-full`）；
+  完整包内置 MariaDB 11.4.14 / 10.11.20 介质，amd64 为官方
+  `linux-systemd-x86_64` bintar，arm64 为官方 `rhel-8-aarch64-rpms.tar`，
+  包内 `deploy/mariadb/SHA256SUMS` 随介质生成。
+
+### 变更
+
+- 版本统一为 **1.0.3**（后端 `app.Version`、OpenAPI、契约生成文件、前端包/UI、
+  `sys_config` 版本种子、systemd、配置、脚本与文档）。
+- 更新 CHANGELOG、发布说明、SBOM（`docs/sbom-V1.0.3.json`）、依赖漏洞评估
+  （新增前端审计门禁章节）与 artifacts 校验清单。
+- README 的“构建离线包”章节改为精简包 / 完整包两种形态的说明与命令。
+
+### 验证
+
+- 精简包与完整包均重建 amd64/arm64，连续两次构建 SHA256 一致；
+  整包、包内与介质 `sha256sum -c` 全部通过。
+
 ## V1.0.2（2026-12-17）
 
 文档补丁版本，仅修正部署/联调/契约说明与版本号，**无功能变更**。
