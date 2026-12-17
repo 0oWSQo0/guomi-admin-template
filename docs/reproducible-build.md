@@ -61,3 +61,16 @@ diff -u SHA256SUMS ../../docs/artifacts-V1.0.2.sha256
 ```
 
 两者应完全一致；离线包内 `SHA256SUMS` 覆盖除自身外的全部文件。
+
+### 依赖漏洞门禁
+
+打包前先通过前端依赖审计（阈值：high / critical 即失败，覆盖 prod + dev）：
+
+```bash
+cd frontend
+npm run audit:ci    # 非 0 退出码表示存在 high/critical，需修复或登记书面例外
+```
+
+说明与阈值定义见根目录 [README · 前端依赖审计](../README.md#前端依赖审计发布门禁)。
+镜像源不支持审计接口时用 `AUDIT_REGISTRY=https://<registry> npm run audit:ci` 覆盖。
+

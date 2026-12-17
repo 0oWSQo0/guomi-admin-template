@@ -63,6 +63,29 @@ GM_ADMIN_USER=admin GM_ADMIN_PASSWORD='<强口令>' \
 go run ./cmd/server serve
 ```
 
+### 前端依赖审计（发布门禁）
+
+发布前必须通过依赖漏洞门禁，阈值：**high 及以上（high / critical）即失败**，
+同时覆盖 prod 与 dev 依赖。
+
+```bash
+cd frontend
+npm run audit        # 全量清单（prod + dev），只报告不阻断
+npm run audit:prod   # 仅生产依赖（--omit=dev）
+npm run audit:ci     # 发布门禁：high/critical 存在时以非 0 退出码失败
+```
+
+- 审计依赖 npm 官方漏洞库接口 `/-/npm/v1/security/audits`，镜像源
+  （如 `registry.npmmirror.com`）未实现该接口会返回 404，因此脚本默认使用
+  `https://registry.npmjs.org`；使用支持审计的私有源时通过
+  `AUDIT_REGISTRY=https://<your-registry> npm run audit:ci` 覆盖即可。
+- 门禁口径：`moderate` 及以下不阻断，但需在发布说明中记录；`high/critical`
+  必须升级或给出书面例外（影响面、临时缓解、修复计划）。
+- 升级口径：优先 patch/minor；需要 major 升级时先评估 API 变更与回归范围，
+  并在提交信息中写明原因与验证结论。
+- 当前基线（V1.0.2）：prod 82 / dev 237 个依赖，`npm audit` 报告
+  high/critical 均为 0。
+
 ## 构建离线包
 
 ```bash

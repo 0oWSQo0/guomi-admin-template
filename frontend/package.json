@@ -13,6 +13,9 @@
     "lint": "eslint .",
     "format": "prettier --check .",
     "test": "vitest run",
+    "audit": "npm audit --registry=${AUDIT_REGISTRY:-https://registry.npmjs.org}",
+    "audit:ci": "npm audit --audit-level=high --registry=${AUDIT_REGISTRY:-https://registry.npmjs.org}",
+    "audit:prod": "npm audit --omit=dev --audit-level=high --registry=${AUDIT_REGISTRY:-https://registry.npmjs.org}",
     "sync:api": "cd ../backend && go run ./cmd/gencontract"
   },
   "dependencies": {
