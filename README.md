@@ -1,6 +1,6 @@
 # guomi-admin-template
 
-国密合规后台管理系统模板（Monorepo），当前版本 **V1.0.1**。面向国密改造场景，
+国密合规后台管理系统模板（Monorepo），当前版本 **V1.0.2**。面向国密改造场景，
 提供统一的认证、权限、审计、数据保护与国密算法接入能力，并以可替换品牌与模块化
 方式承载后续业务域。
 
@@ -48,6 +48,13 @@ npm run dev                      # http://127.0.0.1:5173
 npm run build                    # 产物 frontend/dist
 ```
 
+### 前端联调（Mock）
+
+`npm run dev` 默认启用 `frontend/mock/vite-plugin.ts`，用于本地无后端联调。
+Mock 对 SM2 密文的处理按后端 gmsm 约定兼容 `04` 未压缩点前缀：前端提交的
+`*Cipher` 字段可能以 `04` 开头，插件在解密前会自行去除该前缀。该行为**仅用于
+本地联调**，生产环境必须使用真实后端；不要据此在前端或网关中新增兼容逻辑。
+
 单机 SQLite 首次启动需提供管理员口令：
 
 ```bash
@@ -61,7 +68,7 @@ go run ./cmd/server serve
 ```bash
 cd frontend && npm ci && npm run build && cd ../backend
 MARIADB_DIR=/path/to/mariadb ./deploy/build-offline.sh
-# 输出: dist/offline/gm_cms-1.0.1-linux-{amd64,arm64}.tar.gz + SHA256SUMS
+# 输出: dist/offline/gm_cms-1.0.2-linux-{amd64,arm64}.tar.gz + SHA256SUMS
 ```
 
 离线包包含：后端二进制与 SHA256、前端 `dist`、`brand.json`、nginx 配置、
@@ -80,11 +87,11 @@ MariaDB 介质说明。
   与离线包的一致性及已知限制。
 - [可复现构建](docs/reproducible-build.md)：确定性二进制、tar 与 SBOM，
   以及两次构建哈希比对方法。
-- [发布说明 V1.0.1](docs/release-notes-V1.0.1.md)、
+- [发布说明 V1.0.2](docs/release-notes-V1.0.2.md)、
   [CHANGELOG](CHANGELOG.md)、[第三方声明](docs/third-party-notices.md)、
-  [SBOM](docs/sbom-V1.0.1.json)、
-  [依赖漏洞评估](docs/vulnerability-assessment-V1.0.1.md)、
-  [制品校验值](docs/artifacts-V1.0.1.sha256)。
+  [SBOM](docs/sbom-V1.0.2.json)、
+  [依赖漏洞评估](docs/vulnerability-assessment-V1.0.2.md)、
+  [制品校验值](docs/artifacts-V1.0.2.sha256)。
 
 ## 安全与合规要点
 

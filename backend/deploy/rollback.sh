@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# 国密合规后台管理系统模板 V1.0.1 — 回滚脚本
+# 国密合规后台管理系统模板 V1.0.2 — 回滚脚本
 # 默认只回退二进制（推荐）：数据库结构保持已迁移状态，迁移均为向前兼容的增量。
 # 绝不把 `gm_cms migrate down` 作为默认回滚手段——Down 会删除表与数据。
 # 仅当需要连同数据一起回到备份时点，才使用 --with-backup 触发 restore.sh。
 # 用法:
-#   sudo ./deploy/rollback.sh [--prefix /opt/gm_cms] [--to-version 1.0.1-M2]
+#   sudo ./deploy/rollback.sh [--prefix /opt/gm_cms] [--to-version 1.0.2-M2]
 #        [--with-backup /var/backups/gm_cms/gm_cms-backup-YYYYmmdd-HHMMSS.tar.gz] [--yes]
 set -euo pipefail
 

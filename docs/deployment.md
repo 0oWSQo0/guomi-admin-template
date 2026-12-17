@@ -1,4 +1,4 @@
-# 部署与安装指南（V1.0.1）
+# 部署与安装指南（V1.0.2）
 
 适用范围：麒麟 V10 SP3 / 通用 Linux，amd64 与 arm64。生产数据库为 MariaDB
 10.11（最低）或 11.4（推荐）；单机 SQLite 仅用于开发、演示与边缘节点，`prod`
@@ -26,16 +26,16 @@
 
 ## 3. 离线安装
 
-离线包命名：`gm_cms-1.0.1-linux-amd64.tar.gz` /
-`gm_cms-1.0.1-linux-arm64.tar.gz`，附带 `SHA256SUMS`。
+离线包命名：`gm_cms-1.0.2-linux-amd64.tar.gz` /
+`gm_cms-1.0.2-linux-arm64.tar.gz`，附带 `SHA256SUMS`。
 
 ```bash
 # 1) 校验离线包
 sha256sum -c SHA256SUMS --ignore-missing
 
 # 2) 解压
-tar -xzf gm_cms-1.0.1-linux-amd64.tar.gz
-cd gm_cms-1.0.1-linux-amd64
+tar -xzf gm_cms-1.0.2-linux-amd64.tar.gz
+cd gm_cms-1.0.2-linux-amd64
 
 # 3) 安装 MariaDB 介质（如随包提供；否则先由部署方安装 10.11/11.4）
 ls deploy/mariadb/
@@ -64,10 +64,28 @@ sudo ./deploy/install.sh \
 
 ## 4. 安装向导
 
-1. 浏览器访问 `http://<服务器IP>:8080/install`（或经 nginx 的 HTTPS 地址）。
+### 4.1 访问入口
+
+后端 `:8080` 是**纯 API 服务**，不托管前端静态文件，也没有 `/install` 页面
+路由。直接访问 `http://<服务器IP>:8080/install` 会返回 **404**，这是预期行为，
+不是安装失败。
+
+安装向导必须经 nginx（或其它前端静态服务）访问：
+
+```text
+浏览器 → https://<域名>/install      （nginx 返回前端 index.html）
+         https://<域名>/install/run  （nginx 代理到 127.0.0.1:8080）
+```
+
+1. 浏览器访问 `https://<域名>/install`；若暂未配置域名/TLS，可用 nginx 的
+   内网地址（例如 `http://<服务器IP>/install`），不要把 8080 端口直接暴露给
+   浏览器。
 2. 从 `/opt/gm_cms/data/install.token` 读取一次性安装令牌（有效期默认 30 分钟）。
 3. 校验数据库连接 → 设置初始管理员 → 完成安装。
 4. 成功后安装入口关闭（返回 410），令牌文件被删除。
+
+> 仅调试前端时，可用 `npm run dev` 的 Vite 静态服务访问 `/install`；
+> 生产与验收必须使用 nginx 入口。若 nginx 尚未部署，请先完成第 6 节。
 
 数据库账号约定（D-12）：
 
@@ -219,6 +237,7 @@ REVOKE CREATE, ALTER, INDEX, DROP, REFERENCES ON `gm_cms`.* FROM 'gm_app'@'127.0
 | 服务启动即退出 | `journalctl -u gm_cms -n 100`；检查 `/etc/gm_cms.env` 权限与语法 |
 | `缺少 keystore.json / 拒绝启动` | `data/keys` 丢失但系统已安装；从备份恢复 `root.key` 与 `keystore.json`，不要重建 |
 | 数据库连接失败 | 核对 `GM_DB_*`；`mariadb -h ... -u gm_app -p` 手工验证；检查防火墙 |
+| 直连 `:8080/install` 返回 404 | 8080 是纯 API，不提供安装页面；改经 nginx 访问 `https://<域名>/install`，并确认 nginx 的 `location = /install` 已回落 `index.html`、`/install/*` 已代理到后端 |
 | 安装页 403/来源不允许 | 安装请求来自公网或未经可信代理；改为内网直连，或配置 `GM_TRUST_PROXY` + `GM_TRUSTED_PROXIES` |
 | 登录后立即掉线 | 经 HTTP 访问但 Cookie 带 `Secure`；为站点启用 TLS，或内网调试时显式 `GM_COOKIE_SECURE=false` |
 | 审计真实 IP 为代理地址 | 未设置 `GM_TRUST_PROXY=true`，或代理地址不在 `GM_TRUSTED_PROXIES` |
