@@ -1,4 +1,4 @@
-# MariaDB 介质说明（V1.0.3）
+# MariaDB 介质说明（V1.0.4）
 
 应用最低支持 **MariaDB 10.11**，推荐 **11.4 LTS**。安装向导会校验
 `SELECT VERSION()` 包含 `MariaDB` 且版本 ≥ 10.11，否则拒绝安装。
@@ -12,7 +12,7 @@
 | 精简包（默认） | `gm_cms-<版本>-linux-<arch>.tar.gz` | 二进制、前端、契约与文档，**不含**数据库介质 | 目标机可自行安装 MariaDB，或已有内网仓库 |
 | 完整包 | `gm_cms-<版本>-linux-<arch>-full.tar.gz` | 在精简包基础上增加 `deploy/mariadb/` 下的官方介质与 `SHA256SUMS` | 完全离线、无内网仓库 |
 
-V1.0.3 完整包使用的介质版本：
+V1.0.4 完整包使用的介质版本：
 
 | 架构 | MariaDB 11.4 | MariaDB 10.11 | 文件形态 |
 | --- | --- | --- | --- |
@@ -68,17 +68,31 @@ systemctl daemon-reload && systemctl enable --now mariadb
 ```
 
 `install.sh` 使用本机 socket 以 `root` 初始化业务库与应用账号；若 root 使用
-`unix_socket` 认证，请以 root 身份在本机执行。应用账号需要安装期 DDL 权限，
-安装完成后建议回收为仅 DML：
+`unix_socket` 认证，请以 root 身份在本机执行。客户端探测顺序为
+`--db-client` → PATH → `/opt/mysql/bin/mariadb` 等常见 bintar 路径，因此按上述
+步骤装到 `/opt/mysql` 后**无需修改 PATH**；如需手工调用客户端，可自行执行
+`export PATH=/opt/mysql/bin:$PATH`。非默认 socket 或多实例场景用
+`--db-socket /path/to/mysql.sock` 透传（等价于客户端 `-S`）。
+
+`install.sh` 以运行账号 `gm_app`（仅 DML）与迁移账号 `gm_app_migrator`（DDL，
+仅升级窗口使用）最小化授权，无需事后再回收权限；手工建库时请遵循同样口径：
 
 ```sql
-REVOKE CREATE, ALTER, INDEX, DROP, REFERENCES ON `gm_cms`.* FROM 'gm_app'@'127.0.0.1';
+GRANT SELECT, INSERT, UPDATE, DELETE ON `gm_cms`.* TO 'gm_app'@'127.0.0.1';
+GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, DROP, REFERENCES,
+      EVENT, LOCK TABLES ON `gm_cms`.* TO 'gm_app_migrator'@'127.0.0.1';
 ```
 
 ## 安装（arm64 官方 RPM 包集合）
 
 arm64 介质为官方 RPM 集合（`mariadb-<version>-rhel-8-aarch64-rpms.tar`），
-适用于麒麟 V10 SP3 aarch64 等 EL8 兼容系统：
+适用于麒麟 V10 SP3 aarch64 等 EL8 兼容系统。
+
+> V1.0.4 发布时该介质在 archive.mariadb.org（含 hasky 回源）、dlm.mariadb.com
+> 与清华/华为云/腾讯云镜像均为 404，因此 V1.0.4 **未发布 arm64 完整包**。
+> 取得官方介质后放入 `MARIADB_DIR` 重新构建即可，构建参数不变。
+
+取得介质后的安装步骤：
 
 ```bash
 mkdir -p /tmp/mariadb-rpms && tar -xf mariadb-11.4.*-rhel-8-aarch64-rpms.tar -C /tmp/mariadb-rpms

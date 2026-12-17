@@ -4,12 +4,19 @@
 # 用法:
 #   ./deploy/install.sh --db-pass '强口令' [--prefix /opt/gm_cms] [--db-host 127.0.0.1]
 #                       [--db-port 3306] [--db-name gm_cms] [--db-user gm_app]
+#                       [--db-client /opt/mysql/bin/mariadb] [--db-socket /tmp/mysql.sock]
 #                       [--env test] [--skip-db] [--trust-proxy]
 #                       [--trusted-proxies 127.0.0.1/32,::1/128]
 # 说明:
 #   - 不访问网络；MariaDB 介质如随包提供，需由部署方先行安装并启动。
 #   - 安装前校验 bin/gm_cms 的 SHA256（manifest 由 build-offline.sh 生成）。
+#   - 数据库客户端按以下顺序探测：--db-client、PATH 中的 mariadb/mysql、
+#     /opt/mysql/bin/mariadb、/usr/local/mysql/bin/mariadb、/opt/mariadb*/bin/mariadb；
+#     因此按 deploy/mariadb/README.md 安装 bintar 后无需修改 PATH。
+#   - --db-socket 透传客户端 -S 参数，适配非默认 socket 路径或多实例。
 #   - --prefix 会同步替换 systemd 单元中的路径，确保声明与真实安装目录一致。
+#   - 未检测到 systemd（/run/systemd/system 不存在，如容器/CI）时跳过 unit 安装与
+#     服务启动，但安装视为成功（exit 0），并打印手工启动命令与后续步骤。
 #   - 数据库与应用账号在此创建，随后由 Web 安装向导完成建表、种子与初始管理员。
 #   - 默认 --env test：开发/测试使用软件密码模块，符合“生产模式拒绝软实现”的口径；
 #     正式生产需完成密码设备接入后使用 --env prod。
@@ -44,9 +51,66 @@ install_frontend() {
   echo "前端静态文件: $count 个，目录条目 $entries 个 -> $prefix/frontend"
 }
 
+# discover_db_client prints the first usable MariaDB/MySQL client. Besides PATH
+# it covers the bintar layout documented in deploy/mariadb/README.md, so that a
+# deployment following that guide does not have to modify PATH.
+discover_db_client() {
+  local explicit="$1"
+  local candidate
+  if [[ -n "$explicit" ]]; then
+    [[ -x "$explicit" ]] || {
+      echo "错误: --db-client 指定的客户端不存在或不可执行: $explicit" >&2
+      return 1
+    }
+    printf '%s\n' "$explicit"
+    return 0
+  fi
+  local globbed=()
+  shopt -s nullglob
+  globbed=(/opt/mariadb-*/bin/mariadb /opt/mysql-*/bin/mariadb /usr/local/mariadb-*/bin/mariadb)
+  shopt -u nullglob
+  for candidate in \
+    "$(command -v mariadb 2>/dev/null || true)" \
+    "$(command -v mysql 2>/dev/null || true)" \
+    /opt/mysql/bin/mariadb \
+    /usr/local/mysql/bin/mariadb \
+    /usr/local/mariadb/bin/mariadb \
+    /opt/mariadb/bin/mariadb \
+    "${globbed[@]}"; do
+    if [[ -n "$candidate" && -x "$candidate" ]]; then
+      printf '%s\n' "$candidate"
+      return 0
+    fi
+  done
+  return 1
+}
+
+# print_manual_start documents how to run the service without systemd. The env
+# file is root-only, so it is sourced by root and started as the service user
+# with environment preserved.
+print_manual_start() {
+  local prefix="$1"
+  cat <<EOF
+未检测到 systemd（/run/systemd/system 不存在），已跳过 systemd 单元安装与服务启动。
+数据库、配置文件与库结构均已完成，安装视为成功。请按下列步骤继续：
+
+  1) 启动服务（前台运行，便于查看日志；生产建议自行注册进程守护）：
+     sudo bash -c 'set -a; . /etc/gm_cms.env; set +a; cd ${prefix}; \\
+       exec runuser -u gmcms -- ./bin/gm_cms serve -c ${prefix}/manifest/config/config.yaml'
+
+  2) 通过 nginx（或前端静态服务）访问 https://<域名>/install 完成安装向导；
+     后端 :8080 为纯 API，直连 /install 会返回 404。
+
+  3) 安装完成后回收迁移账号 DDL 权限，并删除 ${prefix}/data/install.token。
+
+  4) 在具备 systemd 的目标机上，可直接使用包内
+     deploy/gm_cms.service 与 --prefix ${prefix} 重新执行本脚本。
+EOF
+}
+
 main() {
   local root prefix db_host db_port db_name db_user db_pass app_env skip_db trust_proxy trusted_proxies
-  local migrator_user migrator_pass
+  local migrator_user migrator_pass db_client_opt db_socket db_client have_systemd client_args
   root="$(cd "$(dirname "$0")/.." && pwd)"
   prefix="/opt/gm_cms"
   db_host="127.0.0.1"
@@ -56,6 +120,8 @@ main() {
   db_pass=""
   migrator_user=""
   migrator_pass=""
+  db_client_opt=""
+  db_socket=""
   app_env="test"
   skip_db="false"
   trust_proxy="false"
@@ -69,6 +135,8 @@ main() {
       --db-name) db_name="$2"; shift 2 ;;
       --db-user) db_user="$2"; shift 2 ;;
       --db-pass) db_pass="$2"; shift 2 ;;
+      --db-client) db_client_opt="$2"; shift 2 ;;
+      --db-socket) db_socket="$2"; shift 2 ;;
       --env) app_env="$2"; shift 2 ;;
       --skip-db) skip_db="true"; shift ;;
       --trust-proxy) trust_proxy="true"; shift ;;
@@ -76,6 +144,11 @@ main() {
       *) echo "未知参数: $1" >&2; exit 1 ;;
     esac
   done
+
+  # systemd is optional: containers/CI commonly run without it. The install must
+  # still complete successfully there and print manual start instructions.
+  have_systemd="false"
+  if [[ -d /run/systemd/system ]]; then have_systemd="true"; fi
 
   [[ "$(id -u)" == "0" ]] || { echo "请使用 root 执行" >&2; exit 1; }
   [[ -f "$root/bin/gm_cms" ]] || { echo "缺少 $root/bin/gm_cms，请在离线包内执行" >&2; exit 1; }
@@ -137,9 +210,11 @@ main() {
     cp -a "$root/docs/." "$prefix/docs/"
   fi
 
-  # systemd 单元中的路径必须与 --prefix 一致。
-  sed "s|/opt/gm_cms|${prefix}|g" "$root/deploy/gm_cms.service" > /etc/systemd/system/gm_cms.service
-  chmod 0644 /etc/systemd/system/gm_cms.service
+  if [[ "$have_systemd" == "true" ]]; then
+    # systemd 单元中的路径必须与 --prefix 一致。
+    sed "s|/opt/gm_cms|${prefix}|g" "$root/deploy/gm_cms.service" > /etc/systemd/system/gm_cms.service
+    chmod 0644 /etc/systemd/system/gm_cms.service
+  fi
 
   if [[ -z "$db_pass" ]]; then
     db_pass="$(head -c 24 /dev/urandom | base64 | tr -d '/+=' | cut -c1-24)"
@@ -149,11 +224,18 @@ main() {
   migrator_pass="$(head -c 24 /dev/urandom | base64 | tr -d '/+=' | cut -c1-24)"
 
   if [[ "$skip_db" != "true" ]]; then
-    local db_client
-    db_client="$(command -v mariadb || command -v mysql || true)"
-    [[ -n "$db_client" ]] || { echo "缺少 mariadb/mysql 客户端，无法初始化数据库；可加 --skip-db 手工建库" >&2; exit 1; }
+    db_client="$(discover_db_client "$db_client_opt")" || {
+      echo "缺少 MariaDB/MySQL 客户端：请把客户端加入 PATH、安装到 /opt/mysql/bin，" >&2
+      echo "或用 --db-client /path/to/mariadb 指定（见 deploy/mariadb/README.md）。" >&2
+      exit 1
+    }
+    client_args=(--protocol=socket -uroot)
+    if [[ -n "$db_socket" ]]; then
+      client_args+=(--socket="$db_socket")
+      echo "使用数据库 socket: $db_socket"
+    fi
     echo "==> 初始化数据库与最小权限账号（运行账号仅 DML，迁移账号独立 DDL；客户端: $db_client）"
-    "$db_client" --protocol=socket -uroot <<SQL
+    "$db_client" "${client_args[@]}" <<SQL
 CREATE DATABASE IF NOT EXISTS \`${db_name}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
 CREATE USER IF NOT EXISTS '${db_user}'@'${db_host}' IDENTIFIED BY '${db_pass}';
 ALTER USER '${db_user}'@'${db_host}' IDENTIFIED BY '${db_pass}';
@@ -205,25 +287,33 @@ ENV
   "$prefix/bin/gm_cms" migrate up -c "$prefix/manifest/config/config.yaml"
 
   chown -R gmcms:gmcms "$prefix"
-  systemctl daemon-reload
-  systemctl enable gm_cms >/dev/null
-  systemctl restart gm_cms
 
-  sleep 2
-  if ! systemctl is-active --quiet gm_cms; then
-    echo "服务启动失败，请查看 journalctl -u gm_cms -n 100" >&2
-    exit 1
+  if [[ "$have_systemd" == "true" ]]; then
+    systemctl daemon-reload
+    systemctl enable gm_cms >/dev/null
+    systemctl restart gm_cms
+
+    sleep 2
+    if ! systemctl is-active --quiet gm_cms; then
+      echo "服务启动失败，请查看 journalctl -u gm_cms -n 100" >&2
+      exit 1
+    fi
   fi
 
   echo "============================================================"
   echo " 部署完成。安装令牌位于: $prefix/data/install.token"
-  echo " 安装地址: http://<服务器IP>:8080/install"
+  echo " 安装向导: 经 nginx（或前端静态服务）访问 https://<域名>/install"
+  echo " 后端 :8080 为纯 API，直连 /install 会返回 404"
   echo " 数据库运行账号: $db_user（口令见 /etc/gm_cms.env）"
   echo " 数据库迁移账号: $migrator_user（口令见 /etc/gm_cms-migrator.env，仅升级时使用）"
   echo " 前端静态文件: $prefix/frontend（nginx 示例见 $prefix/deploy/nginx/gm-cms.conf）"
   echo " nginx 若报 403: 将 nginx 运行用户加入 gmcms 组（见 docs/deployment.md 第 6 节）"
   echo " 安装完成后请回收数据库 DDL 权限并删除安装令牌文件。"
   echo "============================================================"
+
+  if [[ "$have_systemd" != "true" ]]; then
+    print_manual_start "$prefix"
+  fi
 }
 
 # Sourcing this file (e.g. from a packaging test) only defines the helpers.

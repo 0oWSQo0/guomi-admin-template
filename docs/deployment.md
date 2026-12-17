@@ -1,4 +1,4 @@
-# 部署与安装指南（V1.0.3）
+# 部署与安装指南（V1.0.4）
 
 适用范围：麒麟 V10 SP3 / 通用 Linux，amd64 与 arm64。生产数据库为 MariaDB
 10.11（最低）或 11.4（推荐）；单机 SQLite 仅用于开发、演示与边缘节点，`prod`
@@ -30,8 +30,13 @@
 
 | 形态 | 包名 | 说明 |
 | --- | --- | --- |
-| 精简包 | `gm_cms-1.0.3-linux-<arch>.tar.gz` | 二进制、前端、契约与文档，不含数据库介质 |
-| 完整包 | `gm_cms-1.0.3-linux-<arch>-full.tar.gz` | 额外包含 `deploy/mariadb/` 官方介质：amd64 为 MariaDB 11.4.14 / 10.11.20 的 `linux-systemd-x86_64` bintar，arm64 为同版本官方 `rhel-8-aarch64-rpms.tar`（适配麒麟 V10 SP3 aarch64） |
+| 精简包 | `gm_cms-1.0.4-linux-<arch>.tar.gz` | 二进制、前端、契约与文档，不含数据库介质 |
+| 完整包 | `gm_cms-1.0.4-linux-<arch>-full.tar.gz` | 额外包含 `deploy/mariadb/` 官方介质：amd64 为 MariaDB 11.4.14 / 10.11.20 的 `linux-systemd-x86_64` bintar，arm64 为同版本官方 `rhel-8-aarch64-rpms.tar`（适配麒麟 V10 SP3 aarch64） |
+
+> V1.0.4 完整包**只发布 amd64**：上游 arm64 RPM 介质
+> `mariadb-<version>-rhel-8-aarch64-rpms.tar` 目前在官方 archive/dlm 与主流镜像
+> 均返回 404。取得官方介质后按 `deploy/mariadb/README.md` 的构建命令可补出
+> arm64 完整包；精简包仍覆盖 amd64/arm64。
 
 发布目录附带 `SHA256SUMS`；介质版本、放置路径与校验方式见
 `deploy/mariadb/README.md`。
@@ -41,8 +46,8 @@
 sha256sum -c SHA256SUMS --ignore-missing
 
 # 2) 解压
-tar -xzf gm_cms-1.0.3-linux-amd64.tar.gz
-cd gm_cms-1.0.3-linux-amd64
+tar -xzf gm_cms-1.0.4-linux-amd64.tar.gz
+cd gm_cms-1.0.4-linux-amd64
 
 # 3) 安装 MariaDB 介质（如随包提供；否则先由部署方安装 10.11/11.4）
 ls deploy/mariadb/
@@ -55,6 +60,8 @@ sudo ./deploy/install.sh \
   --db-name gm_cms --db-user gm_app --db-pass '<强口令>' \
   --env test \
   --trust-proxy
+# 介质装在非标准位置或多实例时，可显式指定客户端与 socket：
+#   --db-client /opt/mysql/bin/mariadb --db-socket /tmp/mysql.sock
 ```
 
 `install.sh` 行为：
@@ -62,12 +69,19 @@ sudo ./deploy/install.sh \
 - 安装前执行 `sha256sum -c bin/gm_cms.sha256`，校验失败即中止；
 - 创建 `gmcms` 系统用户与 `/opt/gm_cms`，安装二进制、配置样例、契约、
   前端 `frontend/`、`brand.json`、LICENSE 与文档；
-- 使用 `mariadb`（优先）或 `mysql` 客户端创建业务库与最小权限账号：
+- 数据库客户端按 `--db-client` → PATH 中的 `mariadb`/`mysql` →
+  `/opt/mysql/bin/mariadb`、`/usr/local/mysql/bin/mariadb`、`/opt/mariadb*/bin/mariadb`
+  顺序探测，因此按 `deploy/mariadb/README.md` 安装 bintar 后**无需修改 PATH**；
+  `--db-socket` 会透传客户端 `-S` 参数，适配非默认 socket 路径；
+- 使用探测到的客户端创建业务库与最小权限账号：
   运行账号 `gm_app` 仅 `SELECT/INSERT/UPDATE/DELETE`，迁移账号 `gm_app_migrator`
   额外具备 DDL，仅用于升级窗口；
 - `install.sh` 先以迁移账号执行 `gm_cms migrate up` 预建结构，再启动服务；
-- 按 `--prefix` 替换 systemd 单元中的路径，写入 `/etc/systemd/system/gm_cms.service`；
-- 写入 `/etc/gm_cms.env`（0600，仅运行账号），启动并检查 `gm_cms` 服务。
+- 检测到 systemd（`/run/systemd/system` 存在）时，按 `--prefix` 替换单元中的
+  路径，写入 `/etc/systemd/system/gm_cms.service`，写入 `/etc/gm_cms.env`
+  （0600，仅运行账号），启动并检查 `gm_cms` 服务；
+- 未检测到 systemd（容器/CI）时，跳过 unit 安装与服务启动，但**安装仍视为成功
+  （exit 0）**，并打印 `/etc/gm_cms.env` 下的手工启动命令与后续步骤。
 
 ## 4. 安装向导
 
@@ -88,6 +102,12 @@ sudo ./deploy/install.sh \
    内网地址（例如 `http://<服务器IP>/install`），不要把 8080 端口直接暴露给
    浏览器。
 2. 从 `/opt/gm_cms/data/install.token` 读取一次性安装令牌（有效期默认 30 分钟）。
+   该文件是 **JSON**（`{"token":"...","expiresAt":"...","createdAt":"..."}`），
+   向导里只需填写 `token` 字段的值，不要粘贴整段 JSON：
+
+   ```bash
+   sudo jq -r .token /opt/gm_cms/data/install.token
+   ```
 3. 校验数据库连接 → 设置初始管理员 → 完成安装。
 4. 成功后安装入口关闭（返回 410），令牌文件被删除。
 

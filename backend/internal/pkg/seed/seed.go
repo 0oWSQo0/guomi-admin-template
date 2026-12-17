@@ -348,7 +348,7 @@ var configDefaults = []struct {
 	{"audit.auto_archive", "true", "是否每日自动归档"},
 	{"audit.archive_hour", "2", "每日自动归档小时（0-23）"},
 	{"audit.archive_max_batch", "50000", "单次归档最大事件数"},
-	{"system.version", "1.0.3", "产品版本"},
+	{"system.version", "1.0.4", "产品版本"},
 	{"system.bootstrap_completed", "0", "初始超级管理员是否完成降权"},
 	{"security.totp.enabled", "true", "双因子 TOTP 能力开关，生产环境三员账号强制启用"},
 	{"security.totp.default_required", "true", "三员与新建角色默认要求 TOTP（生产环境强制，开发/测试可关闭）"},

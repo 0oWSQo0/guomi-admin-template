@@ -1,5 +1,5 @@
 [Unit]
-Description=国密合规后台管理系统模板 V1.0.3
+Description=国密合规后台管理系统模板 V1.0.4
 Documentation=file:///opt/gm_cms/contracts/openapi.yaml
 After=network-online.target mariadb.service
 Wants=network-online.target

@@ -1,4 +1,4 @@
-# 可复现构建说明（V1.0.3）
+# 可复现构建说明（V1.0.4）
 
 ## 1. 结论
 
@@ -21,7 +21,7 @@ MARIADB_DIR="$PWD/dist/mariadb-media" PKG_SUFFIX=-full DIST="$PWD/dist/offline-f
 ```
 
 发布时已对精简包与完整包分别执行两次构建并比对一致；
-`docs/artifacts-V1.0.3.sha256`（精简包）与 `docs/artifacts-V1.0.3-full.sha256`
+`docs/artifacts-V1.0.4.sha256`（精简包）与 `docs/artifacts-V1.0.4-full.sha256`
 （完整包）与重建结果一致。
 
 ## 2. 固定项
@@ -62,15 +62,16 @@ MARIADB_DIR="$PWD/dist/mariadb-media" PKG_SUFFIX=-full DIST="$PWD/dist/offline-f
 ```bash
 cd backend/dist/offline
 sha256sum -c SHA256SUMS
-diff -u SHA256SUMS ../../docs/artifacts-V1.0.3.sha256
+diff -u SHA256SUMS ../../docs/artifacts-V1.0.4.sha256
 
 cd ../offline-full
 sha256sum -c SHA256SUMS
-diff -u SHA256SUMS ../../docs/artifacts-V1.0.3-full.sha256
+# 只核对已发布的架构（V1.0.4 完整包仅发布 amd64）
+grep amd64-full SHA256SUMS | diff -u - ../../docs/artifacts-V1.0.4-full.sha256
 ```
 
-两者应完全一致；离线包内 `SHA256SUMS` 覆盖除自身外的全部文件，完整包另含
-`deploy/mariadb/SHA256SUMS` 覆盖数据库介质。
+精简包两者应完全一致；完整包按已发布架构比对。离线包内 `SHA256SUMS` 覆盖除
+自身外的全部文件，完整包另含 `deploy/mariadb/SHA256SUMS` 覆盖数据库介质。
 
 ### 依赖漏洞门禁
 

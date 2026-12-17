@@ -2,6 +2,42 @@
 
 本文件记录对外可见的版本变更。版本号遵循语义化版本，预发布使用 `-RCn`。
 
+## V1.0.4（2026-12-17）
+
+安装脚本健壮性版本：修复非 PATH 介质客户端探测与无 systemd 环境安装中断，
+**无业务代码变更**。
+
+### 修复
+
+- **P2-1 数据库客户端探测**：`install.sh` 原先只查 PATH，按
+  `deploy/mariadb/README.md` 把 bintar 装到 `/opt/mysql` 后仍会因
+  “缺少 mariadb/mysql 客户端”中止。现按 `--db-client` → PATH →
+  `/opt/mysql/bin/mariadb`、`/usr/local/mysql/bin/mariadb`、
+  `/opt/mariadb*/bin/mariadb` 顺序探测，装完 bintar 无需修改 PATH。
+- **P2-2 无 systemd 降级**：`install.sh` 原先把 `systemctl daemon-reload/
+  enable/restart` 作为必经步骤，在容器/CI（`/run/systemd/system` 不存在）中
+  文件与库结构都已就绪却以 exit 1 中断。现检测 systemd：存在时行为不变；
+  不存在时跳过 unit 安装与服务启动，**安装视为成功（exit 0）**，并打印
+  `/etc/gm_cms.env` 下的手工启动命令、安装向导入口与后续步骤。
+
+### 变更
+
+- **P3-1 文档**：`docs/deployment.md` 明确 `data/install.token` 是 JSON，
+  向导只填 `.token` 字段，并给出 `jq -r .token` 取值命令。
+- **P3-2 脚本**：`install.sh` 新增 `--db-socket`，透传客户端 `-S`，适配非默认
+  socket 路径与多实例；`deploy/mariadb/README.md` 同步说明最小权限授权口径。
+- **P3-3 安装提示**：`install.sh` 完成提示不再输出 `http://<IP>:8080/install`
+  （该地址按 V1.0.2 口径返回 404），改为提示经 nginx 访问 `/install`。
+- 版本统一为 **1.0.4**（后端、OpenAPI、契约生成文件、前端包/UI、`sys_config`
+  种子、systemd、配置、脚本与文档）。
+- 更新 CHANGELOG、发布说明、SBOM（`docs/sbom-V1.0.4.json`）、依赖漏洞评估与
+  artifacts 校验清单；重建精简包与完整包并复核可复现。
+
+### 验证
+
+- 非 systemd 容器用完整包从零复测：`install.sh` 未改 PATH、无手工步骤，
+  exit 0；向导、登录、强制改密与 `audit-verify` 全部通过。
+
 ## V1.0.3（2026-12-17）
 
 发布硬化版本：前端依赖审计纳入发布门禁，离线包形成精简/完整两种形态，

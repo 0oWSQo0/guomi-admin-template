@@ -1,6 +1,6 @@
 # guomi-admin-template
 
-国密合规后台管理系统模板（Monorepo），当前版本 **V1.0.3**。面向国密改造场景，
+国密合规后台管理系统模板（Monorepo），当前版本 **V1.0.4**。面向国密改造场景，
 提供统一的认证、权限、审计、数据保护与国密算法接入能力，并以可替换品牌与模块化
 方式承载后续业务域。
 
@@ -83,7 +83,7 @@ npm run audit:ci     # 发布门禁：high/critical 存在时以非 0 退出码�
   必须升级或给出书面例外（影响面、临时缓解、修复计划）。
 - 升级口径：优先 patch/minor；需要 major 升级时先评估 API 变更与回归范围，
   并在提交信息中写明原因与验证结论。
-- 当前基线（V1.0.3）：prod 82 / dev 237 个依赖，`npm audit` 报告
+- 当前基线（V1.0.4）：prod 82 / dev 237 个依赖，`npm audit` 报告
   high/critical 均为 0。
 
 ## 构建离线包
@@ -95,12 +95,12 @@ cd frontend && npm ci && npm run build && cd ../backend
 
 # 精简包（不含 MariaDB 介质，约数十 MB）
 ./deploy/build-offline.sh
-# 输出: dist/offline/gm_cms-1.0.3-linux-{amd64,arm64}.tar.gz + SHA256SUMS
+# 输出: dist/offline/gm_cms-1.0.4-linux-{amd64,arm64}.tar.gz + SHA256SUMS
 
 # 完整包（含 MariaDB 11.4.14 / 10.11.20 官方介质）
 MARIADB_DIR="$PWD/dist/mariadb-media" PKG_SUFFIX=-full \
   DIST="$PWD/dist/offline-full" ./deploy/build-offline.sh
-# 输出: dist/offline-full/gm_cms-1.0.3-linux-{amd64,arm64}-full.tar.gz
+# 输出: dist/offline-full/gm_cms-1.0.4-linux-{amd64,arm64}-full.tar.gz
 ```
 
 离线包包含：后端二进制与 SHA256、前端 `dist`、`brand.json`、nginx 配置、
@@ -108,6 +108,9 @@ systemd 单元、安装/升级/回滚/备份/恢复脚本、契约、LICENSE、�
 介质说明；设置 `MARIADB_DIR` 时额外打入对应架构的数据库介质（amd64 为官方
 `linux-systemd-x86_64` bintar，arm64 为官方 `rhel-8-aarch64-rpms.tar`）。
 两种形态的差异与介质放置路径见 [deploy/mariadb/README.md](backend/deploy/mariadb/README.md)。
+
+> V1.0.4 只发布 amd64 完整包：上游 arm64 RPM 介质当前在官方 archive/dlm 与
+> 主流镜像均 404。精简包仍覆盖 amd64/arm64。
 
 ## 部署
 
@@ -121,11 +124,11 @@ systemd 单元、安装/升级/回滚/备份/恢复脚本、契约、LICENSE、�
   与离线包的一致性及已知限制。
 - [可复现构建](docs/reproducible-build.md)：确定性二进制、tar 与 SBOM，
   以及两次构建哈希比对方法。
-- [发布说明 V1.0.3](docs/release-notes-V1.0.3.md)、
+- [发布说明 V1.0.4](docs/release-notes-V1.0.4.md)、
   [CHANGELOG](CHANGELOG.md)、[第三方声明](docs/third-party-notices.md)、
-  [SBOM](docs/sbom-V1.0.3.json)、
-  [依赖漏洞评估](docs/vulnerability-assessment-V1.0.3.md)、
-  [制品校验值](docs/artifacts-V1.0.3.sha256)。
+  [SBOM](docs/sbom-V1.0.4.json)、
+  [依赖漏洞评估](docs/vulnerability-assessment-V1.0.4.md)、
+  [制品校验值](docs/artifacts-V1.0.4.sha256)。
 
 ## 安全与合规要点
 
