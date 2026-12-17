@@ -1,0 +1,25 @@
+编号,检查项,方法/命令,结果,关键证据
+X01,tag 指向,git rev-parse v1.0.4^{commit},PASS,v1.0.4（annotated 548c98cf…）→ e2b5da2f233ac34e53420e6164e64706c8b205ec
+X02,后端/契约/前端版本,app.Version / openapi / package.json,PASS,均 1.0.4；gm_cms 1.0.4 (schema 0009)
+X03,种子/系统/镜像版本,seed.go/systemd/Dockerfile/config.yaml,PASS,全部 1.0.4
+X04,三个包名与两份清单,artifacts + 构建产物,PASS,slim amd64/arm64 + amd64 full，与 artifacts-V1.0.4{,-full}.sha256 一致
+X05,变更范围,git diff --name-status v1.0.3 v1.0.4,PASS,37 文件：install.sh + 文档 + 发布材料 + 版本号
+X06,业务代码零改动,diff 目录与行数检查,PASS,.go 仅 env.go、seed.go 各 1 行；controller/dao/logic/router/model/migrations 无改动
+X07,契约语义零变更,openapi diff,PASS,仅 3 行版本串；181 schema / 128 paths / 169 ops 不变
+X08,install.sh 无 systemd 分支,代码审阅+实跑,PASS,/run/systemd/system 不存在→跳过 unit 安装与服务启动，exit 0
+X09,不改 PATH 安装,默认 PATH 直接执行 sudo ./deploy/install.sh,PASS,exit 0；客户端自动发现 /usr/bin/mariadb；未注入 stub
+X10,未写 systemd 单元,ls /etc/systemd/system/gm_cms.service,PASS,文件不存在
+X11,服务未自动启动,curl 127.0.0.1:8080,PASS,安装后无监听（000）
+X12,打印手工启动命令,install.sh 输出,PASS,含“未检测到 systemd…安装视为成功”及 runuser 启动命令、向导/回收权限步骤
+X13,按提示手工启动,runuser -u gmcms -- ./bin/gm_cms serve,PASS,/healthz 200，version 1.0.4，installed=false
+X14,token 校验,POST /install/token/verify,PASS,200 {"valid":true}
+X15,数据库测试,POST /install/test-db,PASS,200 11.8.9-MariaDB / utf8mb4 / privilegesOk=true / ddlProbe=false / 0009
+X16,执行安装,POST /install/run,PASS,201 installId=61e2c0c4be6586f11e64244840ef36cd version=1.0.4
+X17,登录,POST /api/v1/auth/login（SM2）,PASS,200 返回令牌，mustChangePassword=true
+X18,审计链,gm_cms audit-verify,PASS,valid=true checked=4 headChecked=true externalAnchorChecked=true
+X19,安装后状态,GET /install/status,PASS,installed=true version=1.0.4 tokenRequired=false
+X20,精简包哈希可复现,两次构建 + sha256sum,PASS,amd64 be1cb7af… / arm64 84f8fdde…，两次相同且与清单一致
+X21,精简包内容,解包检查,PASS,frontend 74；deploy/mariadb 仅 README.md+init.sql；SHA256SUMS OK
+X22,完整包结构,解包检查,PASS,frontend 74；含 2 个 MariaDB 介质（11.4.14/10.11.20 x86_64）；根与介质 SHA256SUMS 均 OK
+X23,完整包整体哈希,与 artifacts-V1.0.4-full.sha256 比对,未复核,发布值 da1543aa…；本地占位介质构建 2a2938c8…（介质下载约 21KB/s，360MB×2 不可行）
+X24,install.sh 与发布一致,cmp 包内脚本与 v1.0.4 源码,PASS,逐字节一致，安装验证对发布包同样成立
