@@ -1,0 +1,26 @@
+编号,检查项,方法/命令,结果,关键证据
+V01,tag 指向,git rev-parse v1.0.2^{commit},PASS,v1.0.2（annotated 4913079a…）→ b483423b39e2bea5041ef75448ccbe7a2c9e871e
+V02,main HEAD,git rev-parse origin/main,PASS,b483423b39e2bea5041ef75448ccbe7a2c9e871e
+V03,后端版本,grep app.Version / 包内 gm_cms version,PASS,1.0.2；gm_cms 1.0.2 (schema 0009)
+V04,契约版本,openapi info / CONTRACT_VERSION,PASS,info.version=1.0.2、title=…API（V1.0.2）、CONTRACT_VERSION="1.0.2"
+V05,前端版本,package.json / package-lock,PASS,1.0.2；Nav.tsx、Login.tsx 显示 V1.0.2
+V06,种子与 mock 版本,seed.go / mock data+vite-plugin,PASS,system.version=1.0.2；mock 1.0.2
+V07,systemd 与镜像版本,grep Description / Dockerfile ARG,PASS,Description=…V1.0.2；ARG VERSION=1.0.2
+V08,包名与发布清单,ls / artifacts-v1.0.2,PASS,gm_cms-1.0.2-linux-{amd64,arm64}.tar.gz 与 docs/artifacts-V1.0.2.sha256 一致
+V09,包内发布材料,ls 包内 docs,PASS,contract.md、release-notes-V1.0.2.md、sbom-V1.0.2.json、vulnerability-assessment-V1.0.2.md、CHANGELOG 首条 V1.0.2
+V10,变更范围,git diff --name-status v1.0.1 v1.0.2,PASS,35 文件；全部为文档/发布材料/版本号/契约生成物
+V11,后端功能代码,git diff --name-only -- backend/migrations backend/internal,PASS,仅 app/env.go、pkg/seed/seed.go
+V12,Go 变更行数,git diff --numstat -- '*.go',PASS,env.go 1/1、seed.go 1/1（版本常量）
+V13,路由/控制器/迁移零改动,git diff 检查,PASS,controller/dao/logic/router/model/migrations 均无变更
+V14,契约 schema/路径/操作,openapi 解析,PASS,181 schema / 128 paths / 169 operations，与 v1.0.1 相同（仅版本 3 行）
+V15,前端逻辑变更,git diff -- frontend/src,PASS,仅 Nav.tsx/Login.tsx 版本文本、types.ts 注释、contract.generated.ts 版本+哈希
+V16,deployment.md §4.1 表述,阅读 + 代码/实测对照,PASS,8080 纯 API、无 /install 路由、直连 404 预期、向导只走 nginx；410=InstallClosed 一致
+V17,故障排查表条目,阅读 + nginx 配置对照,PASS,“直连 :8080/install 404”条目给出 nginx 回落与代理确认步骤，与 location = /install 实际一致
+V18,docs/contract.md 覆盖,x-reserved 与未引用 schema 集合比对,PASS,10 个 x-reserved 与 unreferenced 集合完全相等；表格逐一覆盖
+V19,V1.1 计划,docs/contract.md §3,PASS,4 步清理计划（确认引用→转 $ref→前端本地类型→deprecation 后删除）
+V20,第一次构建,deploy/build-offline.sh,PASS,amd64 9461d6fb…、arm64 8f1b8217…
+V21,第二次构建 + cmp,deploy/build-offline.sh ×2,PASS,两架构两次产物 IDENTICAL
+V22,与发布清单一致,sha256sum -c artifacts-V1.0.2.sha256,PASS,两行均 OK
+V23,包内自校验,sha256sum -c SHA256SUMS,PASS,OK；frontend 74 文件；包内 openapi 1.0.2/181/128
+V24,前端生成物与构建,npm ci + sync:api + tsc -b + build,PASS,sync 零 diff；tsc 0 错；dist 74 文件
+V25,轻量口径说明,说明项,INFO,无功能变更故未重跑 go test 全量集成（V1.0.1 已 17 包全绿）
