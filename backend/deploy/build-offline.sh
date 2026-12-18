@@ -9,6 +9,8 @@
 #   DIST         输出目录，默认 dist/offline
 #   PKG_SUFFIX   包名后缀，完整包建议设为 -full，例如 gm_cms-1.0.4-linux-amd64-full.tar.gz
 #   FRONTEND_DIST 前端构建产物目录，默认 ../frontend/dist
+#   HSM_VENDOR_DIR 已校验的厂商库目录（<vendor>/hsm.json + lib/*.so）；
+#                提供后复制到包内 vendor/hsm/ 并生成独立 SHA256SUMS
 # 前置条件:
 #   - Go 工具链可用；
 #   - 已在前端目录执行 npm ci && npm run build（或提前准备 FRONTEND_DIST）。
@@ -64,6 +66,18 @@ for arch in amd64 arm64; do
   cp -a "$FRONTEND_DIST/." "$out/frontend/"
   chmod 0755 "$out/bin/gm_cms" "$out/deploy/install.sh" "$out/deploy/kylin-verify.sh" \
     "$out/deploy/upgrade.sh" "$out/deploy/rollback.sh" "$out/deploy/backup.sh" "$out/deploy/restore.sh"
+
+  if [[ -n "${HSM_VENDOR_DIR:-}" ]]; then
+    [[ -d "$HSM_VENDOR_DIR" ]] || { echo "HSM_VENDOR_DIR 不存在: $HSM_VENDOR_DIR" >&2; exit 1; }
+    mkdir -p "$out/vendor/hsm"
+    cp -a "$HSM_VENDOR_DIR/." "$out/vendor/hsm/"
+    (
+      cd "$out/vendor/hsm"
+      find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+    )
+  else
+    echo "提示: 未设置 HSM_VENDOR_DIR，离线包不含厂商密码设备库"
+  fi
 
   if [[ -n "${MARIADB_DIR:-}" ]]; then
     shopt -s nullglob

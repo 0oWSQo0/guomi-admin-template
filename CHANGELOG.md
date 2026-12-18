@@ -2,6 +2,39 @@
 
 本文件记录对外可见的版本变更。版本号遵循语义化版本，预发布使用 `-RCn`。
 
+## V1.1 迭代 0（未发布，基线 V1.0.4）
+
+技术预研与骨架：不接真实硬件、不改已发布行为，新能力默认关闭。
+
+### 新增
+
+- **HSM 厂商库加载预研（CRYPTO-03）**：比较 purego/dlopen、Go plugin、
+  sidecar，推荐 purego/dlopen；新增 `internal/pkg/hsmload`（清单、路径/权限/
+  SHA-256/符号校验）与 `gm_cms hsm-verify`；构建标签 `hsm_purego` 下用自建
+  stub `.so` 验证 C ABI 调用链，默认 `CGO_ENABLED=0` 构建不引入加载器。
+- **离线包厂商库布局（OPS-02）**：`build-offline.sh` 支持 `HSM_VENDOR_DIR`，
+  打包为 `vendor/hsm/<vendor>/hsm.json + lib/*.so` 并生成独立 `SHA256SUMS`。
+- **UKey 契约与后端骨架（AUTH-05）**：挑战—签名登录、账号绑定、证书链、
+  离线 CRL/OCSP 策略、错误码与 OpenAPI 契约；`auth.ukey.enabled` 默认
+  `false`，关闭时不触碰磁盘，路由返回 `FEATURE_DISABLED`。
+- **mock 代理**：`internal/pkg/ukey/mockagent` 与
+  `cmd/ukey-agent-mock gen|login|bind`，用于契约演示与测试。
+- **文档**：ADR-001（HSM 加载）、ADR-002（UKey 契约）、V1.1 增量估算。
+
+### 验证
+
+- `CGO_ENABLED=0 go build ./...`、`go vet ./...`、`go test ./...` 通过；
+- `CGO_ENABLED=0 go test -tags hsm_purego ./internal/pkg/hsmload/` 在提供 C
+  编译器时通过（stub `.so` 调用链、摘要/符号/路径校验）；
+- 契约测试与前端生成 DTO 同步。
+
+### 已知限制
+
+- HSM 仅验证加载链路，未实现真实 SDF/PKCS#11 语义，未接入
+  `cryptosvc.NewHardware`；
+- UKey 未接真实硬件；绑定为文件存储，挑战状态在进程内，限单节点；
+- OCSP 仅定义接口，未实现网络请求；CRL 需离线分发。
+
 ## V1.0.4（2026-12-17）
 
 安装脚本健壮性版本：修复非 PATH 介质客户端探测与无 systemd 环境安装中断，

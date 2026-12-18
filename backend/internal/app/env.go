@@ -26,6 +26,7 @@ import (
 	"gmcms.local/server/internal/pkg/installstate"
 	"gmcms.local/server/internal/pkg/password"
 	"gmcms.local/server/internal/pkg/ratelimit"
+	"gmcms.local/server/internal/pkg/ukey"
 	"gmcms.local/server/migrations"
 )
 
@@ -37,6 +38,7 @@ const Version = "1.0.4"
 type Env struct {
 	Cfg       *config.Config
 	Crypto    cryptosvc.Service
+	UKey      *ukey.Service
 	State     *installstate.State
 	Limiter   *ratelimit.Limiter
 	Dialect   dialect.Dialect
@@ -70,9 +72,25 @@ func New(cfg *config.Config, crypto cryptosvc.Service) (*Env, error) {
 	if err := state.EnsureDir(); err != nil {
 		return nil, err
 	}
+	ukeySvc, err := ukey.New(ukey.Config{
+		Enabled:        cfg.Auth.UKey.Enabled,
+		Mode:           cfg.Auth.UKey.Mode,
+		ChallengeTTL:   time.Duration(cfg.Auth.UKey.ChallengeTTL) * time.Second,
+		ClockSkew:      time.Duration(cfg.Auth.UKey.ClockSkew) * time.Second,
+		MaxChainDepth:  cfg.Auth.UKey.MaxChainDepth,
+		TrustRootsFile: cfg.Auth.UKey.TrustRootsFile,
+		CRLFile:        cfg.Auth.UKey.CRLFile,
+		CRLMaxAge:      time.Duration(cfg.Auth.UKey.CRLMaxAgeHours) * time.Hour,
+		OCSPMode:       cfg.Auth.UKey.OCSPMode,
+		BindingsFile:   cfg.Auth.UKey.BindingsFile,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("初始化 UKey 服务失败: %w", err)
+	}
 	return &Env{
 		Cfg:       cfg,
 		Crypto:    crypto,
+		UKey:      ukeySvc,
 		State:     state,
 		Limiter:   ratelimit.New(),
 		Dialect:   d,

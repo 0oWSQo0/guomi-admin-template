@@ -49,6 +49,21 @@ security:
   auditExportMaxRows: 10000
   businessInitEnforce: true       # OPS-03 未完成时业务接口受限
 
+# V1.1 UKey / 证书登录骨架（默认关闭）。启用前必须通过离线渠道分发信任根
+# 与 CRL；生产环境禁止在线 OCSP 依赖时保持 ocspMode=off，由 CRL 兜底。
+auth:
+  ukey:
+    enabled: false
+    mode: "optional"              # optional | required（策略占位，V1.1 实机阶段按角色细化）
+    challengeTTLSeconds: 120
+    clockSkewSeconds: 60
+    maxChainDepth: 4
+    trustRootsFile: "data/ukey/trust-roots.pem"
+    crlFile: "data/ukey/crl.pem"
+    crlMaxAgeHours: 24
+    ocspMode: "off"               # off | optional | required（OCSP 适配器尚未接入，required 会拒绝启动）
+    bindingsFile: "data/ukey/bindings.json"
+
 crypto:
   provider: "soft"    # soft | sdf | pkcs11；生产必须使用硬件密码设备，soft 在 prod 默认拒绝启动
   allowSoftInProd: false

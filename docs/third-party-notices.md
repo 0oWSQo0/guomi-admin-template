@@ -7,6 +7,7 @@
 
 | 组件 | 版本 | 许可证 | 用途 |
 | --- | --- | --- | --- |
+| github.com/ebitengine/purego | v0.10.2 | Apache-2.0 | V1.1 迭代 0：无 cgo 的 dlopen/dlsym（仅 `hsm_purego` 构建标签） |
 | github.com/emmansun/gmsm | v0.41.1 | MIT | SM2 / SM3 / SM4 / SM9 算法实现 |
 | github.com/gogf/gf/v2 | v2.9.6 | MIT | Web、配置、数据库访问框架 |
 | github.com/gogf/gf/contrib/drivers/mysql/v2 | v2.9.6 | MIT | MariaDB 驱动适配 |
@@ -15,6 +16,10 @@
 | golang.org/x/crypto | v0.60.0 | BSD-3-Clause | PBKDF2 等密码学原语 |
 | golang.org/x/time | v0.12.0 | BSD-3-Clause | 限流器 |
 | gopkg.in/yaml.v3 | v3.0.1 | MIT / Apache-2.0 | YAML 解析 |
+
+V1.1 迭代 0 新增的 `purego` 只用于 HSM 厂商 `.so` 加载 PrePoC，默认
+`CGO_ENABLED=0` 发布二进制不编译该代码路径；正式接入厂商设备前仍需按
+`backend/docs/dependency-admission.md` 完成准入评审并更新 SBOM。
 
 主要传递依赖（许可证以组件仓库为准）：
 

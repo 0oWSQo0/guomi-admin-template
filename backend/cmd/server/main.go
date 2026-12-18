@@ -27,6 +27,7 @@ import (
 	"gmcms.local/server/internal/pkg/config"
 	"gmcms.local/server/internal/pkg/cryptosvc"
 	"gmcms.local/server/internal/pkg/dialect"
+	"gmcms.local/server/internal/pkg/hsmload"
 	"gmcms.local/server/internal/pkg/installstate"
 	"gmcms.local/server/internal/router"
 	"gmcms.local/server/migrations"
@@ -68,11 +69,13 @@ func run(args []string) error {
 		return complianceVerify(args)
 	case "seed-demo":
 		return seedDemo(args)
+	case "hsm-verify":
+		return hsmVerify(args)
 	case "version":
 		fmt.Printf("gm_cms %s (schema %s)\n", app.Version, migrations.CurrentVersion())
 		return nil
 	default:
-		return fmt.Errorf("未知命令 %q，可用命令: serve|migrate|install-token|config-migrate|audit-verify|audit-archive|crypto-status|crypto-rotate|data-encrypt|compliance-verify|seed-demo|version", command)
+		return fmt.Errorf("未知命令 %q，可用命令: serve|migrate|install-token|config-migrate|audit-verify|audit-archive|crypto-status|crypto-rotate|data-encrypt|compliance-verify|seed-demo|hsm-verify|version", command)
 	}
 }
 
@@ -588,6 +591,31 @@ func cryptoStatus(args []string) error {
 	}
 	raw, _ := json.MarshalIndent(crypto.Health(), "", "  ")
 	fmt.Println(string(raw))
+	return nil
+}
+
+// hsmVerify checks an offline vendor manifest and library digest without
+// loading the shared object. Operators run it after copying the offline
+// package to /opt/gm_cms; a non-zero exit means startup will fail closed.
+func hsmVerify(args []string) error {
+	fs := flag.NewFlagSet("hsm-verify", flag.ExitOnError)
+	manifest := fs.String("manifest", "", "厂商清单路径，例如 vendor/hsm/acme/hsm.json")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if strings.TrimSpace(*manifest) == "" {
+		return errors.New("必须指定 -manifest")
+	}
+	m, err := hsmload.LoadManifest(*manifest)
+	if err != nil {
+		return err
+	}
+	path, err := hsmload.VerifyLibrary(*manifest, m)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("厂商库校验通过: vendor=%s kind=%s abi=%s path=%s sha256=%s\n",
+		m.Vendor, m.Kind, m.ABI, path, m.SHA256)
 	return nil
 }
 

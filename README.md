@@ -151,6 +151,9 @@ systemd 单元、安装/升级/回滚/备份/恢复脚本、契约、LICENSE、�
 | docs/管理系统模板-P0开发Backlog与M1M2迭代计划-V1.1.pdf | P0 开发 Backlog 与迭代计划（PDF 版） |
 | docs/管理系统模板-P0开发Backlog与M1M2迭代计划-V1.1.xlsx | P0 开发 Backlog 与迭代计划（表格版） |
 | docs/管理系统模板-P0开发Backlog-V1.1.csv | P0 开发 Backlog（CSV 版） |
+| docs/adr/ADR-001-hsm-vendor-library-loading.md | V1.1 HSM 厂商库加载方式决策 |
+| docs/adr/ADR-002-ukey-certificate-login.md | V1.1 UKey / 证书登录契约决策 |
+| docs/V1.1-estimation.md | V1.1 迭代 0 预研后的增量估算 |
 
 ## 许可
 

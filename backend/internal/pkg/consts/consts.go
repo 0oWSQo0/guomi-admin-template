@@ -48,6 +48,8 @@ const (
 	ActionSessionRevoked = "AUTH_SESSION_REVOKED"
 	ActionSessionExpired = "AUTH_SESSION_EXPIRED"
 	ActionBootstrapDone  = "SYSTEM_BOOTSTRAP_COMPLETED"
+	ActionUKeyBound      = "AUTH_UKEY_BOUND"
+	ActionUKeyUnbound    = "AUTH_UKEY_UNBOUND"
 
 	ActionUserCreated     = "SYS_USER_CREATED"
 	ActionUserUpdated     = "SYS_USER_UPDATED"

@@ -126,6 +126,15 @@ func (rt *Router) register() {
 	rt.secured("POST", "/api/v1/auth/totp/setup", consts.PermTOTPManage, h.TOTPSetup)
 	rt.secured("POST", "/api/v1/auth/totp/bind", consts.PermTOTPManage, h.TOTPBind)
 	rt.secured("DELETE", "/api/v1/auth/totp", consts.PermTOTPManage, h.TOTPUnbind)
+	// V1.1 UKey skeleton: routes are always published for contract stability,
+	// while the logic layer returns FEATURE_DISABLED until auth.ukey.enabled
+	// is explicitly turned on.
+	rt.public("POST", "/api/v1/auth/ukey/challenge", h.UKeyChallenge)
+	rt.public("POST", "/api/v1/auth/ukey/login", h.UKeyLogin)
+	rt.secured("POST", "/api/v1/auth/ukey/bind/challenge", "", h.UKeyBindChallenge)
+	rt.secured("POST", "/api/v1/auth/ukey/bind", "", h.UKeyBind)
+	rt.secured("GET", "/api/v1/auth/ukey", "", h.UKeyBindings)
+	rt.secured("DELETE", "/api/v1/auth/ukey/{fingerprint}", "", h.UKeyUnbind)
 	rt.secured("POST", "/api/v1/auth/sessions/revoke-all", consts.PermRevokeAll, h.RevokeAllSessions)
 	rt.secured("GET", "/api/v1/menus/mine", "", h.MyMenus)
 	rt.secured("POST", "/api/v1/system/bootstrap/complete", consts.PermBootstrap, h.BootstrapComplete)

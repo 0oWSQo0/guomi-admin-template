@@ -17,6 +17,7 @@ type Config struct {
 	Server   ServerConfig
 	Database DatabaseConfig
 	Security SecurityConfig
+	Auth     AuthConfig
 	Crypto   CryptoConfig
 	Install  InstallConfig
 	Audit    AuditConfig
@@ -82,6 +83,25 @@ type SecurityConfig struct {
 	CookieSecure string
 	// BusinessInitEnforce blocks business APIs until the OPS-03 wizard is done.
 	BusinessInitEnforce bool
+}
+
+// AuthConfig groups optional authentication factors. UKey is the V1.1
+// certificate-login skeleton and is disabled by default.
+type AuthConfig struct {
+	UKey UKeyConfig
+}
+
+type UKeyConfig struct {
+	Enabled        bool
+	Mode           string // optional | required
+	ChallengeTTL   int    // seconds
+	ClockSkew      int    // seconds
+	MaxChainDepth  int
+	TrustRootsFile string
+	CRLFile        string
+	CRLMaxAgeHours int
+	OCSPMode       string // off | optional | required
+	BindingsFile   string
 }
 
 // CryptoConfig selects the password service provider. The hardware branch is
@@ -211,6 +231,20 @@ func Load(path string) (*Config, error) {
 			CookieSecure:           strings.ToLower(get("security.cookieSecure", "auto").String()),
 			BusinessInitEnforce:    get("security.businessInitEnforce", true).Bool(),
 		},
+		Auth: AuthConfig{
+			UKey: UKeyConfig{
+				Enabled:        get("auth.ukey.enabled", false).Bool(),
+				Mode:           strings.ToLower(get("auth.ukey.mode", "optional").String()),
+				ChallengeTTL:   get("auth.ukey.challengeTTLSeconds", 120).Int(),
+				ClockSkew:      get("auth.ukey.clockSkewSeconds", 60).Int(),
+				MaxChainDepth:  get("auth.ukey.maxChainDepth", 4).Int(),
+				TrustRootsFile: get("auth.ukey.trustRootsFile", "data/ukey/trust-roots.pem").String(),
+				CRLFile:        get("auth.ukey.crlFile", "data/ukey/crl.pem").String(),
+				CRLMaxAgeHours: get("auth.ukey.crlMaxAgeHours", 24).Int(),
+				OCSPMode:       strings.ToLower(get("auth.ukey.ocspMode", "off").String()),
+				BindingsFile:   get("auth.ukey.bindingsFile", "data/ukey/bindings.json").String(),
+			},
+		},
 		Crypto: CryptoConfig{
 			Provider:        strings.ToLower(get("crypto.provider", "soft").String()),
 			AllowSoftInProd: get("crypto.allowSoftInProd", false).Bool(),
@@ -296,6 +330,12 @@ func applyEnv(c *Config) {
 	setStr("GM_DB_NAME", &c.Database.Name)
 	setStr("GM_DB_USER", &c.Database.User)
 	setStr("GM_DB_PASS", &c.Database.Pass)
+	setBool("GM_UKEY_ENABLED", &c.Auth.UKey.Enabled)
+	setStr("GM_UKEY_MODE", &c.Auth.UKey.Mode)
+	setStr("GM_UKEY_TRUST_ROOTS", &c.Auth.UKey.TrustRootsFile)
+	setStr("GM_UKEY_CRL_FILE", &c.Auth.UKey.CRLFile)
+	setStr("GM_UKEY_BINDINGS_FILE", &c.Auth.UKey.BindingsFile)
+	setStr("GM_UKEY_OCSP_MODE", &c.Auth.UKey.OCSPMode)
 	setStr("GM_CRYPTO_PROVIDER", &c.Crypto.Provider)
 	setStr("GM_CRYPTO_KEY_DIR", &c.Crypto.KeyDir)
 	setStr("GM_CRYPTO_DEVICE_LIBRARY", &c.Crypto.Device.Library)
@@ -369,6 +409,43 @@ func (c *Config) validate() error {
 	}
 	if c.Security.AuditExportMaxRows <= 0 || c.Security.AuditExportMaxRows > 50000 {
 		c.Security.AuditExportMaxRows = 10000
+	}
+	switch c.Auth.UKey.Mode {
+	case "", "optional":
+		c.Auth.UKey.Mode = "optional"
+	case "required":
+	default:
+		return fmt.Errorf("auth.ukey.mode must be optional or required, got %q", c.Auth.UKey.Mode)
+	}
+	switch c.Auth.UKey.OCSPMode {
+	case "", "off":
+		c.Auth.UKey.OCSPMode = "off"
+	case "optional", "required":
+	default:
+		return fmt.Errorf("auth.ukey.ocspMode must be off/optional/required, got %q", c.Auth.UKey.OCSPMode)
+	}
+	if c.Auth.UKey.ChallengeTTL <= 0 || c.Auth.UKey.ChallengeTTL > 600 {
+		c.Auth.UKey.ChallengeTTL = 120
+	}
+	if c.Auth.UKey.ClockSkew < 0 || c.Auth.UKey.ClockSkew > 300 {
+		c.Auth.UKey.ClockSkew = 60
+	}
+	if c.Auth.UKey.MaxChainDepth <= 0 || c.Auth.UKey.MaxChainDepth > 10 {
+		c.Auth.UKey.MaxChainDepth = 4
+	}
+	if c.Auth.UKey.CRLMaxAgeHours < 0 || c.Auth.UKey.CRLMaxAgeHours > 720 {
+		c.Auth.UKey.CRLMaxAgeHours = 24
+	}
+	if strings.TrimSpace(c.Auth.UKey.BindingsFile) == "" {
+		c.Auth.UKey.BindingsFile = "data/ukey/bindings.json"
+	}
+	if c.Auth.UKey.Enabled {
+		if strings.TrimSpace(c.Auth.UKey.TrustRootsFile) == "" {
+			return fmt.Errorf("auth.ukey.trustRootsFile 不能为空")
+		}
+		if strings.TrimSpace(c.Auth.UKey.CRLFile) == "" && c.Auth.UKey.OCSPMode == "off" {
+			return fmt.Errorf("启用 UKey 时必须配置 auth.ukey.crlFile 或 ocspMode")
+		}
 	}
 	if c.Crypto.PasswordIter < 10000 {
 		c.Crypto.PasswordIter = 10000

@@ -3496,6 +3496,127 @@ components:
             required:
                 - file
             type: object
+        UKeyBindInput:
+            properties:
+                certChain:
+                    items:
+                        type: string
+                    type: array
+                challengeId:
+                    type: string
+                label:
+                    type: string
+                signature:
+                    type: string
+            required:
+                - challengeId
+                - certChain
+                - signature
+            type: object
+        UKeyBinding:
+            properties:
+                boundAt:
+                    format: date-time
+                    type: string
+                fingerprint:
+                    type: string
+                issuer:
+                    type: string
+                label:
+                    type: string
+                lastUsedAt:
+                    format: date-time
+                    type: string
+                serial:
+                    type: string
+                subject:
+                    type: string
+                userId:
+                    format: int64
+                    type: integer
+                username:
+                    type: string
+            required:
+                - fingerprint
+                - subject
+                - issuer
+                - serial
+                - userId
+                - username
+                - label
+                - boundAt
+            type: object
+        UKeyBindingList:
+            properties:
+                items:
+                    items:
+                        $ref: '#/components/schemas/UKeyBinding'
+                    type: array
+            required:
+                - items
+            type: object
+        UKeyChallenge:
+            properties:
+                algorithm:
+                    type: string
+                challengeId:
+                    type: string
+                expiresAt:
+                    format: date-time
+                    type: string
+                fingerprint:
+                    type: string
+                message:
+                    type: string
+                nonce:
+                    type: string
+                purpose:
+                    type: string
+                subject:
+                    type: string
+            required:
+                - challengeId
+                - purpose
+                - nonce
+                - message
+                - algorithm
+                - fingerprint
+                - subject
+                - expiresAt
+            type: object
+        UKeyChallengeRequest:
+            properties:
+                certChain:
+                    items:
+                        type: string
+                    type: array
+                username:
+                    type: string
+            required:
+                - certChain
+            type: object
+        UKeyLoginInput:
+            properties:
+                certChain:
+                    items:
+                        type: string
+                    type: array
+                challengeId:
+                    type: string
+                signature:
+                    type: string
+            required:
+                - challengeId
+                - certChain
+                - signature
+            type: object
+        UKeyUnbindResult:
+            properties:
+                unbound:
+                    type: boolean
+            required:
+                - unbound
+            type: object
     securitySchemes:
         bearerAuth:
             scheme: bearer
@@ -4094,6 +4215,148 @@ paths:
                                       type: object
                     description: OK
             summary: 生成未激活的 TOTP 密钥与 otpauth URL（仅返回一次）
+    /api/v1/auth/ukey:
+        get:
+            responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                allOf:
+                                    - $ref: '#/components/schemas/Envelope'
+                                    - properties:
+                                        data:
+                                            $ref: '#/components/schemas/UKeyBindingList'
+                                      type: object
+                    description: OK
+                "404":
+                    description: UKey 能力未启用
+            summary: 当前账号的 UKey 证书绑定列表
+    /api/v1/auth/ukey/bind:
+        post:
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/UKeyBindInput'
+                required: true
+            responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                allOf:
+                                    - $ref: '#/components/schemas/Envelope'
+                                    - properties:
+                                        data:
+                                            $ref: '#/components/schemas/UKeyBinding'
+                                      type: object
+                    description: OK
+                "409":
+                    description: 证书已绑定其他账号
+                "404":
+                    description: UKey 能力未启用
+            summary: 绑定 UKey 证书到当前账号
+    /api/v1/auth/ukey/bind/challenge:
+        post:
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/UKeyChallengeRequest'
+                required: true
+            responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                allOf:
+                                    - $ref: '#/components/schemas/Envelope'
+                                    - properties:
+                                        data:
+                                            $ref: '#/components/schemas/UKeyChallenge'
+                                      type: object
+                    description: OK
+                "401":
+                    description: 证书链、有效期或吊销状态不合法
+                "404":
+                    description: UKey 能力未启用
+            summary: 为当前账号申请 UKey 绑定挑战
+    /api/v1/auth/ukey/challenge:
+        post:
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/UKeyChallengeRequest'
+                required: true
+            responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                allOf:
+                                    - $ref: '#/components/schemas/Envelope'
+                                    - properties:
+                                        data:
+                                            $ref: '#/components/schemas/UKeyChallenge'
+                                      type: object
+                    description: OK
+                "401":
+                    description: 证书链、有效期或吊销状态不合法
+                "404":
+                    description: UKey 能力未启用
+                "503":
+                    description: CRL/OCSP 不可用，已按 fail-closed 拒绝
+            summary: 申请 UKey 登录挑战（本机代理）
+    /api/v1/auth/ukey/login:
+        post:
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/UKeyLoginInput'
+                required: true
+            responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                allOf:
+                                    - $ref: '#/components/schemas/Envelope'
+                                    - properties:
+                                        data:
+                                            $ref: '#/components/schemas/LoginResult'
+                                      type: object
+                    description: OK
+                "401":
+                    description: 挑战、签名、证书状态或绑定关系不合法
+                "404":
+                    description: UKey 能力未启用
+            summary: 用 UKey 挑战签名登录
+    /api/v1/auth/ukey/{fingerprint}:
+        delete:
+            parameters:
+                - in: path
+                  name: fingerprint
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                allOf:
+                                    - $ref: '#/components/schemas/Envelope'
+                                    - properties:
+                                        data:
+                                            $ref: '#/components/schemas/UKeyUnbindResult'
+                                      type: object
+                    description: OK
+                "404":
+                    description: 绑定不存在或能力未启用
+            summary: 解绑当前账号的 UKey 证书
     /api/v1/authz/check:
         get:
             parameters:

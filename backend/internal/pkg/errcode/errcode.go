@@ -77,6 +77,15 @@ var (
 	TOTPChallengeExpired   = &Error{Code: "TOTP_CHALLENGE_EXPIRED", Message: "二次校验挑战已失效，请重新登录", Status: http.StatusUnauthorized}
 	TOTPEnrollmentRequired = &Error{Code: "TOTP_ENROLLMENT_REQUIRED", Message: "当前角色要求绑定 TOTP，请先完成绑定", Status: http.StatusForbidden}
 
+	FeatureDisabled      = &Error{Code: "FEATURE_DISABLED", Message: "该能力未启用", Status: http.StatusNotFound}
+	UKeyInvalid          = &Error{Code: "UKEY_INVALID", Message: "UKey 证书或签名校验失败", Status: http.StatusUnauthorized}
+	UKeyCertExpired      = &Error{Code: "UKEY_CERT_EXPIRED", Message: "UKey 证书已过期或尚未生效", Status: http.StatusUnauthorized}
+	UKeyCertRevoked      = &Error{Code: "UKEY_CERT_REVOKED", Message: "UKey 证书已吊销", Status: http.StatusUnauthorized}
+	UKeyChallengeExpired = &Error{Code: "UKEY_CHALLENGE_EXPIRED", Message: "UKey 挑战已失效，请重新发起", Status: http.StatusUnauthorized}
+	UKeyNotBound         = &Error{Code: "UKEY_NOT_BOUND", Message: "UKey 证书未绑定账号", Status: http.StatusUnauthorized}
+	UKeyRevocationStale  = &Error{Code: "UKEY_REVOCATION_STALE", Message: "UKey 吊销状态不可用，已按 fail-closed 拒绝", Status: http.StatusServiceUnavailable}
+	UKeyBindingConflict  = &Error{Code: "UKEY_BINDING_CONFLICT", Message: "UKey 证书已绑定其他账号", Status: http.StatusConflict}
+
 	AuditChainBroken = &Error{Code: "AUDIT_CHAIN_BROKEN", Message: "审计链校验失败", Status: http.StatusConflict}
 	AuditImmutable   = &Error{Code: "AUDIT_IMMUTABLE", Message: "审计记录只追加，不允许删除或修改", Status: http.StatusMethodNotAllowed}
 	AuditUnavailable = &Error{Code: "AUDIT_UNAVAILABLE", Message: "审计写入不可用，已按 fail-closed 拒绝变更操作", Status: http.StatusServiceUnavailable}
